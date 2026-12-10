@@ -70,7 +70,30 @@ def has_step(sentence):
     return bool(report_msg.STEP.search(sentence))
 
 
+backup_guard = _load('tools/backup_guard.py')
+
+
+def gap_flag(seq):
+    """(쉬는기간, [(날짜, n)…]) → 저장 공백으로 빨간불을 켜는가(오늘 = 마지막 날)."""
+    import datetime as _dt
+    rest, rows = seq
+    return bool(backup_guard.verdict(rows, rest, _dt.date.fromisoformat(rows[-1][0])))
+
+
+def _days(start, ns):
+    import datetime as _dt
+    d0 = _dt.date.fromisoformat(start)
+    return [((d0 + _dt.timedelta(days=i)).isoformat(), n) for i, n in enumerate(ns)]
+
+
 CASES = [
+    ('backup_guard 저장 공백', gap_flag, [
+        ('3파일 연속은 주중이면 흔하다 — 안 잡는다', ([], _days('2026-10-20', [520, 526, 526, 526])), False),
+        ('4파일 연속은 잡는다(10/26 고장이면 10/29 아침)', ([], _days('2026-10-25', [533, 539, 539, 539, 539])), True),
+        ('적어 둔 쉬는 기간 안이면 안 잡는다', ([('2026-10-26', '2026-11-02', '휴강')], _days('2026-10-25', [533, 539, 539, 539, 539])), False),
+        ('쉬는 기간을 넘어서도 그대로면 잡는다', ([('2026-10-26', '2026-10-27', '휴강')], _days('2026-10-25', [533, 539, 539, 539, 539])), True),
+        ('줄 수가 준 날(새벽 정리)은 공백이 아니다', ([], _days('2026-10-25', [539, 533, 540, 545, 550])), False),
+    ]),
     ('report_msg 다음 걸음', has_step, [
         ('위치만 말하면 없다고 해야 한다',
          '최상위권입니다. 반에서 상위 약 3%에 듭니다. 반 평균보다 12점 높습니다.', False),

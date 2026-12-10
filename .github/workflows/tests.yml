@@ -20,6 +20,19 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  # 저장이 멈추면 아무도 몰랐다 — 2026-10-26~30 닷새 동안 결과 탭에 한 줄도 안 들어왔는데 읽기 창구는 멀쩡했다.
+  # 그런데 매일 올라오는 백업 파일의 줄 수(n)가 그 닷새 동안 그대로였다. 그 숫자를 읽는다(백업 파일만 읽는다).
+  # 같은 n 이 4파일 연속이거나 백업이 이틀 넘게 없으면 빨간불 — 깃허브가 저장소 주인에게 메일을 보낸다.
+  # 쉬는 기간이면 tools/backup_guard.json 에 적는다. 다른 검사를 막지 않게 따로 된 작업으로 둔다.
+  backup-fresh:
+    name: 백업이 늘고 있다 (저장 공백)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: 같은 줄 수 4파일 연속 · 백업 묵음
+        run: python3 tools/backup_guard.py --check
+
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 15
