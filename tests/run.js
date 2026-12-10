@@ -1979,6 +1979,45 @@ async function assertNoOverflow(page, label) {
     assert(/DTRPTPDF\.deliver/.test(fs.readFileSync(path.join(ROOT, 'report_docx.js'), 'utf8')), 'Word 저장이 앱 안 길(deliver)을 안 쓴다');
   });
 
+  /* 2026-12-10 점검 dt-report-9 — 같은 것이 여러 카드에 되풀이돼 회차가 쌓일수록 끝없이 길어졌다(18회차 학생은 «회차별 기록»
+     만 6.4화면). 회차별 기록은 최근 3회차만 · 다시 볼 개념은 고질 3개까지만 · 여정의 회차별 마무리는 최근 3회차만 펴고 접는다.
+     접은 것은 인쇄할 때 편다. 강의 문·접는 줄은 손가락 높이(44px). */
+  await test('report · 회차가 쌓여도 카드가 끝없이 길어지지 않는다 — 최근 3회차 · 고질 3개만 펴고 접는다 · 누를 자리 44px', async page => {
+    const CE = require(path.join(ROOT, 'chemengine.js'));
+    const RF = (c, n) => JSON.parse(fs.readFileSync(path.join(ROOT, 'appdata', 'round_' + c + '_' + String(n).padStart(2, '0') + '.json'), 'utf8')).jeongsi.items;
+    const flip = a => a === 'O' ? 'X' : 'O', K = '가상중-가나중';
+    const rows = [];
+    for (let r = 1; r <= 8; r++) { const items = RF('ch2', r), w = items.map((x, i) => i).filter(i => (i * 7 + r) % 5 === 0), units = {};
+      items.forEach((it, i) => { const u = units[it.u] || (units[it.u] = { u: it.u, t: 0, w: 0 }); u.t++; if (w.indexOf(i) >= 0) u.w++; });
+      const score = Math.round(1000 * (60 - w.length) / 60) / 10;
+      rows.push({ studentKey: K, name: '가나중', school: '가상중', year: '2', course: 'ch2', round: r, attempt: '첫 응시', score, pass: score >= 80,
+        date: new Date(Date.UTC(2026, 8, r * 7, 1)).toISOString(), answers: items.map((it, i) => w.indexOf(i) >= 0 ? flip(it.a) : it.a).join(''),
+        wrongMis: w.map(i => items[i].mis), wrongAxes: {}, units: Object.keys(units).map(k => units[k]), axes: [], isTest: false }); }
+    await page.route('**/macros/s/**', route => { const cum = CE.cumulative(rows, '');
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, student: 'x', rows, excluded: [], cumulative: cum[Object.keys(cum)[0]], rank: null, ranks: [], cohort: null, challenges: [] }) }); });
+    await page.goto(BASE + 'report.html?student=x'); await page.waitForSelector('.card.rounds', { timeout: 30000 }); await page.waitForTimeout(500);
+    const r = await page.evaluate(() => {
+      const card = document.querySelector('.card.rounds'), fold = card.querySelector('details.rcmore');
+      const shown = [].slice.call(card.querySelectorAll('.rcard')).filter(e => !e.closest('details')).length;
+      const f = ['가', '나', '다', '라', '마'].reduce(chronicFold, ''), f4 = ['가', '나', '다', '라'].reduce(chronicFold, '');
+      const lec = document.querySelector('.leclink'); let hit = null;
+      if (lec) { const b = lec.getBoundingClientRect(); lec.scrollIntoView({ block: 'center' }); const b2 = lec.getBoundingClientRect(); const e = document.elementFromPoint(b2.left + b2.width / 2, b2.top - 8); hit = { h: b.height, up: !!(e && e.closest('.leclink')) }; }
+      const sums = [].slice.call(document.querySelectorAll('details.morefold>summary, details.oxfold>summary')).map(x => x.getBoundingClientRect().height).filter(h => h > 0);
+      window.dispatchEvent(new Event('beforeprint'));
+      const printOpen = [].slice.call(document.querySelectorAll('details.morefold')).every(d => d.open);
+      window.dispatchEvent(new Event('afterprint'));
+      return { shown, fold: fold ? fold.querySelector('summary').textContent : '', folded: fold ? fold.querySelectorAll('.rcard').length : 0, f, f4, hit, sums, printOpen,
+        closed: [].slice.call(document.querySelectorAll('details.morefold')).every(d => !d.open) };
+    });
+    assert(r.shown === 3 && /이전 회차 5개 보기/.test(r.fold) && r.folded === 5, '회차별 기록이 최근 3회차만 펴지 않았다: ' + JSON.stringify([r.shown, r.fold, r.folded]));
+    assert(/^가나다<details[^>]*><summary>반복해서 막히는 개념 2개 더 보기<\/summary>라마<\/details>$/.test(r.f), '고질 셋 넘으면 접지 않는다: ' + r.f);
+    assert(r.f4 === '가나다라', '하나만 남는데 접었다: ' + r.f4);
+    assert(!r.hit || r.hit.up, '강의 문 위 8px 가 손가락 자리가 아니다: ' + JSON.stringify(r.hit));
+    assert(r.sums.length && r.sums.every(h => h >= 44), '접는 줄이 44px 보다 낮다: ' + r.sums.join(','));
+    assert(r.printOpen && r.closed, '인쇄할 때 접은 것을 안 펴거나, 끝난 뒤 안 접는다');
+    await assertNoOverflow(page, 'report-folds');
+  });
+
   /* 2026-12-10 — 점수는 저장할 때 이미 소수 한 자리로 반올림된다(37/60 = 61.67 → 61.7). 둘째 자리(«61.70»)는
      없는 자릿수였다. 한 자리, «.0» 이면 정수. 점수 옆에는 맞은 문항 수, «통과선까지 3.3점» 은 «통과까지 2문항». */
   await test('report · 점수는 소수 한 자리(.0 이면 정수) · 맞은 문항 수 · 통과까지 N문항', async page => {

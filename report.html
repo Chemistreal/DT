@@ -402,6 +402,15 @@ a:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
 .misgrp .segcore{margin:0 0 9px;}
 .oxfold{margin-bottom:10px;}
 .oxfold>summary{cursor:pointer;font-size:13px;color:var(--g8);font-weight:700;padding:5px 0;}
+/* ── 되풀이되는 카드 접기 (2026-12-10 점검 dt-report-9) — 회차가 쌓일수록 끝없이 길어지던 것.
+   회차별 기록은 최근 3회차만 · 다시 볼 개념은 고질 3개까지만 · 여정의 회차별 마무리는 접어 둔다(인쇄할 때는 편다). */
+details.morefold{margin-top:6px}
+details.morefold>summary{cursor:pointer;display:flex;align-items:center;min-height:44px;font-size:13px;font-weight:700;color:var(--g8);list-style:none}
+details.morefold>summary::-webkit-details-marker{display:none}
+details.morefold>summary:after{content:' ▾';margin-left:4px}details.morefold[open]>summary:after{content:' ▴'}
+/* 누를 자리 — 보이는 알약은 그대로 두고 손가락이 닿는 높이를 44px 로(위아래로 넓힌다) */
+.leclink{position:relative}.leclink:after{content:'';position:absolute;left:0;right:0;top:-10px;bottom:-10px}
+.oxfold>summary,details.misfold>summary{min-height:44px;display:flex;align-items:center}
 .misgrp-h{display:flex;align-items:center;gap:8px;margin:0 0 7px;padding-bottom:5px;border-bottom:2px solid var(--ink);}
 .misgrp-t{font-weight:800;font-size:15px;color:var(--rust);}
 .misgrp-c{font-size:12px;font-weight:800;color:#fff;background:var(--rust);border-radius:20px;padding:1px 9px;}
@@ -2426,6 +2435,17 @@ function challengeRecordHTML(){
   var last=L.slice().sort(function(a,b){ return tm(b)-tm(a); })[0];
   return '<p class="chrec">심화 도전 기록 · 최근 '+L.length+'회 · 마지막 '+Number(last.n)+'문항 중 '+(Number(last.ok)||0)+' 맞음</p>';
 }
+/* 「반복해서 막히는 곳」 — 고질 3개까지만 펼치고 나머지는 접는다(재시 많은 학생은 이 카드만 3,636px · 2026-12-10).
+   reduce 로 이어 붙이며 넷째 앞에서 접는 줄을 연다(문자열을 다 모은 뒤 닫는다 — chronicFoldEnd). */
+var CHRONIC_OPEN=3;
+function chronicFold(acc, html, i, arr){
+  var more=arr.length-CHRONIC_OPEN;
+  if(more<2) return acc+html;                                  /* 하나만 남으면 접지 않는다 */
+  if(i===CHRONIC_OPEN) acc+='<details class="morefold chmore"><summary>반복해서 막히는 개념 '+more+'개 더 보기</summary>';
+  acc+=html;
+  if(i===arr.length-1) acc+='</details>';
+  return acc;
+}
 /* 「반복해서 막히는 곳」 이 비었을 때 — 고질 규칙(같은 개념을 3회 이상 물어 절반 이상 틀림)이 아직 켜질 수 없는
    1~2회차 학생과 통과 전 학생에게 «안정적입니다» 라고 하지 않는다(2026-12-10). */
 function chronicNoneText(){
@@ -3199,11 +3219,11 @@ async function buildSolutions(course,round){
 /* 닫힌 <details> 는 종이에 안 찍힌다. 인쇄 직전에 열고 끝나면 도로 닫는다 —
    화면에서 학생이 접어 둔 상태는 그대로 돌아온다. */
 window.addEventListener('beforeprint', function(){
-  var ds=document.querySelectorAll('details.oxfold, details.misfold');
+  var ds=document.querySelectorAll('details.oxfold, details.misfold, details.morefold');
   for(var i=0;i<ds.length;i++){ if(!ds[i].open){ ds[i].setAttribute('data-autoopen','1'); ds[i].open=true; } }
 });
 window.addEventListener('afterprint', function(){
-  var ds=document.querySelectorAll('details.oxfold[data-autoopen], details.misfold[data-autoopen]');
+  var ds=document.querySelectorAll('details.oxfold[data-autoopen], details.misfold[data-autoopen], details.morefold[data-autoopen]');
   for(var i=0;i<ds.length;i++){ ds[i].removeAttribute('data-autoopen'); ds[i].open=false; }
 });
 async function fillMainSolutions(){
@@ -3266,7 +3286,11 @@ function roundCardsHTML(){
     /* 날짜는 첫 응시 날(한국 시각) «9월 28일» — 예전에는 마지막 시도의 ISO 원문(«26.09.28T06:00:00Z»)이 그대로 찍혔다. */
     var _d0=(atts[0]&&atts[0].date)||t.date, dt=kDate(_d0)?'<span class="rc-date">'+kDate(_d0)+'</span>':'';
     return '<div class="rcard rc-clickable'+(isNow?' now':'')+(t.passed?'':' unpassed')+'" onclick="showRoundDetail(\''+t.course+'\','+t.round+')"><div class="rc-top"><span class="rc-round">'+(CRSLBL[t.course]||'화학')+' '+t.round+'회'+(isNow?' <span class="rc-now">이번 회차</span>':'')+'</span><span class="rc-right">'+dt+'<span class="rc-verdict '+(t.passed?'p':'f')+'">'+(t.passed?'통과':'미통과')+'</span><span class="rc-open">자세히 →</span></span></div><div class="rc-scores">'+chips+'</div>'+misH+'<div class="dtpdf-row" style="margin-top:9px"><button class="dtpdf-btn" onclick="event.stopPropagation();DTPDF.run(this,{course:\''+t.course+'\',round:'+t.round+',kind:\'exam\',variant:\'jeongsi\'})">시험지 PDF</button><button class="dtpdf-btn sol" onclick="event.stopPropagation();DTPDF.run(this,{course:\''+t.course+'\',round:'+t.round+',kind:\'sol\',variant:\'jeongsi\'})">해설 PDF</button></div>'+'</div><div class="rc-expand" id="rc-exp-'+t.course+'-'+t.round+'"></div>';
-  }).join('');
+  });
+  /* 최근 3회차만 펼치고 나머지는 접는다(18회차 학생은 이 카드만 6.4화면이었다 · 2026-12-10) */
+  var _RC_OPEN=3;
+  if(cards.length>_RC_OPEN+1) cards=cards.slice(0,_RC_OPEN).join('')+'<details class="morefold rcmore"><summary>이전 회차 '+(cards.length-_RC_OPEN)+'개 보기</summary>'+cards.slice(_RC_OPEN).join('')+'</details>';
+  else cards=cards.join('');
   return '<div class="card rounds"><h2>회차별 기록 <span class="rc-sub">\u00b7 최근 회차부터</span></h2><p class="rc-help">각 회차의 첫 응시\u00b7재시 점수와 그때 약했던 개념입니다. 특정 회차를 자세히 보고 싶을 때 여기서 확인하세요.</p>'+cards+'</div>';
 }
 
@@ -3813,7 +3837,7 @@ function render(commit){
     <div class="subhead">반복해서 막히는 곳</div>
     <p class="note" style="margin:2px 0 12px">여러 번 같은 지점에서 멈췄던 개념입니다. 반복해서 드러났다는 건 <b>정확히 어디를 도우면 되는지 보인다</b>는 뜻이고, 지금 집중해서 잡고 있는 지점입니다.</p>
     ${_chHasB?misLegendHTML():''}
-    ${(A.chronicMis.length||_c1chr.length)?A.chronicMis.map(m=>`<div class="rx"><div class="top"><span class="nm">${misLabel(m.mis, latest&&latest.course)}</span>${_chB[m.mis]}<span class="freq" data-mis="${_esc(m.mis).replace(/"/g,'&quot;')}">${chronicFreqText(m)}</span></div>${lecLinkHTML(m.mis, latest&&latest.course, '', latest&&latest.round)}${carryAlsoHTML(m.mis)}${oneOf(m.mis, latest&&latest.course)?`<div class="ol"><b>핵심:</b> ${md(oneOf(m.mis, latest&&latest.course))}</div>`:''}${chronicQs(m.mis)}</div>`).join('')+_c1chr.map(carryChronicRx).join('')
+    ${(A.chronicMis.length||_c1chr.length)?A.chronicMis.map(m=>`<div class="rx"><div class="top"><span class="nm">${misLabel(m.mis, latest&&latest.course)}</span>${_chB[m.mis]}<span class="freq" data-mis="${_esc(m.mis).replace(/"/g,'&quot;')}">${chronicFreqText(m)}</span></div>${lecLinkHTML(m.mis, latest&&latest.course, '', latest&&latest.round)}${carryAlsoHTML(m.mis)}${oneOf(m.mis, latest&&latest.course)?`<div class="ol"><b>핵심:</b> ${md(oneOf(m.mis, latest&&latest.course))}</div>`:''}${chronicQs(m.mis)}</div>`).reduce(chronicFold,'')+_c1chr.map(carryChronicRx).join('')
       :'<p class="muted">'+chronicNoneText()+'</p>'}
     ${V2?'':carrySecHTML()}
     ${review.length?`<div class="subhead" style="margin-top:16px">한 번씩 놓친 곳, 복습 시점</div>
@@ -3838,6 +3862,10 @@ function render(commit){
         var dots=Array.from({length:n}).map(function(_,i){ return '<span class="adot '+((pIdx>=0&&i===pIdx)?'p':'r')+'">'+(i+1)+'</span>'; }).join('');
         return '<div class="kv"><span>'+t.round+'회 <span class="muted">'+lbl+'</span></span><span class="dots">'+dots+'</span></div>';
       }).join('');
+      /* 회차별 마무리 줄은 «회차별 기록» 카드와 겹친다 — 최근 3회차만 펴고 나머지는 접는다(2026-12-10) */
+      var _rows=A.trend.length;
+      if(_rows>4){ var _parts=rowsH.split('<div class="kv">').slice(1).map(function(x){ return '<div class="kv">'+x; });
+        rowsH=_parts.slice(-3).join('')+'<details class="morefold"><summary>앞 회차 '+(_parts.length-3)+'개 보기</summary>'+_parts.slice(0,-3).join('')+'</details>'; }
       return rowsH+'<p class="note" style="margin-top:10px">'+(allP?'응시한 회차를 모두 통과로 마감했습니다.':'응시한 회차의 진행 상황입니다. 아직 통과 전인 회차는 강의록을 다진 뒤 재시로 채우면 됩니다.')+'</p>';
     })()}</div>`;
 
