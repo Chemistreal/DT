@@ -362,6 +362,26 @@ function grabPt(file) {
     await ctx.close();
   }
 
+  /* ── ⑦ 번호칸·O/X 단추가 색으로만 말하지 않는다 (점검 dt-student-12) ── */
+  {
+    const ctx = await browser.newContext();
+    await route(ctx, { saved: true });
+    const p = await ctx.newPage();
+    await p.goto(`http://127.0.0.1:${port}/exam.html?c=ch1&r=1`, { waitUntil: 'load' });
+    await p.waitForSelector('#nm', { timeout: 20000 });
+    await p.fill('#nm', '가나중'); await p.fill('#sc', 'ㅇㅇ중');
+    await p.click('button:has-text("시험 시작")');
+    await p.click('.oxbig.o');
+    const a = await p.evaluate(() => {
+      const d0 = document.querySelectorAll('.dotx')[0], pr = [].map.call(document.querySelectorAll('.oxbig'), b => b.getAttribute('aria-pressed'));
+      return { lab: d0.getAttribute('aria-label'), txt: d0.textContent, pr, foc: document.activeElement && document.activeElement.className };
+    });
+    chk('번호칸에 «1번 · O 선택» 이름표와 고른 글자', a.lab === '1번 · O 선택' && /O$/.test(a.txt), JSON.stringify([a.lab, a.txt]));
+    chk('O/X 단추에 눌림 상태(aria-pressed)', a.pr.length === 2 && a.pr.every(x => x === 'true' || x === 'false'), a.pr.join(','));
+    chk('답을 눌러도 포커스가 body 로 빠지지 않는다', /qcard/.test(a.foc || ''), a.foc);
+    await ctx.close();
+  }
+
   await browser.close();
   srv.close();
   console.log(fail ? `\n실패 ${fail}건`

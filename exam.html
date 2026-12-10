@@ -78,6 +78,8 @@ button.ok{background:var(--o)} button:disabled{opacity:.38;cursor:not-allowed;tr
 .dotx.o{background:var(--o-bg);color:var(--o);border-color:var(--o-bg)}
 .dotx.x{background:var(--x-bg);color:var(--x);border-color:var(--x-bg)}
 .dotx.cur{outline:2px solid var(--teal);outline-offset:1px}
+/* 번호칸이 색으로만 답을 말하던 것(적록 색각 학생은 못 가른다 · 점검 dt-student-12) — 고른 글자를 작게 같이 적는다. */
+.dotx b{display:block;font-size:11.5px;line-height:1;margin-top:1px;font-weight:800}
 .rvgrid{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;margin:6px 0 4px}
 .rv{display:flex;flex-direction:column;align-items:center;gap:1px;padding:8px 0;border-radius:10px;border:1.5px solid var(--line);background:var(--surface);font-weight:800;cursor:pointer}
 .rv .rvn{font-size:13px;color:var(--faint);font-weight:600}
@@ -1863,7 +1865,10 @@ function render(){
   else if(view==='review'){ h=reviewView(); }
   else if(view==='handoff'){ h=handoffView(); }
   else if(view==='result'){ h=resultView(); }
+  var _hadFocus=document.activeElement&&document.activeElement!==document.body&&document.getElementById('app').contains(document.activeElement);
   $('#app').innerHTML=h;
+  /* 답을 누르면 화면을 통째로 다시 그려 포커스가 body 로 빠졌다(낭독기·키보드 사용자는 처음으로 돌아간다). 문항 카드로 돌려놓는다. */
+  if(view==='exam'&&_hadFocus){ var qc=document.querySelector('.qcard'); if(qc){ qc.setAttribute('tabindex','-1'); try{ qc.focus({preventScroll:true}); }catch(_e){} } }
   if(view==='id') rosterPick(false);
 }
 
@@ -1892,7 +1897,7 @@ function idView(){
 function examView(){
   const items=R.jeongsi.items, n=items.length, it=items[cur];
   const done=A.filter(a=>a==='O'||a==='X').length, sel=A[cur];
-  const dots=items.map((x,i)=>'<button class="dotx '+(A[i]==='O'?'o':A[i]==='X'?'x':'')+' '+(i===cur?'cur':'')+'" onclick="goItem('+i+')">'+(i+1)+'</button>').join('');
+  const dots=items.map((x,i)=>'<button class="dotx '+(A[i]==='O'?'o':A[i]==='X'?'x':'')+' '+(i===cur?'cur':'')+'" onclick="goItem('+i+')" aria-label="'+(i+1)+'번 · '+(A[i]==='O'?'O 선택':A[i]==='X'?'X 선택':'안 고름')+'"'+(i===cur?' aria-current="true"':'')+'>'+(i+1)+(A[i]==='O'||A[i]==='X'?'<b aria-hidden="true">'+A[i]+'</b>':'')+'</button>').join('');
   const nav = cur<n-1
     ? '<button class="ghost" onclick="goItem('+(cur+1)+')">다음 →</button>'
     : '<button class="ok" onclick="toReview()">검토·제출 →</button>';
@@ -1900,8 +1905,8 @@ function examView(){
   '<div class="qcard"><div class="qnum mono">문항 '+(cur+1)+' · '+esc(it.u||'')+'</div>'+
   '<div class="qstmt">'+esc(it.s)+'</div>'+
   '<div class="oxrow">'+
-    '<button class="oxbig o '+(sel==='O'?'sel':'')+'" onclick="setAns(\u0027O\u0027)"><b>O</b><span>옳다</span></button>'+
-    '<button class="oxbig x '+(sel==='X'?'sel':'')+'" onclick="setAns(\u0027X\u0027)"><b>X</b><span>틀리다</span></button>'+
+    '<button class="oxbig o '+(sel==='O'?'sel':'')+'" aria-pressed="'+(sel==='O')+'" onclick="setAns(\u0027O\u0027)"><b>O</b><span>옳다</span></button>'+
+    '<button class="oxbig x '+(sel==='X'?'sel':'')+'" aria-pressed="'+(sel==='X')+'" onclick="setAns(\u0027X\u0027)"><b>X</b><span>틀리다</span></button>'+
   '</div>'+
   '<p class="hint"><kbd>1</kbd>/<kbd>O</kbd>=옳다 · <kbd>2</kbd>/<kbd>X</kbd>=틀리다 · ←/→ 이동</p>'+
   '<div class="navrow"><button class="ghost" '+(cur===0?'disabled':'')+' onclick="goItem('+(cur-1)+')">← 이전</button>'+nav+'</div></div>'+
