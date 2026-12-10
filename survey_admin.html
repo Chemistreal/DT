@@ -87,7 +87,15 @@ const SAVE_URL='https://script.google.com/macros/s/AKfycbzvFaPXgEgCBQ8HowtP8tPTt
 const LINK_BASE='https://chemistreal.github.io/DT/';
 const QS=new URLSearchParams(location.search);
 const IS_TEST=QS.get('test')==='1';
-function admTok(){ var t=''; try{ t=localStorage.getItem('dt_admtok')||''; }catch(e){} return (t||'').trim(); }   /* admin.html 과 같은 관리자 문(전체 공개 모드) */
+function admTok(){ var t=''; try{ t=localStorage.getItem('dt_admtok')||''; }catch(e){} return (t||'').trim(); }   /* admin.html 과 같은 관리 열쇠(DT_ADMIN_KEY) — 안 정했으면 없어도 돈다 */
+/* 서버가 관리 열쇠를 요구하면(needToken) 한 번 묻고 이 기기에 기억한 뒤 다시 묻는다(점검 dt-teacher-6). */
+async function allRows(){
+  let b=await getJSON(SAVE_URL+'?all=1&token='+encodeURIComponent(admTok())+'&t='+Date.now());
+  if(b&&b.needToken){ const v=prompt('관리 열쇠를 넣어 주세요.\n(스크립트 속성 DT_ADMIN_KEY 의 값 · 이 기기에 기억합니다)');
+    if(v&&v.trim()){ try{ localStorage.setItem('dt_admtok', v.trim()); }catch(e){} b=await getJSON(SAVE_URL+'?all=1&token='+encodeURIComponent(v.trim())+'&t='+Date.now()); } }
+  if(b&&b.ok===false) throw new Error(b.error||'auth');
+  return (b&&b.rows)||[];
+}
 function $(s){ return document.querySelector(s); }
 function esc(t){ return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function md(t){ return esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>'); }
@@ -117,8 +125,7 @@ async function loadServer(){
       const a=await getJSON(SAVE_URL+'?action=survey&survey='+encodeURIComponent(DOC.id)+'&token='+t+'&t='+Date.now());
       if(a&&a.ok===false){ loadErr=a.error==='auth'?'관리자 코드가 맞지 않습니다.':'설문 기록을 못 읽었습니다.'; break; }
       SROWS=(a&&a.rows)||[];
-      const b=await getJSON(SAVE_URL+'?all=1&token='+t+'&t='+Date.now());
-      ALL=(b&&b.rows)||[];
+      ALL=await allRows();
       break;
     }catch(e){ loadErr='서버에 닿지 못했습니다.'; if(i<2) await new Promise(z=>setTimeout(z,700*(i+1))); }
   }

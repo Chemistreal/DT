@@ -65,7 +65,7 @@ const CODE=(QS.get('student')||'').trim();
 function lsGet(k){ try{ return localStorage.getItem(k)||''; }catch(e){ return ''; } }
 function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
 const ADMIN=QS.get('admin')==='1' && lsGet('sp_admin')==='1';
-function admTok(){ return lsGet('dt_admtok').trim(); }   /* admin.html 과 같은 관리자 문(전체 공개 모드) */
+function admTok(){ return lsGet('dt_admtok').trim(); }   /* admin.html 과 같은 관리 열쇠(DT_ADMIN_KEY) — 안 정했으면 없어도 돈다 */
 const esc=SurveyRender.esc;
 function $(s){ return document.querySelector(s); }
 function msg(h,p){ $('#pvApp').innerHTML='<div class="pv-msg"><b>'+h+'</b><br>'+p+'</div>'; $('#pvHint').textContent=''; }
@@ -97,8 +97,11 @@ async function boot(){
       const a=await tryN(()=>getJSON(SAVE_URL+'?action=survey&survey='+encodeURIComponent(C.doc.id)+'&token='+t+'&t='+Date.now()));
       const me=((a&&a.rows)||[]).filter(r=>r.code===CODE).slice(-1)[0];
       if(me){
-        const b=await tryN(()=>getJSON(SAVE_URL+'?all=1&token='+t+'&t='+Date.now()));
-        rows=((b&&b.rows)||[]).filter(r=>r.studentKey===me.studentKey);
+        let b=await tryN(()=>getJSON(SAVE_URL+'?all=1&token='+t+'&t='+Date.now()));
+        /* 서버가 관리 열쇠를 요구하면 한 번 묻고 기억한다(점검 dt-teacher-6). 못 받으면 아래 성적표 조회로 내려간다. */
+        if(b&&b.needToken){ const v=prompt('관리 열쇠를 넣어 주세요.\n(스크립트 속성 DT_ADMIN_KEY 의 값 · 이 기기에 기억합니다)');
+          if(v&&v.trim()){ lsSet('dt_admtok', v.trim()); b=await tryN(()=>getJSON(SAVE_URL+'?all=1&token='+encodeURIComponent(v.trim())+'&t='+Date.now())); } }
+        rows=(b&&b.ok!==false)?((b&&b.rows)||[]).filter(r=>r.studentKey===me.studentKey):null;
         ST.school=me.school||''; ST.year=me.year||'';
       }
     }catch(e){ rows=null; }

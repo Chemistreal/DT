@@ -147,8 +147,18 @@ html{color-scheme:light;-webkit-text-size-adjust:100%}
 <script>
 const SAVE_URL='https://script.google.com/macros/s/AKfycbzvFaPXgEgCBQ8HowtP8tPTtdiIVFtmZSUf0KFXUOVOh3ektrFMkz4KSR4I52LDBzB8rw/exec';
 /* ---- 관리자 코드 (Apps Script 스크립트 속성 ADMIN_TOKEN 값) ---- */
-function admTok(){ var t=''; try{ t=localStorage.getItem('dt_admtok')||''; }catch(e){} return (t||'').trim(); }   /* 전체 공개 모드: 관리자 코드 입력 없이 동작 */
+/* 관리 열쇠(스크립트 속성 DT_ADMIN_KEY). 안 정했으면 열쇠 없이 그대로 돈다. 정했으면 전체 기록·통계 제외가 needToken 으로
+   거절되고, 그때 한 번 묻고 이 기기에 기억한다(점검 dt-teacher-6). */
+function admTok(){ var t=''; try{ t=localStorage.getItem('dt_admtok')||''; }catch(e){} return (t||'').trim(); }
 function admReset(){ try{ localStorage.removeItem('dt_admtok'); }catch(e){} }
+var _ASKED=false;
+function admAsk(){
+  if(_ASKED) return false; _ASKED=true;
+  var v=prompt('관리 열쇠를 넣어 주세요.\n(Apps Script › 프로젝트 설정 › 스크립트 속성 DT_ADMIN_KEY 의 값 · 이 기기에 기억합니다)');
+  if(v==null||!String(v).trim()) return false;
+  try{ localStorage.setItem('dt_admtok', String(v).trim()); }catch(e){}
+  return true;
+}
 
 const COURSE={ch1:'화학Ⅰ',ch1s:'화학Ⅰ 심화',ch2:'화학Ⅱ',gc:'일반화학'};
 // 콜드스타트 prior: 저작 난이도 lvl(1=쉬움/2=보통/3=어려움) → 기대 정답률. 조정 가능.
@@ -157,7 +167,11 @@ const LVL_PRIOR={1:0.85,2:0.70,3:0.55};
 let SEEDS={};
 async function loadSeeds(){ try{ var r=await fetch('appdata/seeds.json',{cache:'no-store'}); if(r.ok) SEEDS=(await r.json())||{}; }catch(e){ SEEDS={}; } }
 function seedSliceFor(course,round){ return (SEEDS&&SEEDS[course]&&SEEDS[course][round])||{}; }
-let MANIFEST=null, adminRows=null, adminExcluded=[], adminRound=null, adminCourse='ch2', adminStudent=null;
+let MANIFEST=null, adminRows=null, adminExcluded=[], adminRound=null, adminCourse='ch1', adminStudent=null;
+/* 첫 화면 과목: 예전에는 늘 화학Ⅱ 로 열렸다(8/29 뒤로 기록 없음). 최근 2주 첫 응시가 가장 많은 과목으로 연다 — 탭을 누르면 그것을 따른다. */
+let courseTouched=false;
+/* 반 고르개(점검 dt-teacher-11 ④): 명단(action=roster)의 그 과목 반. 안 고르면 그 회차를 본 전원(예전 그대로). */
+let ROSTER=[], adminClass='';
 /* 못 물어본 것과 없는 것은 다른 일이다. 예전에는 읽기가 실패하면 adminRows 를
    빈 배열로 두고 그대로 그렸다 — 화면에는 "저장된 실전 응시 0건" 이 뜨고, 반
    통계는 전원 미응시처럼 보였다. 선생님이 그것을 사실로 읽으면 엉뚱한 판단이
@@ -302,11 +316,25 @@ function adminItemRow(x,disc){
   return '<div class="istrow"><div class="istbar"><i style="width:'+pct+'%;background:'+col+'"></i></div><div class="isttop"><span class="istpct mono" style="color:'+col+'">'+pct+'%</span>'+estLab+'<span class="istu">'+escH(x.u)+'</span>'+dlab+'<span class="isttot mono">'+x.ok+'/'+x.tot+'</span></div><div class="iststmt">'+escH(x.s)+'</div></div>';
 }
 // #6 문항 품질: 반 응답으로 검토 대상 분류 (표본 8+ 필요). 우선순위 mis>hard>low>easy.
-function itemQuality(x, disc){
+/* ⚠ «오정답 의심» 이 한 명 실수에도 켜졌다(점검 dt-teacher-11). 표본 12~19명이면 상·하위 6명씩 견주므로 상위 한 명만
+   틀려도 변별이 −0.17 이 되어, 19개 회차에 54개가 붙었고 그중 43개는 정답률 80% 이상이었다 — 진짜 볼 문항이 묻혔다.
+   이제 «오정답 의심» 은 **상위 묶음에서 2명 이상 틀리고 정답률이 80% 미만**일 때만. 나머지 역변별은 «참고» 로 낮춘다.
+   «너무 쉬움» 은 통과형 시험에서는 정상이라 접어 둔다. */
+function topWrong(im, i){
+  if(!im||im.n<4) return 0;
+  var idx=im.raw.map(function(r,j){return {r:r,j:j};}).sort(function(a,b){return b.r-a.r;});
+  var g=im.n>=20?Math.round(im.n*0.27):Math.floor(im.n/2), w=0;
+  for(var t=0;t<g;t++) if(!im.matrix[idx[t].j][i]) w++;
+  return w;
+}
+function itemQuality(x, disc, im){
   if(!x || x.tot < 8) return null;
-  if(disc!=null && disc < 0) return {k:'mis', label:'오정답 의심', why:'상위권이 더 많이 틀림(역변별). 정답 키부터 점검.'};
+  if(disc!=null && disc < 0){
+    if(topWrong(im, x.i)>=2 && x.rate!=null && x.rate<0.8) return {k:'mis', label:'오정답 의심', why:'상위권 여럿이 틀렸고 정답률도 80% 아래(역변별). 정답 키부터 점검.'};
+    return {k:'note', label:'참고 · 역변별', why:'상위권 한두 명이 틀린 정도라 정답 키 문제로 보기는 이릅니다.'};
+  }
   if(x.rate!=null && x.rate < 0.25) return {k:'hard', label:'정답률 매우 낮음', why:'대다수가 틀림. 오정답 또는 과도한 난이도 점검.'};
-  if(x.rate!=null && x.rate > 0.97) return {k:'easy', label:'너무 쉬움', why:'거의 전원 정답. 정보가 적어 교체 후보.'};
+  if(x.rate!=null && x.rate > 0.97) return {k:'easy', label:'너무 쉬움', why:'거의 전원 정답. 통과형 시험에서는 정상 — 접어 둡니다.'};
   if(disc!=null && disc < 0.1) return {k:'low', label:'변별력 낮음', why:'상·하위를 못 가름. 문항 개선 후보.'};
   return null;
 }
@@ -340,9 +368,11 @@ async function adminFetch(tries){
     try{
       var r=await fetch(SAVE_URL+'?all=1&token='+encodeURIComponent(admTok())+'&t='+Date.now(),{cache:'no-store'});
       var j=await r.json();
-      if(j&&j.ok===false&&j.error==='auth'){ admReset(); alert('관리자 코드가 올바르지 않습니다. 페이지를 새로고침한 뒤 다시 입력해 주세요.'); }
+      if(j&&j.ok===false&&j.needToken&&admAsk()){ i--; continue; }      // 열쇠를 정해 둔 서버 — 한 번 묻고 다시
+      if(j&&j.ok===false&&j.error==='auth'){ admLoad='fail'; render(); return; }
       adminRows=(j.rows||[]).filter(function(x){return !x.isTest;});
       adminExcluded=j.excluded||[];
+      if(!courseTouched) adminCourse=busiestCourse(adminRows)||adminCourse;
       admLoad='ok'; render(); return;
     }catch(e){
       if(i<n-1) await new Promise(function(z){setTimeout(z,700*(i+1));});
@@ -352,7 +382,29 @@ async function adminFetch(tries){
      "아무도 안 봤다" 고 말한다. */
   admLoad='fail'; render();
 }
-async function adminPickRound(data){ adminRound=await loadRound(data); render(); }
+function busiestCourse(rows){
+  var cut=Date.now()-14*864e5, n={};
+  (rows||[]).forEach(function(r){ var t=new Date(r.date||0).getTime(); if(t>=cut&&(r.attempt==='첫 응시'||r.attempt==='정시')) n[r.course]=(n[r.course]||0)+1; });
+  var best=null; Object.keys(n).forEach(function(c){ if(COURSE[c]&&(best==null||n[c]>n[best])) best=c; });
+  return best;
+}
+async function loadRosterA(){
+  try{ var r=await fetch(SAVE_URL+'?action=roster&token='+encodeURIComponent(admTok())+'&t='+Date.now(),{cache:'no-store'}); var j=await r.json(); ROSTER=(j&&j.classes)||[]; }catch(e){ ROSTER=[]; }
+}
+function nm_(s){ return String(s||'').replace(/\s+/g,''); }
+function inClass(r){
+  if(!adminClass) return true;
+  var k=ROSTER.filter(function(c){ return c.label===adminClass; })[0]; if(!k) return true;
+  var nm=nm_(String(r.name||'').replace(/[\s·,\/(\[]+[가-힣A-Za-z]{2,10}(초|중|고)(등학교|학교)?[\)\]]?\s*$/,''));
+  return (k.students||[]).some(function(x){ return nm_(typeof x==='object'?(x.n||x.name):x)===nm; });
+}
+function classPickHTML(){
+  var cls=ROSTER.filter(function(c){ return String(c.kind||'')!=='exam' && c.course===adminRound.course; });
+  if(!cls.length) return '';
+  return '<label class="note" style="display:block;margin:6px 0 0">반 <select aria-label="반 고르기" onchange="adminClass=this.value;render()"><option value="">이 회차를 본 전원</option>'
+    +cls.map(function(c){ return '<option value="'+escH(c.label)+'"'+(c.label===adminClass?' selected':'')+'>'+escH(c.label)+'</option>'; }).join('')+'</select></label>';
+}
+async function adminPickRound(data){ adminRound=await loadRound(data); adminClass=''; render(); }
 function adminBack(){ adminRound=null; render(); }
 function exK(sk){ return sk+'#'+adminRound.course+'#'+adminRound.round; }
 function isExcluded(sk){ return adminExcluded.indexOf(exK(sk))>=0; }
@@ -365,8 +417,12 @@ async function toggleExclude(sk,off){
   else { if(adminExcluded.indexOf(key)<0) adminExcluded.push(key); }
   render();
   try{
-    var r=await fetch(SAVE_URL,{method:'POST',body:JSON.stringify({action:'exclude',token:admTok(),studentKey:sk,course:adminRound.course,round:adminRound.round,off:!!off})});
+    var body={action:'exclude',token:admTok(),studentKey:sk,course:adminRound.course,round:adminRound.round,off:!!off};
+    var r=await fetch(SAVE_URL,{method:'POST',body:JSON.stringify(body)});
     if(!r.ok) throw new Error('save');
+    var j=null; try{ j=JSON.parse(await r.text()); }catch(e2){}
+    if(j&&j.needToken&&admAsk()){ body.token=admTok(); r=await fetch(SAVE_URL,{method:'POST',body:JSON.stringify(body)}); try{ j=JSON.parse(await r.text()); }catch(e3){ j=null; } }
+    if(j&&j.ok===false) throw new Error(j.error||'refused');          // 서버가 거절했으면 화면도 되돌린다(예전에는 답을 안 읽었다)
   }catch(e){
     /* 화면만 바뀌고 서버는 안 바뀌면, 다음에 열었을 때 조용히 되돌아가 있다.
        되돌리고 말해 준다. */
@@ -450,13 +506,13 @@ function render(){
   if(!adminRound){
     var rounds=(MANIFEST&&MANIFEST.rounds||[]).filter(function(r){return r.course===adminCourse;});
     h='<div class="card"><h1>반 통계 · 관리자</h1><p class="lede">회차를 선택하면 첫 응시 기준 반 통계가 표시됩니다.</p>'
-      +'<div class="tabs">'+Object.keys(COURSE).map(function(c){return '<button class="'+(c===adminCourse?'sel':'')+'" onclick="adminCourse=\''+c+'\';render()">'+COURSE[c]+'</button>';}).join('')+'</div>'
+      +'<div class="tabs">'+Object.keys(COURSE).map(function(c){return '<button class="'+(c===adminCourse?'sel':'')+'" onclick="adminCourse=\''+c+'\';courseTouched=true;render()">'+COURSE[c]+'</button>';}).join('')+'</div>'
       +'<div class="rgrid">'+rounds.map(function(r){return '<div class="rchip" onclick="adminPickRound(\''+r.data+'\')"><span class="n mono">'+r.round+'</span><span class="u">회</span></div>';}).join('')+'</div>'
       +'<p class="note">'+(admLoad==='fail'?'응시 기록을 불러오지 못했습니다.':(adminRows===null?'데이터 불러오는 중…':'저장된 실전 응시 '+adminRows.length+'건.'))+'</p></div>';
   } else if(adminStudent){
     h=renderStudentPanel();
   } else {
-    var frAll=firstRowsFor(adminRows||[],adminRound.course,adminRound.round);
+    var frAll=firstRowsFor(adminRows||[],adminRound.course,adminRound.round).filter(inClass);
     var frManual=frAll.filter(function(r){return !isExcluded(r.studentKey);});
     var excl=frAll.filter(function(r){return isExcluded(r.studentKey);});
     var cc=cleanCohort(frManual); var fr=cc.clean; var autoEx=cc.single;
@@ -466,7 +522,7 @@ function render(){
     var pass=(MANIFEST&&MANIFEST.pass)||80, m=mean_(scores), sd=sd_(scores), N=scores.length, passN=scores.filter(function(v){return v>=pass;}).length;
     var im=itemMatrix(fr,items); var answerN=im.n; var enough=answerN>=MIN_STAT;
     var dArr=enough?discrim(im):null; var rel=enough?kr20(im):null;
-    h='<div class="card"><div class="ahead"><h1 style="margin:0">'+COURSE[adminRound.course]+' '+adminRound.round+'회 · 반 통계</h1><div style="display:flex;gap:6px"><button class="ghost sm" onclick="bakeSeeds()">시드 굽기</button><button class="ghost sm" onclick="adminBack()">회차 변경</button></div></div>';
+    h='<div class="card"><div class="ahead"><h1 style="margin:0">'+COURSE[adminRound.course]+' '+adminRound.round+'회 · 반 통계</h1><div style="display:flex;gap:6px"><button class="ghost sm" onclick="bakeSeeds()">시드 굽기</button><button class="ghost sm" onclick="adminBack()">회차 변경</button></div></div>'+classPickHTML();
     if(!frAll.length){ h+='<p class="lede">이 회차의 실전 첫 응시 기록이 아직 없습니다.</p>'; }
     else {
       h+='<div class="astat"><div class="ac"><div class="av mono">'+N+'</div><div class="al">응시</div></div><div class="ac"><div class="av mono">'+sc1(m)+'</div><div class="al">평균</div></div><div class="ac"><div class="av mono">±'+sc1(sd)+'</div><div class="al">표준편차</div></div><div class="ac"><div class="av mono">'+passN+'<span class="sub">/'+N+'</span></div><div class="al">통과</div></div></div>';
@@ -480,8 +536,10 @@ function render(){
         if(!enough) h+='<p class="note">변별도·신뢰도는 답안 '+MIN_STAT+'명 이상부터 표시됩니다. (현재 답안 '+answerN+'명)</p>';
         h+='<div class="istwrap">'+ist.slice(0,15).map(function(x){return adminItemRow(x,dArr?dArr[x.i]:null);}).join('')+'</div>';
         if(enough){
-          var flg=ist.map(function(x){return {x:x,q:itemQuality(x,dArr?dArr[x.i]:null)};}).filter(function(o){return o.q;});
-          var qord={mis:0,hard:1,low:2,easy:3}; flg.sort(function(a,b){return qord[a.q.k]-qord[b.q.k];});
+          var flg=ist.map(function(x){return {x:x,q:itemQuality(x,dArr?dArr[x.i]:null,im)};}).filter(function(o){return o.q;});
+          var qord={mis:0,hard:1,low:2,note:3,easy:4}; flg.sort(function(a,b){return qord[a.q.k]-qord[b.q.k];});
+          var easyN=flg.filter(function(o){return o.q.k==='easy';}).length;
+          flg=flg.filter(function(o){return o.q.k!=='easy';});      // «너무 쉬움» 은 접어 둔다(통과형 시험에서는 정상)
           h+='<h2>검토 대상 문항 <span class="muted" style="font-weight:500">· 응답 데이터 기반</span></h2>';
           if(flg.length){
             h+='<p class="note">반 응답으로 자동 선별. 다음 출제 때 정답 키 점검·개선·교체를 검토하세요.</p>';
@@ -489,6 +547,7 @@ function render(){
               return '<div class="qitem q-'+q.k+'"><div class="qtop"><span class="qbadge">'+q.label+'</span><span class="qmeta mono">정답률 '+(x.rate==null?'-':Math.round(x.rate*100)+'%')+' · 변별 '+(dv==null?'-':(dv>=0?'+':'')+dv.toFixed(2))+' · '+x.ok+'/'+x.tot+'</span></div><div class="qstmt">'+escH(x.s)+'</div><div class="qwhy">'+q.why+'</div></div>';
             }).join('')+'</div>';
           } else { h+='<div class="qclean">검토가 필요한 문항이 없습니다 · 정답 키·변별 모두 양호</div>'; }
+          if(easyN) h+='<p class="note">거의 전원이 맞힌 문항 '+easyN+'개는 접어 두었습니다(통과형 시험에서는 정상입니다).</p>';
         }
       } else { h+='<p class="note">답안이 저장된 응시가 없어 문항분석은 생략됩니다.</p>'; }
       h+='<h2>학생 석차</h2><div class="rkwrap">'+adminRankRows(fr,excl,autoEx,pass)+'</div>';
@@ -503,6 +562,6 @@ function render(){
   document.getElementById('app').innerHTML=warn+h;
 }
 
-(async function(){ await loadManifest(); await loadSeeds(); render(); adminFetch(); })();
+(async function(){ await loadManifest(); await loadSeeds(); render(); adminFetch(); loadRosterA(); })();
 </script>
 </body></html>

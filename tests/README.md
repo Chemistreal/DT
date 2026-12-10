@@ -27,7 +27,7 @@ NODE_PATH=/opt/node22/lib/node_modules CHROMIUM_PATH=/opt/pw-browsers/chromium-1
 | 3 | 채점 전체 흐름 | 학생 정보 → 회차 선택 → 60문항 → 채점 → 결과 산출 (테스트 모드, POST 모킹) |
 | 4 | pending 문자 복사 | 1·2·3단계 + 반 공지 복사, 3단계에 오늘/내일/전날 표현 금지 |
 | 5 | pending 숨김/복원 | 안내 완료 숨김 → 새로고침 유지 → 복원 |
-| 6 | letters 템플릿 | 탭 16/16/6, 복사=미리보기 일치, 미입력 회차 자리표시·경고 |
+| 6 | letters 템플릿 | 탭 회차 수 = app_manifest.json, 복사=미리보기 일치, 미입력 회차는 새 개념 초안 + 자리표시·경고 |
 | 7 | report 빈 데이터 | 기록 없음 상태가 에러 없이 렌더 |
 | 8 | home 링크 무결성 | 모든 타일이 실제 존재하는 파일을 가리킴 |
 

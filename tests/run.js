@@ -941,9 +941,12 @@ async function assertNoOverflow(page, label) {
 
   /* ── 6. 문자 템플릿: 탭 구성 + 복사 = 미리보기 일치 + 미입력 경고 ── */
   await test('letters · 탭/복사/자리표시', async page => {
-    await page.goto(BASE + 'letters.html'); await page.waitForTimeout(400);
+    await page.goto(BASE + 'letters.html'); await page.waitForTimeout(800);
     const tabs = await page.$$eval('#tabs button', bs => bs.map(b => b.textContent));
-    assert(/16회.*16회.*6회/.test(tabs.join(' ')), '탭 구성(16/16/6) 불일치: ' + tabs.join(','));
+    /* 회차 수는 app_manifest.json 에서(점검 dt-teacher-10 — 예전에는 16/16/6 으로 박혀 17·18회 칸이 없었다). */
+    const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'appdata', 'app_manifest.json'), 'utf8')).rounds;
+    const nOf = c => Math.max.apply(null, man.filter(r => r.course === c).map(r => r.round));
+    assert(tabs.join(' ') === ['화학Ⅰ (' + nOf('ch1') + '회)', '화학Ⅰ 심화 (' + nOf('ch1s') + '회)', '화학Ⅱ (' + nOf('ch2') + '회)', '일반화학 (' + nOf('gc') + '회)'].join(' '), '탭 회차 수가 회차 목록과 다르다: ' + tabs.join(','));
     /* 탭 순서는 화학Ⅰ → 화학Ⅰ 심화 → 화학Ⅱ → 일반화학. 자리 번호가 아니라 이름으로 누른다. */
     await page.click('#tabs button:has-text("화학Ⅱ")');                  // 화학Ⅱ
     await page.click('#rgrid .rchip:nth-child(9)'); await page.waitForTimeout(250);
@@ -956,6 +959,8 @@ async function assertNoOverflow(page, label) {
     assert(!(await page.$eval('#pvWarn', w => w.hidden)), '미입력 경고 미표시');
     const ph = await page.$eval('#pvText', t => t.value);
     assert(ph.includes('〔'), '자리표시 없음');
+    /* 미입력 회차의 주제는 그 회차 시험지에 새로 나온 개념으로 초안을 채운다 — 빈 틀만 내지 않는다. */
+    assert(!/〔이번 주 주제〕/.test(ph), '미입력 회차인데 주제 초안이 없다');
     await assertNoOverflow(page, 'letters');
   }, { clipboard: true });
 
