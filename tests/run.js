@@ -2046,6 +2046,29 @@ async function assertNoOverflow(page, label) {
     assert(!(await page.$('.rc-expand.open')), '다시 누르면 닫혀야 한다');
   });
 
+  /* 2026-12-10 점검 pedagogy-7 — 「선행 개념 점검」 은 «먼저 다질 단원» 을 짚기만 하고 눌러서 갈 곳이 없었다. 그 단원에서
+     이 학생이 틀린 개념의 강의 문을 단다. 가짜 학생(가나중)이 화학Ⅱ 세 회차에서 «분자간힘» 단원을 다 틀렸다. */
+  await test('report · 선행 개념 점검 — «먼저 다질 단원» 에서 그 단원 강의로 간다', async page => {
+    const CE = require(path.join(ROOT, 'chemengine.js'));
+    const RF = (c, n) => JSON.parse(fs.readFileSync(path.join(ROOT, 'appdata', 'round_' + c + '_' + String(n).padStart(2, '0') + '.json'), 'utf8')).jeongsi.items;
+    const flip = a => a === 'O' ? 'X' : 'O', K = '가상중-가나중', rows = [];
+    for (let r = 1; r <= 3; r++) { const items = RF('ch2', r), w = items.map((x, i) => i).filter(i => items[i].u === '분자간힘'), units = {};
+      items.forEach((it, i) => { const u = units[it.u] || (units[it.u] = { u: it.u, t: 0, w: 0 }); u.t++; if (w.indexOf(i) >= 0) u.w++; });
+      const score = Math.round(1000 * (60 - w.length) / 60) / 10;
+      rows.push({ studentKey: K, name: '가나중', school: '가상중', year: '2', course: 'ch2', round: r, attempt: '첫 응시', score, pass: score >= 80,
+        date: new Date(Date.UTC(2026, 8, r * 7, 1)).toISOString(), answers: items.map((it, i) => w.indexOf(i) >= 0 ? flip(it.a) : it.a).join(''),
+        wrongMis: w.map(i => items[i].mis), wrongAxes: {}, units: Object.keys(units).map(k => units[k]), axes: [], isTest: false }); }
+    assert(rows.every(x => x.wrongMis.length >= 2), '«분자간힘» 문항이 회차마다 둘 이상이 아니다');
+    await page.route('**/macros/s/**', route => { const cum = CE.cumulative(rows, '');
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, student: 'x', rows, excluded: [], cumulative: cum[Object.keys(cum)[0]], rank: null, ranks: [], cohort: null, challenges: [] }) }); });
+    await page.goto(BASE + 'report.html?student=x'); await page.waitForSelector('.pqlead', { timeout: 30000 });
+    const r = await page.evaluate(() => { const l = document.querySelector('.pqlead'); const a = l.querySelector('a.leclink');
+      return { t: l.textContent, href: a ? a.getAttribute('href') : '', mis: (latestRows[0].wrongMis || []) }; });
+    assert(/분자간힘/.test(r.t), '먼저 다질 단원이 «분자간힘» 이 아니다: ' + r.t);
+    assert(/^https:\/\/chemistreal\.github\.io\/exam\/lec-/.test(r.href) && /from=dt/.test(r.href), '먼저 다질 단원에 강의 문이 없다: ' + r.t.slice(0, 120));
+    assert(/틀린 개념 «/.test(r.t) && r.mis.some(m => r.t.indexOf(m) >= 0), '강의 문이 이 학생이 틀린 개념이 아니다: ' + r.t.slice(0, 140));
+  });
+
   /* 2026-12-10 — 점수는 저장할 때 이미 소수 한 자리로 반올림된다(37/60 = 61.67 → 61.7). 둘째 자리(«61.70»)는
      없는 자릿수였다. 한 자리, «.0» 이면 정수. 점수 옆에는 맞은 문항 수, «통과선까지 3.3점» 은 «통과까지 2문항». */
   await test('report · 점수는 소수 한 자리(.0 이면 정수) · 맞은 문항 수 · 통과까지 N문항', async page => {

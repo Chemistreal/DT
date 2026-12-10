@@ -199,6 +199,7 @@ a:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
 .qdepth b{color:var(--teal-d)}
 .pqlead{font-size:13px;color:var(--ink);background:var(--brass-soft);border:1px solid #E9DCC0;border-radius:9px;padding:9px 12px;margin:2px 0 10px}.pqlead b{color:var(--amber)}
 .pqrow{padding:9px 0;border-bottom:1px solid var(--line2)}
+.pqdoor{font-size:13px;color:var(--ink2);margin-top:6px}.pqdoor .leclink{margin:6px 0 2px}
 .pqrow:last-child{border-bottom:0}
 .pqhead{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:5px}
 .pqfirst{font-size:12px;font-weight:800;color:#fff;background:var(--x);border-radius:20px;padding:2px 8px}
@@ -2961,8 +2962,25 @@ function prereqCard(){
   }).join('');
   return '<div class="card"><h2>선행 개념 점검</h2>'
     +'<p class="note" style="margin:-6px 0 10px">약한 단원이 어떤 선행 개념 위에 서는지 봅니다. 위층 단원이 약해도 그 아래 선행이 더 약하면 <b>선행부터 메우는 게 빠릅니다.</b> 빨강(50% 미만)·주황(50~70%)이 보강 대상입니다.</p>'
-    +'<div class="pqlead">먼저 다질 단원 · <b>'+rEsc(firstU)+'</b> ('+pct(firstU)+'%)</div>'
+    +'<div class="pqlead">먼저 다질 단원 · <b>'+rEsc(unitLabel(firstU, course))+'</b> ('+pct(firstU)+'%)'+unitDoorHTML(firstU, course)+'</div>'
     +rows+'</div>';
+}
+/* 「최우선」 단원으로 가는 문 (2026-12-10 점검 pedagogy-7) — 칩과 글뿐이라 눌러서 갈 곳이 없었다. 위층 개념 재시를 붙잡고
+   있는 동안 선행 결손은 그대로 남는다. 이 학생이 그 단원에서 틀린 개념(없으면 그 단원의 다른 개념) 가운데 강의가 있는
+   첫 개념의 강의를 건다. 단원은 받아 둔 회차 파일(_ROUND_ITEMS)의 문항 단원으로 찾는다 — 못 찾으면 문을 안 세운다.
+   «기초 10문항» 연습(challenge.html 의 기초 모드 · 그 단원 lvl 1 문항)은 아직 없다 — 학생 화면 쪽 몫. */
+function unitDoor(unit, course){
+  var names=[], wrong={};
+  (allRows||[]).forEach(function(r){ if(r&&r.course===course) (r.wrongMis||[]).forEach(function(m){ wrong[m]=1; }); });
+  Object.keys(typeof _ROUND_ITEMS!=='undefined'?_ROUND_ITEMS:{}).forEach(function(k){ if(k.indexOf(course+'#')!==0) return;
+    (_ROUND_ITEMS[k]||[]).forEach(function(it){ if(it&&it.u===unit&&it.mis&&names.indexOf(it.mis)<0) names.push(it.mis); }); });
+  names.sort(function(a,b){ return (misKeyIn(wrong,b)?1:0)-(misKeyIn(wrong,a)?1:0); });
+  for(var i=0;i<names.length;i++){ if(lecFor(names[i], course, unit)) return {mis:names[i], wrong:misKeyIn(wrong,names[i])}; }
+  return null;
+}
+function unitDoorHTML(unit, course){
+  var d=unitDoor(unit, course); if(!d) return '';
+  return '<div class="pqdoor">이 단원은 '+(d.wrong?'틀린 개념 ':'')+'«'+rEsc(misLabel(d.mis, course))+'» 강의부터 보면 됩니다.'+lecLinkHTML(d.mis, course, unit, latest&&latest.round)+'</div>';
 }
 
 // ===== 근본원인 진단 엔진 (index.html과 동일, diag_bundle 압축) =====
