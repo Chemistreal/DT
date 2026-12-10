@@ -1029,7 +1029,7 @@ function readOne_(action, e, token) {
      문자가 가야 한다. days 로 기간을 좁힌다(기본 14일). */
   if (action === 'passed') { if (!adminOk_(token)) return deny;
     return { ok: true, passed: computePassed_(Number(e.parameter.days || 14) || 14) }; }
-  if (action === 'names') { return namesData_(e.parameter.code); }
+  if (action === 'names') { return namesData_(e.parameter.code, e.parameter.c, token); }
   if (action === 'cohortmis') { return { ok: true, rows: cohortMis_() }; }
   /* 익명본(cohortmis)과 달리 이름이 붙는다. 개념 하나로 학생을 부르는 자리다 —
      숫자만으로는 보충을 못 한다. 노출 폭은 pending·passed 와 같다. */
@@ -1448,14 +1448,19 @@ function surveyOne_(code, sid) {
 function namesForStudents_(code) { return json_(namesData_(code)); }
 /* 위와 같은 것을 **평범한 객체**로 돌려준다. 묶음 창구(bundle)가 이것을 쓴다 —
    ContentService 출력은 한 요청에 하나뿐이라 그대로는 묶을 수 없다. */
-function namesData_(code) {
+/* 관리 열쇠(DT_ADMIN_KEY)를 정했으면, 열쇠 없이 부른 이 창구(학생 시험 화면이 부른다)는 **DT 반의 이름·학교만** 준다 —
+   학년은 빼고, 과목(c)을 주면 그 과목 반만(점검 security-1 ③ — 응답에는 반 전원의 이름·학교·학년이 실려 모든 학생 기기로
+   내려갔다). 선생님 화면은 열쇠를 실어 예전 그대로 받는다. 열쇠를 안 정했으면 오늘 그대로다. */
+function namesData_(code, course, token) {
   var c = String(code || '').trim();
   var need = studentCode_();
   var okStudent = (need !== '' && c === need);
   if (!okStudent && !adminOk_(c)) {
     return { ok: false, error: (need === '' ? 'STUDENT_CODE not set' : 'auth') };
   }
+  var full = !adminKey_() || (c && lockOk_(c)) || (token && lockOk_(token));
   var classes = getRoster_();
+  if (!full) classes = (classes || []).filter(function (k) { return kindOf_(k) === 'dt' && (!course || (k.course || courseOf_(k.label)) === course); });
   var data = vals_(); data.shift();
   var latest = {};
   data.forEach(function (r) {
@@ -1473,7 +1478,9 @@ function namesData_(code) {
         /* ⚠ 명단에 적어 둔 학교가 **먼저**다. 시트에서 이름만으로 찾으면
            동명이인은 둘 중 최근 기록 하나로 뭉개진다 — 그러면 두 학생이
            같은 학교로 보이고 통합 셸이 둘을 한 사람으로 붙인다. */
-        return { name: nm, school: sc || hit.school || '', year: hit.year || '' };
+        var o = { name: nm, school: sc || hit.school || '', year: hit.year || '' };
+        if (!full) delete o.year;
+        return o;
       }) };
   });
   return { ok: true, classes: out };
@@ -2929,7 +2936,16 @@ function dailyMaintenance() {
 function protectTextCols_() {
   var sh = sheet_(), n = sh.getMaxRows();
   if (n > 1) sh.getRange(2, 19, n - 1, 3).setNumberFormat('@');
+  /* 머리줄에 «경고만 띄우는 보호» 를 한 번 건다(점검 dt-server-10 ②). 고치려 하면 시트가 한 번 묻는다 — 막지는 않는다.
+     이미 걸려 있으면 다시 걸지 않는다. 못 걸어도(권한 등) 조용히 지나간다. */
+  try {
+    var has = (sh.getProtections ? sh.getProtections(SpreadsheetApp.ProtectionType.RANGE) : [])
+      .some(function (p) { return p.getDescription() === HDR_PROTECT; });
+    var rg = sh.getRange(1, 1, 1, HEADERS.length);
+    if (!has && rg.protect) rg.protect().setDescription(HDR_PROTECT).setWarningOnly(true);
+  } catch (e) {}
 }
+var HDR_PROTECT = '결과 탭 머리줄 — 열을 옮기거나 끼워 넣지 마세요(저장이 멈춥니다)';
 
 function setupMaintenanceTrigger() {
   ScriptApp.getProjectTriggers().forEach(function (t) {

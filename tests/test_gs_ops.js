@@ -282,6 +282,14 @@ console.log('[관리 열쇠] 속성을 넣는 순간부터 잠긴다 · 안 넣�
     r = post({ action: a, classes: [] });
     T('쓰기 «' + a + '» 열쇠 없이 거절', r.ok === false && r.needToken === true);
   }
+  {
+    SHEETS['_roster']._rows[0][0] = JSON.stringify({ classes: [{ label: '화학1 토6-9', course: 'ch1', students: ['가상갑', '가상을'] }, { label: '화학2 일1-5', course: 'ch2', students: ['가상병'] }, { label: '파이널 목7-10', kind: 'exam', students: ['가상정'] }] });
+    const nm = get({ action: 'names', c: 'ch1' });
+    T('열쇠 없이 부른 명단: 그 과목 DT 반의 이름·학교만(학년 · 다른 반 · 파이널 반 없음)', nm.ok === true && nm.classes.length === 1 && nm.classes[0].label === '화학1 토6-9'
+      && nm.classes[0].students.every(x => !('year' in x)), JSON.stringify(nm.classes));
+    const nm2 = get({ action: 'names', code: 'k-123' });
+    T('선생님 화면(열쇠)은 예전 그대로 전부', nm2.classes.length === 3 && nm2.classes[0].students.every(x => 'year' in x));
+  }
   T('학부모 성적표·익명 집계·명단 이름은 그대로 열린다',
     get({ student: ctx.pubId_('가나중-가상갑') }).rows.length === 1 && get({ action: 'cohortmis' }).ok === true && get({ action: 'names' }).ok === true);
   /* 학생 저장: 새 줄과 같은 답의 재전송은 받는다. 있는 줄을 다른 답으로 고치는 것은 열쇠를 실은 선생님 화면만. */
@@ -440,6 +448,21 @@ console.log('[정리] 통째로 비우지 않고 지울 줄만 · 「_정리기�
   const left = SHEETS['결과']._rows.slice(1).map(r => r[0] + r[10]);
   T('통과 뒤 재재시 한 줄만 지운다', left.join(',') === '가상갑첫 응시,가상갑재시,가상을첫 응시', left.join(','));
   T('지운 줄은 「_정리기록」 에 남는다', (SHEETS['_정리기록'] || { _rows: [] })._rows.length === 2);
+}
+
+console.log('[빈 행 정리 · 명단 스냅숏] 검사 밖이던 함수도 한 번씩 돈다');
+{
+  fresh([row('가상갑', '가나중', 'ch1', 1, '첫 응시', 85, DAY), ['', '', '', '', '', '', '', '', '', '', ''], row('가상을', '가나중', 'ch1', 1, '첫 응시', 85, DAY)],
+        [{ label: '화학1 토6-9', course: 'ch1', students: ['가상갑', { n: '가상을', s: '가나중' }] }]);
+  SHEETS['결과']._rows[2][0] = '메모만';                  // 학생키 없는 줄
+  ctx.compactResultSheet();
+  T('compactResultSheet: 학생키 없는 줄만 지우고 나머지는 그대로', SHEETS['결과']._rows.slice(1).map(r => r[0]).join(',') === '가상갑,가상을', JSON.stringify(SHEETS['결과']._rows.map(r => r[0])));
+  PROPS.GITHUB_TOKEN = 'x'; GH.length = 0;
+  ctx.rosterSnapshot();
+  const put = GH.filter(g => g.o && g.o.method === 'put')[0];
+  const doc = put && JSON.parse(Buffer.from(JSON.parse(put.o.payload).content, 'base64').toString('utf8'));
+  T('rosterSnapshot: 반 이름·인원·코드만(이름 없음)', doc && doc.classes[0].n === 2 && !JSON.stringify(doc).includes('가상'), JSON.stringify(doc));
+  delete PROPS.GITHUB_TOKEN;
 }
 
 console.log('[문자] «조금» 은 7점 안일 때만 · 재시는 60문항 · 이름 칸의 학교는 뗀다');

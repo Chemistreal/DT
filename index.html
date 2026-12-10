@@ -1346,7 +1346,7 @@ function rosterPick(){
   var box=document.getElementById('rpick'); if(!box||!SAVE_URL) return;
   if(RPICK===null){
     RPICK='wait';
-    fetch(SAVE_URL+'?action=names&t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.json(); })
+    fetch(SAVE_URL+'?action=names&code='+encodeURIComponent(admTokIx())+'&t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.json(); })
       .then(function(j){ RPICK=(j&&j.ok&&j.classes)||[]; rosterPick(); }).catch(function(){ RPICK=[]; rosterPick(); });
   }
   if(!Array.isArray(RPICK)){ box.innerHTML='<div class="rp-h">명단 불러오는 중…</div>'; return; }
