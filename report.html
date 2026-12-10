@@ -657,6 +657,7 @@ details.misfold[open]>summary .misgrp-h:after{content:'접기 ▴'}
 .rwlist li.ok .rwi{border-color:var(--okBd);background:var(--okSoft);color:var(--ok)}
 .rwlist li.ok .rwi::after{content:'✓'}
 .rwlist li.on .rwi{border-color:var(--g2);border-top-color:var(--g8);animation:rwspin .9s linear infinite}
+.rwretry{margin-top:10px;min-height:44px;padding:0 18px;border-radius:10px;border:1.5px solid var(--g8);background:var(--surface);color:var(--g8);font:inherit;font-size:15px;font-weight:700;cursor:pointer}
 @media (prefers-reduced-motion:reduce){ .rwsp,.rwlist li.on .rwi{animation:none} .rwbar i{transition:none} }
 @media print{ .rw{display:none} }
 /* ── 서술형 연습 · 나에게 맞춘 5문항 (선생님 결정 2026-10-13) ──────────────────────────
@@ -3500,7 +3501,7 @@ function render(commit){
   h+=roundCardsHTML();
   /* 서술형 연습 — 맨 아래(마무리 인사 바로 위). 필요한 학생이 더 해 보는 추가 학습이다(선생님 2026-10-17:
      «맨 밑쪽에서 필요한 학생들은 추가학습하도록 시키는 목적»). 화학Ⅰ 심화도 같은 자리 · 같은 카드. */
-  h+=essayCardHTML();
+  h+=essayOn()?essayCardHTML():((!_EMBED&&!(typeof _VR!=='undefined'&&_VR))?'<div id="essay-slot"></div>':'');
   if(!_EMBED) h+=`<div class="card closing">
     <p class="closetext"><b>한 번의 점수가 아니라, 끝까지 채워 가는 과정을 봅니다.</b> ${isLastRound()
         ?'아이가 약한 곳을 만나도 다시 잡아 통과까지 간 이 걸음을, 마지막 회차까지 함께 기록했습니다. 남은 개념은 위 「다시 볼 개념」 에 정리해 두었습니다.'
@@ -3540,14 +3541,22 @@ var CHALLENGES=[], RECENTJ=null;
 function wantCourse(){ var c=(new URLSearchParams(location.search).get('c')||'').trim(); return /^[a-z0-9]{1,8}$/.test(c)?c:''; }
 function wantCourseQ(){ var c=wantCourse(); return c?'&c='+c:''; }
 /* c 를 주면 그 과목으로 묻는다('' 면 과목 없이). 안 주면 주소의 ?c= 그대로. */
+/* 서버 요청 한 번의 시간 제한(2026-12-10). 대답이 아예 안 오면 예전에는 «조금만 더 기다려 주세요» 화면이
+   단추도 없이 끝없이 남았다. 25초가 지나면 그 요청을 끊고 다음 시도로 넘어간다(옛 브라우저는 AbortController 가
+   없으면 예전처럼 기다린다). 기다림 카드에는 20초부터 «다시 시도» 단추가 선다(repWaitStart). */
+var REP_TIMEOUT=(typeof window!=='undefined'&&window.__repTimeoutMs)||25000;
+var REP_SLOW=(typeof window!=='undefined'&&window.__repSlowMs)||20000;
 async function askReport(student, tries, c){
   var cq=(c===undefined)?wantCourseQ():(c?'&c='+c:'');
   for(var i=0;i<(tries||3);i++){
+    var ac=(typeof AbortController!=='undefined')?new AbortController():null;
+    var tm=ac?setTimeout(function(){ try{ ac.abort(); }catch(e){} }, REP_TIMEOUT):null;
     try{
-      var r=await fetch(REPORT_URL+'?student='+encodeURIComponent(student)+cq+'&t='+Date.now(), {cache:'no-store'});
+      var r=await fetch(REPORT_URL+'?student='+encodeURIComponent(student)+cq+'&t='+Date.now(), ac?{cache:'no-store', signal:ac.signal}:{cache:'no-store'});
       var j=await r.json();
+      clearTimeout(tm);
       if(j && typeof j==='object') return j;
-    }catch(e){}
+    }catch(e){ clearTimeout(tm); }
     await new Promise(function(res){ setTimeout(res, 800*(i+1)); });
   }
   return null;
@@ -3578,8 +3587,10 @@ function repWaitStart(){
     var cap=REP_STEPS.length-3;                       /* 답이 오기 전에는 여기서 멈춘다 */
     if(REPW.i<cap){ repWaitStep(REPW.i+1); }
     var el=(Date.now()-REPW.t0)/1000, gap=REPW.i<6?700:REPW.i<11?1300:REPW.i<15?2400:4200;
-    if(el>20){ var sb=document.getElementById('rwSub'); if(sb&&!sb.dataset.slow){ sb.dataset.slow=1;
-      sb.innerHTML='서버가 붐벼 평소보다 오래 걸리고 있습니다. <b>링크에는 문제가 없습니다.</b> 조금만 더 기다려 주세요.'; } }
+    if(el*1000>REP_SLOW){ var sb=document.getElementById('rwSub'); if(sb&&!sb.dataset.slow){ sb.dataset.slow=1;
+      sb.innerHTML='서버가 붐벼 평소보다 오래 걸리고 있습니다. <b>링크에는 문제가 없습니다.</b> 조금만 더 기다리시거나, 아래 단추로 다시 불러 주세요.'
+        +'<br><button type="button" class="rwretry" id="rwRetry">다시 시도</button>';
+      var rb=document.getElementById('rwRetry'); if(rb) rb.addEventListener('click', function(){ location.reload(); }); } }
     REPW.timer=setTimeout(tick, gap);
   })();
 }
@@ -4404,8 +4415,9 @@ function nameWithSchool(nm, sc){ sc=String(sc||'').replace(/중학교$/,'중').r
 function stuNm(){ return _esc(justNameRep((A&&A.info&&A.info.name)||'')||'학생'); }
 
 async function boot(){
-  await loadSeeds();
-  await loadMats();          // 정적 파일이라 앱스크립트 줄에 안 선다
+  /* 정적 파일(시드·자료 목록)은 서버 답을 기다리는 동안 같이 받는다(2026-12-10 · 예전엔 차례로 받은 뒤 서버에 물었다) */
+  var _pre=Promise.all([loadSeeds().catch(function(){}), loadMats().catch(function(){})]);
+  ESSAY=null;
   var sp=new URLSearchParams(location.search), student=sp.get('student');
   LOAD_FAIL=false; A=null; allRows=[]; RANK=null; RANKS=[]; COHORT=null; CHALLENGES=[];
   if(REPORT_URL && student){
@@ -4427,6 +4439,7 @@ async function boot(){
       A=j.cumulative; allRows=j.rows||[]; RANK=j.rank||null; RANKS=j.ranks||[]; COHORT=j.cohort||null;
       CHALLENGES=Array.isArray(j.challenges)?j.challenges:[]; SAME_NAME=!!j.sameName; }
   }
+  await _pre;
   var demoHard=(new URLSearchParams(location.search).get('demo')==='hard');
   // ★안전장치: 학생 링크(student 파라미터)가 있는데 데이터가 안 열리면(코드 미해석·링크 오류)
   //   절대 데모 학생(조민수 등)을 대신 보여주지 않는다 — 남의 성적으로 오인될 수 있다.
@@ -4484,11 +4497,21 @@ async function boot(){
   try{ await loadCarry(); }catch(e){ CARRY=null; CARRYV=null; }
   try{ await loadPlan(latest.course); }catch(e){ PLAN=null; }
   await computeQuad(isDemo);
-  /* 서술형 연습 은행 · 이 과목 앞 회차 문항 — render 전에 골라 둔다(화면과 RPT 가 같은 것을 쓴다). 은행이 없으면 null. */
-  try{ await loadEssay(); }catch(e){ ESSAY=null; }
+  /* 서술형 연습 은행(과목당 0.5~0.9MB)과 앞 회차 문항은 **그린 뒤에** 받는다(2026-12-10) — 맨 아래 «추가 학습» 카드
+     하나 때문에 첫 그림이 늦었다. render 는 그 자리(#essay-slot)만 비워 두고, 고른 뒤 채우면서 RPT.essay 도 같이
+     채운다(Word 는 RPT 만 읽는다). 은행이 없으면 자리는 빈 채로 남는다(보이는 것 없음). */
   render();
   try{ await fillMainSolutions(); }catch(e){}
   try{ await fillChronicDenom(); }catch(e){}
+  try{ await loadEssay(); }catch(e){ ESSAY=null; }
+  essayFill();
+}
+function essayFill(){
+  var slot=document.getElementById('essay-slot'); if(!slot) return;
+  if(!essayOn()){ slot.remove(); return; }
+  slot.outerHTML=essayCardHTML();
+  try{ essayHydrate(); }catch(e){}
+  if(RPT) RPT.essay=ESSAY;
 }
 /* ══════════════════════════════════════════════════════════════════════════════════
    RPT — 성적표 한 장의 숫자와 문장 (성적표 업그레이드 · 2026-10-07)

@@ -5305,6 +5305,40 @@ async function assertNoOverflow(page, label) {
       assert(!(await page.$('#repWait')), '성적표가 선 뒤에도 기다림 카드가 남았다');
     });
 
+    /* ── 2026-12-10 점검 — 서술형 은행(과목당 0.5~0.9MB)을 받기 **전에** 성적표가 선다 · 서버가 대답을 안 하면 끊고 다시 시도할 자리를 준다 ── */
+    await test('report · 서술형 은행을 기다리지 않고 먼저 그린다 · 받으면 맨 아래 자리에 채운다', async page => {
+      const B = FIX('ch1'), I1 = RFE('ch1', 1);
+      const w = I1.map((it, i) => i).filter(i => inBank(B, I1[i].c)).slice(0, 4);
+      const rows = [rowE('가상고-먼저', 'ch1', 1, w)];
+      let release; const gate = new Promise(r => { release = r; });
+      await page.route('**/macros/s/**', route => { const cum = CE.cumulative(rows, '');
+        return route.fulfill({ status: 200, contentType: 'application/json',
+          body: JSON.stringify({ ok: true, student: 'x', rows, excluded: [], cumulative: cum[Object.keys(cum)[0]], rank: null, ranks: [], cohort: null, challenges: [] }) }); });
+      await page.route('**/appdata/essay_*.json', async route => { await gate;
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(B) }); });
+      await page.goto(BASE + 'report.html?student=x');
+      await page.waitForSelector('.card.closing', { timeout: 30000 });
+      assert(!(await page.$('#essay')) && !!(await page.$('#essay-slot')), '은행을 받기 전인데 서술형 카드가 있거나 자리가 없다');
+      release();
+      await page.waitForSelector('#essay .esq', { timeout: 20000 });
+      const r = await page.evaluate(() => ({ next: document.getElementById('essay').nextElementSibling === document.querySelector('.card.closing'),
+        slot: !!document.getElementById('essay-slot'), rpt: !!(window.__dtRpt.rpt && window.__dtRpt.rpt.essay && window.__dtRpt.rpt.essay.items.length) }));
+      assert(r.next && !r.slot, '서술형 카드가 맨 아래(마무리 인사 바로 위) 자리에 안 섰다');
+      assert(r.rpt, '받은 뒤 RPT.essay(Word 가 읽는 값)가 안 채워졌다');
+    });
+
+    await test('report · 서버가 대답을 안 하면 기다림 카드에 «다시 시도» 가 서고, 끝내 안 오면 끊고 안내한다', async page => {
+      await page.addInitScript(() => { window.__repSlowMs = 1200; window.__repTimeoutMs = 1500; });
+      await page.route('**/macros/s/**', () => new Promise(() => {}));     /* 대답하지 않는 서버 */
+      await page.goto(BASE + 'report.html?student=x');
+      await page.waitForSelector('#repWait #rwRetry', { timeout: 8000 });
+      const h = await page.$eval('#rwRetry', e => e.getBoundingClientRect().height);
+      assert(h >= 44, '«다시 시도» 단추가 좁다: ' + h);
+      await assertNoOverflow(page, 'report-wait-retry');
+      await page.waitForSelector('#retryRep', { timeout: 30000 });
+      assert(/링크에는 문제가 없습니다/.test(await page.$eval('#app', e => e.textContent)), '끊은 뒤 안내가 없다');
+    });
+
     /* ── 과목 고르기 단추(2026-10-17 선생님 — «화1심화 학생이 화2 단추를 눌렀더니 '잠시 후 다시 열어 주세요'») ──
        단추는 서버를 다시 기다리지 않고 이미 받은 행(모든 과목)으로 그 과목을 그린다. 서버가 그 과목 질문에 실패해도
        오류 화면이 아니다. ?c= 주소로 바로 열었는데 그 질문이 실패하면 과목 없이 한 번 더 물어 그린다.
