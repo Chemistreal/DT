@@ -153,8 +153,65 @@ def sentences(src):
     return fixed, made
 
 
+# ── 학부모에게 가는 **문자** (2026-12-10 · 점검 journey-6 · dt-teacher-4 ⑥) ─────────────────
+# 이 자는 *.html 만 읽고 독자를 화면 이름으로 갈라서, 선생님 화면(pending · letters)이 **지어 주는 학부모 문자**와 서버(.gs)의
+# 문자발송 탭 문구를 «선생님» 으로 세거나 아예 못 봤다 — 네 저장소 모두 «학부모가 읽는 문장 0» 이었다.
+# 문자를 짓는 함수를 적어 두고, 그 함수 안의 문장은 독자 «학부모» · 자리 «문자» 로 센다.
+# ⚠ 문자의 «틀»(머리 한 줄 · 맺음 · 개인정보 안내)은 선생님이 정할 일이라 여기서 빨간불을 켜지 않는다 — 틀이 빠진 문자 수만 보여 준다.
+PARENT_MSG = {
+    'apps-script.gs': ['sendPassMsg_', 'sendRetakeMsg_', 'sendSurveyMsg_'],
+    'pending.html': ['shareMsg', 'passMsg', 'absentMsg', 'segMsg', 'backlogMsg', 'retakeBacklogMsg'],
+    'letters.html': ['buildMsg'],
+}
+FRAME_HEAD = re.compile(r'\[다원교육 영재관 · 화학')
+
+
+def fn_body(src, name):
+    """function name(...) { … } 의 몸통(중괄호 짝 맞춤). 없으면 ''."""
+    m = re.search(r'function\s+' + re.escape(name) + r'\s*\(', src)
+    if not m:
+        return ''
+    i = src.find('{', m.end())
+    if i < 0:
+        return ''
+    depth = 0
+    for j in range(i, len(src)):
+        c = src[j]
+        if c == '{':
+            depth += 1
+        elif c == '}':
+            depth -= 1
+            if depth == 0:
+                return src[i:j + 1]
+    return ''
+
+
+def parent_msgs(root):
+    """{파일: {문장, …}} — 학부모 문자를 짓는 함수 안의 한글 문장. 함수마다 머리말(틀)이 있는지도 센다."""
+    out, noframe = {}, []
+    for f, names in PARENT_MSG.items():
+        p = os.path.join(root, f)
+        if not os.path.exists(p):
+            continue
+        src = open(p, encoding='utf-8', errors='ignore').read()
+        got = set()
+        for nm in names:
+            body = fn_body(src, nm)
+            if not body:
+                continue
+            if not FRAME_HEAD.search(body):
+                noframe.append('%s · %s' % (f, nm))
+            for q in re.findall(r"'((?:[^'\\\n]|\\.){6,240})'|\"((?:[^\"\\\n]|\\.){6,240})\"", body):
+                t = (q[0] or q[1]).strip()
+                if len(HANGUL.findall(t)) >= 3 and not CODEY.search(t):
+                    got.add(re.sub(r'\s+', ' ', t))
+        out[f] = got
+    return out, noframe
+
+
 def measure(root):
     pages = sorted(glob.glob(os.path.join(root, '*.html')))
+    pm, _ = parent_msgs(root)
     rows = []
     for p in pages:
         try:
@@ -163,10 +220,19 @@ def measure(root):
             continue
         fixed, made = sentences(src)
         who = reader_of(p)
+        mine = pm.get(os.path.basename(p), set())
         for t in fixed:
             rows.append((os.path.basename(p), who, '박힌 글', kind_of(t, p), t))
         for t in made:
-            rows.append((os.path.basename(p), who, '만들어 넣는 글', kind_of(t, p), t))
+            if t in mine:
+                rows.append((os.path.basename(p), '학부모', '문자', kind_of(t, p), t))
+            else:
+                rows.append((os.path.basename(p), who, '만들어 넣는 글', kind_of(t, p), t))
+    for f, got in pm.items():                      # 화면이 아닌 곳(서버 .gs)의 문자
+        if f.endswith('.html'):
+            continue
+        for t in got:
+            rows.append((f, '학부모', '문자', kind_of(t, f), t))
     return pages, rows
 
 
@@ -197,6 +263,11 @@ def report(root, rows, pages, verbose=True):
     print('\n── 어디에 적혀 있나 ──')
     for k, v in sorted(s['어디에'].items(), key=lambda x: -x[1]):
         print('  %-14s %6d' % (k, v))
+    _, noframe = parent_msgs(root)
+    if noframe:
+        print('\n── 머리말 «[다원교육 영재관 · 화학…]» 이 없는 학부모 문자 %d곳 (틀은 선생님이 정한다 · 세기만) ──' % len(noframe))
+        for x in noframe:
+            print('   ', x)
     if verbose:
         # 평가·약속은 아이가 가져가는 말이라 실물을 보여 준다.
         for kind in ('약속', '평가'):
@@ -273,6 +344,10 @@ def main():
         # 문장이 조용히 사라지면 학생이 읽던 말이 없어진 것이다.
         if s['문장'] < was['문장'] * 0.9:
             bad.append('문장이 %d → %d 로 줄었다' % (was['문장'], s['문장']))
+        # 학부모 문자도 조용히 사라지면 안 된다(문자를 짓는 함수가 지워지거나 이름이 바뀌어 안 세지는 것 포함).
+        pw, pn = (was.get('독자별') or {}).get('학부모', 0), s['독자별'].get('학부모', 0)
+        if pw and pn < pw * 0.9:
+            bad.append('학부모가 읽는 문장(문자)이 %d → %d 로 줄었다 — PARENT_MSG 의 함수 이름을 확인하라' % (pw, pn))
         if s['독자를 못 가른 화면'] > was['독자를 못 가른 화면']:
             bad.append('독자를 못 가른 화면이 %d → %d 로 늘었다'
                        % (was['독자를 못 가른 화면'], s['독자를 못 가른 화면']))
