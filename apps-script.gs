@@ -66,9 +66,14 @@ function headerState_(sh) {
     if (c === '') { if (blankFrom < 0) blankFrom = i; continue; }
     if (blankFrom >= 0 || c !== HEADERS[i]) return { ok: false, at: i, got: c, want: HEADERS[i] };
   }
-  var same = true, blank = true;
-  for (var j = CORE_COLS; j < HEADERS.length; j++) { var cj = cell(j); if (cj !== HEADERS[j]) same = false; if (cj !== '') blank = false; }
-  return { ok: true, extend: blankFrom >= 0 || (blank && !same), newCols: same || blank, newBlank: blank && !same };
+  /* 새 칸(W~)은 앞에서부터 «머리가 HEADERS 그대로» 인 데까지가 known, 그 뒤로 «머리가 빈» 데까지가 use 다. 다른 글자(선생님 메모)가
+     있는 칸에서 멈춘다 — 칸이 하나씩 늘어나도(출처·처음저장·걸린시간 → 응시정보) 앞 칸은 그대로 쓰고 비어 있는 뒤 칸만 채운다.
+     예전 판(«뒤 세 칸이 전부 HEADERS 거나 전부 비었을 때만») 은 칸이 넷이 되자 이미 세 칸이 적힌 시트를 «다르다» 로 보아
+     22칸으로 돌아갔다. */
+  var known = CORE_COLS; while (known < HEADERS.length && cell(known) === HEADERS[known]) known++;
+  var use = known; while (use < HEADERS.length && cell(use) === '') use++;
+  return { ok: true, extend: blankFrom >= 0 || use > known, known: known, use: use,
+           newCols: use > CORE_COLS, newBlank: use > known };
 }
 function ensureCols_(sh, n) {
   try { var mx = sh.getMaxColumns(); if (n > mx) sh.insertColumnsAfter(mx, n - mx); } catch (e) {}
@@ -81,24 +86,26 @@ function sheet_() {
     var hs = headerState_(sh);
     if (hs.ok && hs.extend) {
       /* 새 칸 자리는 머리만이 아니라 **아래 자료 칸까지 비어 있어야** 쓴다(예전 전체열 수식 같은 것이 남아 있으면 안 쓴다). */
-      var useNew = hs.newBlank && newColsEmpty_(sh);
-      ensureCols_(sh, useNew ? HEADERS.length : CORE_COLS);
-      var hv = HEADERS.slice(0, useNew ? HEADERS.length : CORE_COLS);
+      var upto = (hs.newBlank && newColsEmpty_(sh, hs.known, hs.use)) ? hs.use : hs.known;
+      ensureCols_(sh, upto);
+      var hv = HEADERS.slice(0, upto);
       sh.getRange(1, 1, 1, hv.length).setValues([hv]);
     }
     return sh;
   });
 }
-function newColsEmpty_(sh) {
+function newColsEmpty_(sh, from, to) {
+  from = from == null ? CORE_COLS : from; to = to == null ? HEADERS.length : to;
   try {
-    var last = sh.getLastRow(); if (last < 1) return true;
-    if (sh.getLastColumn() <= CORE_COLS) return true;
-    var v = sh.getRange(1, CORE_COLS + 1, last, HEADERS.length - CORE_COLS).getValues();
+    var last = sh.getLastRow(); if (last < 1 || to <= from) return true;
+    if (sh.getLastColumn() <= from) return true;
+    var v = sh.getRange(1, from + 1, last, to - from).getValues();
     return v.every(function (r) { return r.every(function (x) { return x === '' || x == null; }); });
   } catch (e) { return false; }
 }
 /* 이번 저장이 새 세 칸까지 쓰나(머리줄이 HEADERS 그대로일 때만). */
-function newColsOn_(sh) { return runGet_('newcols', function () { var hs = headerState_(sh); return !!(hs.ok && hs.newCols && !hs.newBlank); }); }
+function colsOn_(sh) { return runGet_('newcols', function () { var hs = headerState_(sh); return hs.ok ? hs.known : CORE_COLS; }); }   // 이번 저장이 쓰는 칸 수(머리가 HEADERS 그대로인 데까지)
+function newColsOn_(sh) { return colsOn_(sh) > CORE_COLS; }
 /* 머리줄이 어긋났으면 오류 탭에 남기고 메일로 알린 뒤 거절 응답을 돌려준다. 맞으면 null. */
 function headerAlarm_(sh, where) {
   var hs = headerState_(sh);
@@ -958,7 +965,7 @@ function saveResult_(d) {
     srcOf_(d), first, msOf_(d),                                                              // 출처 · 처음 저장 · 걸린 시간(ms)
     metaCell_(d.meta)                                                                        // 응시정보(화면이 보낸 meta)
   ];
-  if (!newColsOn_(sh)) rowVals = rowVals.slice(0, CORE_COLS);  // 새 칸 자리에 다른 것이 있으면 예전 22칸만 쓴다
+  rowVals = rowVals.slice(0, colsOn_(sh));  // 머리가 맞게 적힌 칸까지만 — 새 칸 자리에 다른 것이 있으면 거기서 멈춘다(예전 22칸까지)
   if (existing > 0) { sh.getRange(existing, 1, 1, rowVals.length).setValues([rowVals]); } // 멱등: 덮어쓰기
   else { var lr = lastDataRow_(sh); ensureRows_(sh, lr + 1); sh.getRange(lr + 1, 1, 1, rowVals.length).setValues([rowVals]); } // 유령 행 아래가 아니라 실데이터 바로 다음에 기록
   runDrop_('vals', 'sidx');

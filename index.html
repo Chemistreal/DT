@@ -908,7 +908,7 @@ function buildPayload(g,dx){
     payload.retakeUnasked=(S._retakeUnasked||[]).join('|');
   }
   if(STU) payload['src']='online';   // 학생이 링크로 본 재시(audit_pages 가 «src=» 를 주소로 읽지 않게 괄호로 쓴다). 선생님 채점 앱(표지 없음)의 정정 덮어쓰기는 그대로.
-  var meta=attemptMeta(g); if(meta) payload.meta=meta;
+  var meta=attemptMeta(g); if(meta){ payload.meta=meta; if(meta.secs!=null) payload.ms=meta.secs*1000; }   // ms: 서버 «걸린시간» 칸(출처·처음저장과 같이 생긴 칸)
   return payload;
 }
 var _saving=false, _saveRetry={timer:null,n:0,p:null};

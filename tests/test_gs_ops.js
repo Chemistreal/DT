@@ -178,6 +178,19 @@ console.log('[머리줄] 열을 옮기면 저장을 멈추고 알린다 · 뒤�
   const t0 = SHEETS['결과']._rows[1][23];
   post(body('가상갑', '가나중', 'ch1', 1, '첫 응시', 90, { answers: 'X'.repeat(60) }));
   T('덮어써도 «처음 저장» 은 그대로', SHEETS['결과']._rows[1][23] === t0 && SHEETS['결과']._rows[1][3] === 90);
+  /* 칸이 하나 더 늘었다(응시정보 · 2026-12-10). 이미 세 칸(출처·처음저장·걸린시간)이 적히고 자료도 찬 시트에서도 앞 세 칸은 계속 쓰고,
+     비어 있는 Z 칸만 머리를 채워 쓴다. Z 에 메모가 있으면 Z 는 안 건드리고 앞 세 칸까지만 쓴다. */
+  fresh([row('가상을', '가나중', 'ch1', 1, '첫 응시', 85, DAY)]);
+  SHEETS['결과']._rows[0] = HEAD25.slice(0, 25); SHEETS['결과']._rows[1][22] = '온라인'; SHEETS['결과']._rows[1][23] = DAY; SHEETS['결과']._rows[1][24] = 1000;
+  const r4 = post(body('가상갑', '가나중', 'ch1', 2, '첫 응시', 85, { meta: { v: 1, secs: 300, one: 60 } }));
+  const nr = SHEETS['결과']._rows.filter(x => x[5] === '가나중-가상갑' && String(x[9]) === '2')[0] || [];
+  T('세 칸이 이미 있는 시트에 응시정보 칸이 붙는다', r4.ok === true && SHEETS['결과']._rows[0][25] === '응시정보' && nr[22] === '선생님' && /"secs":300/.test(String(nr[25] || '')),
+    JSON.stringify([SHEETS['결과']._rows[0].slice(22), nr.slice(22)]));
+  fresh();
+  SHEETS['결과']._rows[0] = HEAD25.slice(0, 25).concat(['메모']);
+  post(body('가상갑', '가나중', 'ch1', 3, '첫 응시', 85, { meta: { v: 1, secs: 300 } }));
+  const mr = SHEETS['결과']._rows.filter(x => x[5] === '가나중-가상갑' && String(x[9]) === '3')[0] || [];
+  T('Z 에 메모가 있으면 응시정보는 안 쓰고 앞 세 칸까지만', SHEETS['결과']._rows[0][25] === '메모' && mr.length === 25 && mr[22] === '선생님', JSON.stringify(mr.slice(22)));
 }
 
 console.log('[문자발송 탭] 1,000줄을 넘어도 빈 탭이 되지 않는다');
