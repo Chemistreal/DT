@@ -1415,7 +1415,14 @@ async function assertNoOverflow(page, label) {
         속도: ax('ch2', ['반응 속도와 온도'], 'A2'),
         반응열: ax('ch1', ['반응열과 발열'], 'A1'),
         다른과목: ax('ch2', ['산화수 계산'], 'A3') && (allRows = [{ course: 'ch2', round: 1, wrongMis: ['산화수 계산'] }], latest = Object.assign({}, keep.latest, { course: 'ch1' }), rxAxisText('A3')),
-        없음: ax('ch1', [], 'A3')
+        없음: ax('ch1', [], 'A3'),
+        /* 2026-12-10 점검 — 남은 네 갈래 */
+        주기율표: ax('ch1', ['주기율표 기초'], 'A5'),
+        증발속도: ax('ch2', ['증발 속도'], 'A2'),
+        수소결합: ax('ch2', ['수소 결합 조건'], 'A3'),
+        증기압: ax('ch2', ['증기압과 온도'], 'A4'),
+        포화: ax('ch2', ['용해도와 온도', '포화 용액'], 'A4'),
+        농도: ax('ch2', ['몰농도 계산'], 'A4')
       };
       allRows = keep.rows; latest = keep.latest;
       return out;
@@ -1428,6 +1435,12 @@ async function assertNoOverflow(page, label) {
     assert(!/ΔS|엔트로피/.test(r.반응열), '반응열만 틀렸는데 엔트로피 얘기: ' + r.반응열);
     assert(!/산화수/.test(r.다른과목), '다른 과목 오답으로 이 과목 처방을 골랐다: ' + r.다른과목);
     assert(!/산화수|결합/.test(r.없음), '틀린 개념이 없는데 특정 내용을 권한다: ' + r.없음);
+    assert(!/핵전하|가리움|이온화/.test(r.주기율표) && /주기율표/.test(r.주기율표), '«주기율표 기초» 만 틀렸는데 핵전하·가리움(4회부터): ' + r.주기율표);
+    assert(!/촉매|반응 속도/.test(r.증발속도) && /증발/.test(r.증발속도), '«증발 속도» 만 틀렸는데 반응 속도 처방(12회부터): ' + r.증발속도);
+    assert(!/화학 결합|전자를 잃는지/.test(r.수소결합), '«수소 결합» 을 화학 결합 처방으로: ' + r.수소결합);
+    assert(!/석출|용해/.test(r.증기압) && /증발/.test(r.증기압), '증기압만 틀렸는데 «용해↔석출»(11회부터): ' + r.증기압);
+    assert(/석출/.test(r.포화), '포화·용해도를 틀렸는데 용해 평형 처방이 없다: ' + r.포화);
+    assert(/농도/.test(r.농도) && !/석출/.test(r.농도), '농도 계산을 틀렸는데 농도 처방이 아니다: ' + r.농도);
   });
 
   await test('내용 · 온도 표기가 한 가지다', async () => {
