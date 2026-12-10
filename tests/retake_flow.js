@@ -306,6 +306,26 @@ function serve() {
     await ctx.close();
   }
 
+  /* (바) 서비스워커는 화면 뼈대만 · 물음표 뒤를 뗀 주소로 쌓는다 — 자료 JSON(4.6MB 은행)·학생마다 다른 주소는 안 쌓는다 */
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const st = { mode: 'ok', posts: [], saved: [] };
+    const p = await page(ctx, st);
+    await p.goto(URL); await waitView(p, 'gate');
+    await p.evaluate(() => navigator.serviceWorker && navigator.serviceWorker.ready);
+    await p.reload(); await waitView(p, 'gate');                     // 두 번째부터 서비스워커가 가로챈다
+    await p.waitForTimeout(800);
+    const c = await p.evaluate(async () => {
+      const names = await caches.keys(), out = [];
+      for (const n of names) { const cc = await caches.open(n); (await cc.keys()).forEach(r => out.push(r.url)); }
+      return { names, urls: out };
+    });
+    const bad = c.urls.filter(u => /\.json|\?/.test(u));
+    chk('서비스워커 캐시는 v2 하나 · JSON·물음표 주소가 없다', c.names.join(',') === 'chemistreal-v2' && bad.length === 0 && c.urls.some(u => /index\.html$/.test(u)),
+      c.names.join(',') + ' · ' + c.urls.length + '개 · 나쁜 것 ' + bad.slice(0, 2).join(' '));
+    await ctx.close();
+  }
+
   await browser.close(); srv.close();
   console.log(fail ? '\n실패 ' + fail + '건' : '\n재시는 찍어서 통과하지 못하고, 저장은 확인된 뒤에만 «저장됨» 이다.');
   process.exit(fail ? 1 : 0);
