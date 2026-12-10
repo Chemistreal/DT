@@ -239,11 +239,15 @@ function badgeHTML(k){
   var kind=kindOf(k), co=courseOf(k.label);
   /* 파이널 반은 DT 과목이 없는 것이 정상이다. 거기에 '과목 미인식' 을 띄우면
      고쳐야 할 것처럼 보인다 — 고칠 것이 없다. */
+  return kind==='exam' ? '<span class="badge cbadge">파이널</span>'
+       : (co?('<span class="badge cbadge">'+COURSE_KO[co]+'</span>')
+            :('<span class="badge warn cbadge">과목 미인식</span>'));
+}
+/* 반 이름에서 읽은 수업 시간 · 수업료 배지(서버 classHours_ 와 같은 규칙). 과목 배지와 따로 둔다. */
+function hoursHTML(k){
   var h=classHours(k.label), fee=h===3?'12만':'16만';
-  var hb=h?('<span class="badge">'+(Math.round(h*10)/10)+'시간 · '+fee+'</span>'):'<span class="badge warn" title="반 이름에서 «토6-9» 같은 시간을 못 읽어 수업료를 16만으로 셉니다">시간 못 읽음 · 16만</span>';
-  return '<span class="cbadge">'+(kind==='exam' ? '<span class="badge">파이널</span>'
-       : (co?('<span class="badge">'+COURSE_KO[co]+'</span>')
-            :('<span class="badge warn">과목 미인식</span>')))+' '+hb+'</span>';
+  return h?('<span class="badge hbadge">'+(Math.round(h*10)/10)+'시간 · '+fee+'</span>')
+          :'<span class="badge warn hbadge" title="반 이름에서 «토6-9» 같은 시간을 못 읽어 수업료를 16만으로 셉니다">시간 못 읽음 · 16만</span>';
 }
 function renderClasses(){
   var box=$('#classes'); var h='';
@@ -253,7 +257,7 @@ function renderClasses(){
     h+='<div class="clscard" data-ci="'+ci+'">';
     h+='<div class="row between wrapline" style="gap:8px">';
     h+='<input class="lab" data-ci="'+ci+'" value="'+esc(k.label)+'" placeholder="반 이름 (예: 화학1 심화 토1-5)" style="flex:1;min-width:180px" aria-label="반 이름 (예: 화학1 심화 토1-5 · 화학2 토1:30-5:30)">';
-    h+=badge;
+    h+=badge+hoursHTML(k);
     h+='</div>';
     h+='<div class="row wrapline" style="margin-top:9px;gap:10px">';
     h+='<label class="small muted">갈래 <select class="knd" data-ci="'+ci+'" aria-label="이 반의 갈래">'
@@ -593,6 +597,7 @@ cont.addEventListener('focusout',function(e){
   if(!old||!state.classes[ci]) return;
   var tmp=document.createElement('span'); tmp.innerHTML=badgeHTML(state.classes[ci]);
   old.replaceWith(tmp.firstChild);
+  var oh=card.querySelector('.hbadge'); if(oh){ tmp.innerHTML=hoursHTML(state.classes[ci]); oh.replaceWith(tmp.firstChild); }
 });
 cont.addEventListener('keydown',function(e){
   if(e.key==='Enter'&&e.target.classList.contains('addS')){ e.preventDefault(); addStudents(+e.target.getAttribute('data-ci'),e.target.value); e.target.value=''; }
