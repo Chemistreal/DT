@@ -3580,6 +3580,7 @@ function render(commit){
   var _pd0=document.getElementById('pubdate'); if(_pd0){ var _d0=latestDateK(); _pd0.textContent=latest.round+'회 응시'+(_d0?' '+_d0:''); }
   if(commit!==false&&viewMe()&&!_EMBED&&!(typeof _VR!=='undefined'&&_VR)){
     $('#app').innerHTML=renderMeHTML();
+    var _inm=document.querySelector('.wrap>.intro'); if(_inm) _inm.hidden=true;    /* 학생 본인용 — 부모에게 하는 소개 문장은 접는다 */
     try{ essayHydrate(); }catch(e){}
     var _fbm=document.getElementById('footbtns'); if(_fbm) _fbm.hidden=false;
     RPT=buildReportModel();
