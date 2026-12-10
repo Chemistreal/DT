@@ -3429,9 +3429,13 @@ function mastHTML(me){
    과목·회차 것이면 아무것도 안 보인다. */
 var TNOTE=null;
 function teacherNoteHTML(){
-  var n=TNOTE; if(!n||!latest) return '';
-  var t=(typeof n==='string')?n:n.text; t=String(t==null?'':t).trim(); if(!t) return '';
-  if(typeof n==='object'){ if(n.course&&String(n.course)!==String(latest.course)) return ''; if(n.round&&Number(n.round)!==Number(latest.round)) return ''; }
+  if(!TNOTE||!latest) return '';
+  /* 서버는 이 학생 줄을 나중에 적은 것부터 목록으로 준다 — 보고 있는 과목·회차의 첫 줄(과목·회차를 안 적은 줄도 받는다) */
+  var L=Array.isArray(TNOTE)?TNOTE:[TNOTE], t='';
+  for(var i=0;i<L.length&&!t;i++){ var n=L[i]; if(!n) continue;
+    if(typeof n==='object'){ if(n.course&&String(n.course)!==String(latest.course)) continue; if(n.round&&Number(n.round)!==Number(latest.round)) continue; }
+    t=String((typeof n==='string'?n:n.text)==null?'':(typeof n==='string'?n:n.text)).trim(); }
+  if(!t) return '';
   return '<div class="card tnote"><div class="tnote-h">조준모T 한마디</div><p class="tnote-t">'+_esc(t.slice(0,300))+'</p></div>';
 }
 /* ── 지난 회차와 달라진 점 (dt-report-11 ①) — 매주 같은 링크를 여는데 무엇이 달라졌는지 짚는 자리가 없었다.

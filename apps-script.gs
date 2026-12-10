@@ -1161,6 +1161,8 @@ function doGet_(e) {
     ranks: valid ? ranksAll_(all, key, getExcluded_()) : [],
     cohort: valid ? cohortItems_(all, key, getExcluded_(), want) : null,
     challenges: valid ? challengesOf_(key) : [],
+    /* 선생님 한마디(«선생님 한마디» 탭 · 없으면 null — 2026-12-10). 성적표는 이 과목·이 회차 줄만 머리 아래에 세운다. */
+    teacherNote: valid ? teacherNoteOf_(key) : null,
     /* 같은 이름의 다른 학생(다른 학생키)이 있으면 성적표가 이름 옆에 학교를 붙인다(동명이인 · 2026-11-16). */
     sameName: valid ? sameNameOf_(all, key, rows) : false });
 }
@@ -1248,6 +1250,27 @@ function saveChallenge_(d) {
 }
 /* 성적표가 읽는 꼴. 기록이 없거나 탭이 없어도 성적표는 떠야 한다 — 통째로 감싼다.
    읽기만 한다(탭이 없으면 만들지 않는다). */
+/* ── 선생님 한마디 (2026-12-10 점검 dt-report-11 ②) ─────────────────────────────────────
+   성적표 글은 전부 자동 생성이라 선생님 목소리가 한 줄도 없었다. 시트에 «선생님 한마디» 탭을 만들고 한 줄에
+     학생키(결과 탭 F열과 같은 «학교-이름») · 과목(ch1·ch1s·ch2·gc) · 회차 · 한마디
+   를 적으면, 그 학생 성적표의 머리 아래에 «조준모T 한마디» 로 선다 — 성적표가 보고 있는 과목·회차와 같은 줄만.
+   탭이 없거나 비어 있으면 아무것도 안 싣는다(오늘 그대로 · 탭을 만들어 두지도 않는다). 결과 탭의 칸은 안 건드린다.
+   이 학생 줄을 아래(나중에 적은 것)부터 최대 20줄 · 한 줄 300자까지. */
+var NOTE_TAB = '선생님 한마디';
+function teacherNoteOf_(key) {
+  try {
+    var sh = ss_().getSheetByName(NOTE_TAB);
+    if (!sh || sh.getLastRow() < 2) return null;
+    var out = [];
+    sh.getDataRange().getValues().slice(1).forEach(function (r) {
+      if (String(r[0] == null ? '' : r[0]).trim() !== key) return;
+      var t = String(r[3] == null ? '' : r[3]).trim();
+      if (!t) return;
+      out.push({ text: t.slice(0, 300), course: String(r[1] == null ? '' : r[1]).trim(), round: Number(r[2]) || 0 });
+    });
+    return out.length ? out.slice(-20).reverse() : null;
+  } catch (e) { return null; }
+}
 function challengesOf_(key) {
   try {
     var sh = ss_().getSheetByName(CH_TAB);

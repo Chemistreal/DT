@@ -1914,6 +1914,10 @@ async function assertNoOverflow(page, label) {
     note = { text: '   ', course: 'ch2', round: 4 };
     await open();
     assert(!(await page.$('.tnote')), '빈 한마디에 칸이 섰다');
+    /* 서버(teacherNoteOf_)는 나중에 적은 것부터 목록으로 준다 — 이 과목·회차의 첫 줄 */
+    note = [{ text: '화학Ⅰ 쪽 한마디', course: 'ch1', round: 4 }, { text: '이번 4회 한마디', course: 'ch2', round: 4 }, { text: '옛 한마디', course: 'ch2', round: 4 }];
+    await open();
+    assert(/이번 4회 한마디/.test(await page.$eval('.tnote', e => e.textContent)), '목록에서 이 과목·회차의 가장 최근 줄을 안 골랐다');
     /* 학생 본인용 보기 */
     note = null;
     await open('&v=me');

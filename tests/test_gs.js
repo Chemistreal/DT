@@ -1646,5 +1646,25 @@ console.log('[화학Ⅰ 심화 · 재응시] ch1s 저장 갈래 · 온라인 다
   res._rows.length = before;
 }
 
+console.log('[선생님 한마디] «선생님 한마디» 탭이 있을 때만 · 이 학생 줄만 · 나중에 적은 것 먼저');
+{
+  const res = SHEETS['결과'], before = res._rows.length, KEY = '가상중-한마디', KEY2 = '가상중-한마디둘';
+  res._rows.push(['한마디', 'L', D1, 90, '통과', KEY, '가상중', '2', 'ch2', 5, '첫 응시', 54, 6, '', '{}', '', '[]', '[]', 'O'.repeat(60)]);
+  const g0 = J(ctx.doGet({ parameter: { student: ctx.pubId_(KEY) } }));
+  T('탭이 없으면 teacherNote = null · 탭을 만들지 않는다', g0.ok === true && g0.teacherNote === null && !SHEETS['선생님 한마디'], JSON.stringify(g0.teacherNote));
+  SHEETS['선생님 한마디'] = makeSheet('선생님 한마디', [['학생키', '과목', '회차', '한마디'],
+    [KEY, 'ch2', 4, '지난 회차 한마디'], [KEY2, 'ch2', 5, '다른 학생 것'], [KEY, 'ch2', 5, '  이번 주는 증기압 그래프를 같이 봅니다.  '], [KEY, 'ch2', 5, '   ']]);
+  const g1 = J(ctx.doGet({ parameter: { student: ctx.pubId_(KEY) } }));
+  const n = g1.teacherNote || [];
+  T('이 학생 줄만 · 빈 한마디는 뺀다 · 나중에 적은 것 먼저', n.length === 2 && n[0].text === '이번 주는 증기압 그래프를 같이 봅니다.' && n[0].course === 'ch2' && n[0].round === 5 && n[1].round === 4, JSON.stringify(n));
+  T('기존 칸은 그대로', g1.ok === true && Array.isArray(g1.rows) && 'cumulative' in g1 && 'rank' in g1 && Array.isArray(g1.challenges));
+  const gBad = J(ctx.doGet({ parameter: { student: 'zzzzzzzzzzzz' } }));
+  T('코드가 안 맞으면 teacherNote = null', gBad.teacherNote === null);
+  SHEETS['선생님 한마디']._rows.push([KEY, 'ch2', 6, 'x'.repeat(400)]);
+  T('한 줄은 300자까지', J(ctx.doGet({ parameter: { student: ctx.pubId_(KEY) } })).teacherNote[0].text.length === 300);
+  delete SHEETS['선생님 한마디'];
+  res._rows.length = before;
+}
+
 console.log(`\n결과: pass=${pass} fail=${fail}`);
 process.exit(fail ? 1 : 0);
