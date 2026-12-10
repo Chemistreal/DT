@@ -80,6 +80,12 @@ button.ok{background:var(--o)} button:disabled{opacity:.38;cursor:not-allowed;tr
 .dotx.cur{outline:2px solid var(--teal);outline-offset:1px}
 /* 번호칸이 색으로만 답을 말하던 것(적록 색각 학생은 못 가른다 · 점검 dt-student-12) — 고른 글자를 작게 같이 적는다. */
 .dotx b{display:block;font-size:11.5px;line-height:1;margin-top:1px;font-weight:800}
+/* «애매해요» 표시(점검 pedagogy-8 · 첫 판) — 답과 따로. 번호칸 귀퉁이에 ? 를 단다. */
+.dotx{position:relative}.dotx i.unsure{position:absolute;top:1px;right:3px;font-style:normal;font-size:11.5px;font-weight:800;color:var(--brass-deep,#8A6A38)}
+.unsurebtn{margin:10px auto 0;display:block;background:none;border:1px dashed var(--line);border-radius:10px;padding:8px 14px;min-height:44px;color:var(--sub);font-weight:700;font-size:13.5px}
+.unsurebtn[aria-pressed="true"]{border-style:solid;border-color:#E9DCC0;background:var(--brass-soft,#F5EEDF);color:var(--brass-deep,#8A6A38)}
+.predrow{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 2px}.predrow button{flex:1 1 40%;min-height:44px;font-size:13.5px}
+.predrow button[aria-pressed="true"]{outline:2px solid var(--teal);outline-offset:1px}
 .rvgrid{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;margin:6px 0 4px}
 .rv{display:flex;flex-direction:column;align-items:center;gap:1px;padding:8px 0;border-radius:10px;border:1.5px solid var(--line);background:var(--surface);font-weight:800;cursor:pointer}
 .rv .rvn{font-size:13px;color:var(--faint);font-weight:600}
@@ -1358,7 +1364,17 @@ let M=null,R=null,A=[],cur=0,view='boot',info={name:'',school:'',grade:''},cours
    · «처음부터» 는 이름·회차를 적은 확인을 받는다(같이 쓰는 기기에서 다음 학생이 앞 학생 답안을 지우던 것)
    · 옛 한 칸(dt_exam_progress_v1)에 남은 것은 처음 열 때 회차 칸으로 옮긴다 */
 var PKEY='dt_exam_progress_v1', PKEEP_MS=14*86400000;
-var T0=null, AWAY=0, ROSTER_MARK='';      // 응시 시작 시각 · 화면을 떠난 횟수(응시정보 — 같은 날 재시 횟수 대신 기록한다 · 선생님 결정 2026-12-10)
+var T0=null, AWAY=0, ROSTER_MARK='';
+/* ── «애매해요» · 예상 점수 (점검 pedagogy-8 · 첫 판 · 온라인 응시만) ──────────────────────────────
+   OX 는 모르는 문항도 반은 맞힌다 — «맞힘» 에 찍기가 섞이고 «틀림» 에 오개념(확신하고 틀림)과 모름이 섞인다. 학생이 문항마다
+   «애매해요» 를 따로 눌러 두고(답과 무관), 제출 전에 몇 점쯤일지 고르게 한다. 둘 다 고르지 않아도 된다. 응시정보 칸에
+   guess(60칸을 16진수로) · pred(90·80·70·0) 로 남기고, 제출 화면에 «예상 → 실제» 한 줄을 띄운다.
+   성적표에서 «확신하고 틀림 / 애매하게 틀림» 으로 나누는 것은 다음 판(성적표 갈래). */
+var UNSURE=[], PRED='';
+function toggleUnsure(){ if(!R) return; UNSURE[cur]=!UNSURE[cur]; saveProgress(); render(); }
+function guessHex(){ var n=(R&&R.jeongsi.items.length)||A.length, s=''; for(var i=0;i<n;i+=4){ var v=0; for(var k=0;k<4;k++) if(UNSURE[i+k]) v|=(8>>k); s+=v.toString(16); } return /[^0]/.test(s)?s:''; }
+function setPred(v){ PRED=(PRED===v)?'':v; render(); }
+var PRED_LB={'90':'90점 이상','80':'80점대','70':'70점대','0':'그 아래'};      // 응시 시작 시각 · 화면을 떠난 횟수(응시정보 — 같은 날 재시 횟수 대신 기록한다 · 선생님 결정 2026-12-10)
 function pkeyOf(c,r){ return PKEY+':'+c+':'+Number(r); }
 function readP(k){
   try{ var p=JSON.parse(localStorage.getItem(k)||'null');
@@ -1369,7 +1385,7 @@ function readP(k){
 function saveProgress(extra){
   if(!R) return;
   var c=R.course||course, r=Number(R.round||round), old=readP(pkeyOf(c,r))||{};
-  var p={course:c, round:r, info:info, A:A, cur:cur, t:Date.now(), t0:T0||old.t0||null, away:AWAY||0};
+  var p={course:c, round:r, info:info, A:A, cur:cur, t:Date.now(), t0:T0||old.t0||null, away:AWAY||0, unsure:UNSURE.map(function(x){ return x?1:0; }), pred:PRED||''};
   if(extra) for(var k in extra) p[k]=extra[k];
   try{ localStorage.setItem(PKEY+':'+c+':'+r, JSON.stringify(p)); }catch(_e){}
 }
@@ -1394,6 +1410,7 @@ async function openProgress(p){
   var n=R.jeongsi.items.length;
   A=p.A.slice(0,n); while(A.length<n) A.push('');
   cur=Math.max(0,Math.min(Number(p.cur)||0,n-1)); T0=p.t0||Date.now(); AWAY=p.away||0;
+  UNSURE=(p.unsure||[]).map(function(x){ return !!x; }); PRED=p.pred||'';
   return true;
 }
 async function resumeProgress(){
@@ -1573,7 +1590,7 @@ function startExam(){
   if(!info.name||!info.school){ alert('이름과 학교를 입력하세요.'); return; }
   /* 명단을 받은 화면에서 명단 밖으로 적었으면 응시정보에 남긴다(선생님이 «명단 밖» 을 가려 본다). */
   ROSTER_MARK=(RP.picked&&RP.picked.name===info.name)?'pick':((RP.classes&&RP.classes.length)?'typed':'');
-  A=new Array(R.jeongsi.items.length).fill(''); cur=0; T0=Date.now(); AWAY=0; view='exam'; saveProgress(); render();
+  A=new Array(R.jeongsi.items.length).fill(''); UNSURE=[]; PRED=''; cur=0; T0=Date.now(); AWAY=0; view='exam'; saveProgress(); render();
 }
 document.addEventListener('visibilitychange',function(){ if(document.hidden&&view==='exam'){ AWAY++; saveProgress(); } });
 /* 응시정보 — 시작 시각 · 걸린 초 · 화면 이탈 · 한쪽 답 % (index.html attemptMeta 와 같은 이름). 서버 «응시정보» 칸에 들어간다. */
@@ -1582,6 +1599,8 @@ function examMeta(){
   var m={v:1,n:n,o:o,x:x,one:n?Math.round(100*Math.max(o,x)/n):0};
   if(T0){ m.t0=new Date(T0).toISOString(); m.secs=Math.max(0,Math.round((Date.now()-T0)/1000)); m.away=AWAY||0; }
   if(ROSTER_MARK) m.roster=ROSTER_MARK;
+  var gh=guessHex(); if(gh) m.guess=gh;
+  if(PRED) m.pred=PRED;
   return m;
 }
 /* 반 명단 드롭다운은 이름 칸 위에 있다. 학생키(학교-이름)가 «화학고/화학고등학교», «홍길동/홍 길동» 으로
@@ -1750,6 +1769,8 @@ function handoffView(){
     '<div class="oxr"><div><b style="color:var(--o)">'+g.correctCount+'</b>맞음</div>'+
       '<div><b style="color:var(--x)">'+g.wrongCount+'</b>틀림</div>'+
       '<div><b>'+g.blankCount+'</b>미응답</div></div>'+
+    (function(){ var m=RESULT&&RESULT.meta; if(!m||!m.pred) return ''; var nUn=(m.guess||'').split('').reduce(function(s,h){ var v=parseInt(h,16)||0; return s+((v&8?1:0)+(v&4?1:0)+(v&2?1:0)+(v&1?1:0)); },0);
+      return '<p class="muted" style="margin:10px 0 0;font-size:13.5px">예상 <b>'+PRED_LB[m.pred]+'</b> → 실제 <b class="mono">'+pt(g.score)+'</b>점'+(nUn?' · 애매해요 '+nUn+'문항':'')+'</p>'; })()+
     '<div class="step" id="hoffStep">채점 결과를 정리하는 중…</div>'+
     '<div class="bar"><i id="hoffBar"></i></div>'+
     '<button class="skip" onclick="handoffSkip()">바로 리포트 보기 →</button>'+
@@ -1933,7 +1954,7 @@ function idView(){
 function examView(){
   const items=R.jeongsi.items, n=items.length, it=items[cur];
   const done=A.filter(a=>a==='O'||a==='X').length, sel=A[cur];
-  const dots=items.map((x,i)=>'<button class="dotx '+(A[i]==='O'?'o':A[i]==='X'?'x':'')+' '+(i===cur?'cur':'')+'" onclick="goItem('+i+')" aria-label="'+(i+1)+'번 · '+(A[i]==='O'?'O 선택':A[i]==='X'?'X 선택':'안 고름')+'"'+(i===cur?' aria-current="true"':'')+'>'+(i+1)+(A[i]==='O'||A[i]==='X'?'<b aria-hidden="true">'+A[i]+'</b>':'')+'</button>').join('');
+  const dots=items.map((x,i)=>'<button class="dotx '+(A[i]==='O'?'o':A[i]==='X'?'x':'')+' '+(i===cur?'cur':'')+'" onclick="goItem('+i+')" aria-label="'+(i+1)+'번 · '+(A[i]==='O'?'O 선택':A[i]==='X'?'X 선택':'안 고름')+'"'+(i===cur?' aria-current="true"':'')+'>'+(i+1)+(A[i]==='O'||A[i]==='X'?'<b aria-hidden="true">'+A[i]+'</b>':'')+(UNSURE[i]?'<i class="unsure" aria-hidden="true">?</i>':'')+'</button>').join('');
   const nav = cur<n-1
     ? '<button class="ghost" onclick="goItem('+(cur+1)+')">다음 →</button>'
     : '<button class="ok" onclick="toReview()">검토·제출 →</button>';
@@ -1944,6 +1965,7 @@ function examView(){
     '<button class="oxbig o '+(sel==='O'?'sel':'')+'" aria-pressed="'+(sel==='O')+'" onclick="setAns(\u0027O\u0027)"><b>O</b><span>옳다</span></button>'+
     '<button class="oxbig x '+(sel==='X'?'sel':'')+'" aria-pressed="'+(sel==='X')+'" onclick="setAns(\u0027X\u0027)"><b>X</b><span>틀리다</span></button>'+
   '</div>'+
+  '<button type="button" class="unsurebtn" aria-pressed="'+(!!UNSURE[cur])+'" onclick="toggleUnsure()">'+(UNSURE[cur]?'? 애매해요 · 표시함':'? 애매해요 (자신 없으면 눌러 두기)')+'</button>'+
   '<p class="hint"><kbd>1</kbd>/<kbd>O</kbd>=옳다 · <kbd>2</kbd>/<kbd>X</kbd>=틀리다 · ←/→ 이동</p>'+
   '<div class="navrow"><button class="ghost" '+(cur===0?'disabled':'')+' onclick="goItem('+(cur-1)+')">← 이전</button>'+nav+'</div></div>'+
   '<div class="dotwrap">'+dots+'</div>';
@@ -1956,6 +1978,8 @@ function reviewView(){
   return '<div class="card"><h1>검토</h1>'+
     '<p class="lede">'+esc(R.title)+' · 응답 '+done+' / '+n+blankTxt+'. 번호를 누르면 해당 문항으로 돌아갑니다.</p>'+
     '<div class="rvgrid">'+grid+'</div>'+
+    '<p class="lede" style="margin:14px 0 2px"><b>몇 점쯤 나올 것 같나요?</b> <span class="muted">(골라도 안 골라도 됩니다 · 채점과 무관)</span></p>'+
+    '<div class="predrow">'+['90','80','70','0'].map(function(k){ return '<button type="button" class="ghost" aria-pressed="'+(PRED===k)+'" onclick="setPred(\u0027'+k+'\u0027)">'+PRED_LB[k]+'</button>'; }).join('')+'</div>'+
     '<div class="btnrow"><button class="ghost" onclick="backToExam()">계속 풀기</button><button class="ok" onclick="submitExam()">제출하고 채점</button></div></div>';
 }
 /* ⚠ **지금은 아무 데서도 이 화면으로 안 온다.** 제출하면 handoff 로 가고,

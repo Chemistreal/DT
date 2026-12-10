@@ -382,6 +382,29 @@ function grabPt(file) {
     await ctx.close();
   }
 
+  /* ── ⑨ «애매해요» 표시와 예상 점수 (점검 pedagogy-8 · 첫 판) ── */
+  {
+    const ctx = await browser.newContext();
+    const getPosted = await route(ctx, { saved: true });
+    const p = await ctx.newPage();
+    await p.goto(`http://127.0.0.1:${port}/exam.html?c=ch1&r=1`, { waitUntil: 'load' });
+    await p.waitForSelector('#nm', { timeout: 20000 });
+    await p.fill('#nm', '가나중'); await p.fill('#sc', 'ㅇㅇ중');
+    await p.click('button:has-text("시험 시작")');
+    await p.click('.unsurebtn');                                  // 1번을 «애매해요»
+    const mark = await p.evaluate(() => ({ pressed: document.querySelector('.unsurebtn').getAttribute('aria-pressed'), q: !!document.querySelector('.dotx i.unsure') }));
+    await p.evaluate(() => { A = R.jeongsi.items.map(it => String(it.a).toUpperCase()); toReview(); });
+    await p.click('.predrow button:has-text("80점대")');
+    await p.evaluate(() => submitExam());
+    await p.waitForTimeout(800);
+    const line = await p.evaluate(() => (document.querySelector('.hoff') || {}).innerText || '');
+    const pl = getPosted() || {};
+    chk('«애매해요» 는 답과 따로 표시된다(번호칸 ?)', mark.pressed === 'true' && mark.q, JSON.stringify(mark));
+    chk('응시정보에 guess(16진수) · pred 가 실린다', pl.meta && pl.meta.guess && /^8/.test(pl.meta.guess) && pl.meta.pred === '80', JSON.stringify(pl.meta || {}));
+    chk('제출 화면에 «예상 → 실제» 한 줄', /예상\s*80점대\s*→\s*실제/.test(line) && /애매해요 1문항/.test(line), line.split('\n').filter(x => /예상/.test(x))[0] || '');
+    await ctx.close();
+  }
+
   /* ── ⑧ 이미 응시한 회차는 시작 전에 알려 준다 (점검 dt-student-7 바) ── */
   {
     const ctx = await browser.newContext();
