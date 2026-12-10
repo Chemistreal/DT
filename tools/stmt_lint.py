@@ -25,6 +25,8 @@
        지금 수를 박아 두고 **늘어나면** 빨간불이다.
     ④ 한 회차에서 같은 오개념 이름이 13문항 이상(점검 dt-data-3) — 그 개념 하나를 모르면 나머지를 다
        맞혀도 미달이다. 이미 치른 회차는 문항을 옮기면 성적표 대조가 어긋나 그대로 두고, 새로 생기는 것만 막는다.
+    ⑥ 은행 해설(w)이 15자 미만인 문장 수(점검 dt-content-10) — 게이트 «다시 봅시다» 와 재시 해설에 그대로 나온다.
+       자주 틀리는 개념부터 «까닭 + 예» 로 고쳐 가는 중이라 지금 수를 박아 두고 **늘어날 때만** 막는다.
   보고만 하는 것
     ⑤ 단서어(«항상» · «~수 있다» …)가 든 문장의 O 비율(점검 dt-content-8). 전체 O 비율(약 62%)은 선생님이
        정한 값이라 건드리지 않는다 — 단서어별로 한쪽에 몰리면 학생이 개념 대신 낱말을 보고 답한다.
@@ -155,6 +157,15 @@ def concentration(rounds):
     return out
 
 
+def short_w():
+    n = 0
+    for v in json.load(open(os.path.join(ROOT, 'appdata', 'forms_bank.json'), encoding='utf-8')).values():
+        for f in (v or {}).get('forms', []) or []:
+            if len(f.get('w') or '') < 15:
+                n += 1
+    return n
+
+
 def cue_table(rounds):
     tab = {}
     for name, pat in CUES:
@@ -181,10 +192,11 @@ def main():
     ant = antonym_both_true(src)
     pairs = paper_pairs(rounds)
     conc = concentration(rounds)
+    sw = short_w()
 
     if a.pin:
         json.dump({'_': '점검 dt-content-7 · dt-data-3 — 지금 수를 박아 둔다. 늘어나면 stmt_lint.py --check 가 빨간불이다.',
-                   'paper_pairs': pairs, 'concentration': conc},
+                   'paper_pairs': pairs, 'concentration': conc, 'short_w': sw},
                   open(PIN, 'w', encoding='utf-8'), ensure_ascii=False, indent=1, sort_keys=True)
         print('박음:', rel(PIN))
         return 0
@@ -205,6 +217,8 @@ def main():
         if not was or n > was[1]:
             bad.append('④ %s 한 오개념 «%s» 이 %d문항 (문턱 %d) — 그 개념 하나를 모르면 나머지를 다 맞혀도 미달이다' % (fn, m, n, CONC))
 
+    if 'short_w' in pin and sw > pin['short_w']:
+        bad.append('⑥ 은행 해설 15자 미만 %d → %d — 새 문장의 해설은 «까닭 + 예» 로 쓴다' % (pin['short_w'], sw))
     by = defaultdict(lambda: [0, 0])
     for fn, n in pairs.items():
         c, _ = course_of(fn)
@@ -217,6 +231,7 @@ def main():
         for c in ['ch1', 'ch1s', 'ch2', 'gc']:
             if c in by:
                 print('     %-4s %3d쌍 · 짝이 있는 회차 %d' % (c, by[c][0], by[c][1]))
+        print('⑥ 은행 해설 15자 미만: %d문장 (박아 둔 값 %s)' % (sw, pin.get('short_w', '없음')))
         print('④ 한 회차 같은 오개념 %d문항 이상: %d회차' % (CONC, len(conc)))
         for fn, (m, n) in sorted(conc.items()):
             print('     %s  %s %d' % (fn, m, n))
