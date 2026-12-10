@@ -163,6 +163,7 @@ function docxText(file, tmp) {
       taken: R.A.trend.length,
       passedRounds: R.A.passedRounds,
       chronic: (R.A.chronicMis || []).map(m => m.mis),
+      rank: (R.rpt && R.rpt.rank) || null,
       units: [].slice.call(document.querySelectorAll('.heatrow')).map(r => ({
         u: r.querySelector('.hu').textContent.trim(),
         v: r.querySelector('.hv').textContent.trim()   // "맞은/전체"
@@ -341,6 +342,12 @@ function docxText(file, tmp) {
         screen.chronic.slice(0, 3).join(' · '));
   }
   chk('연락할 곳이 적혀 있다', /조준모T 카카오톡/.test(txt), true);
+  /* 석차 — 서버는 «반» 이 아니라 그 회차를 본 학생 전체로 센다(선생님 결정 2026-12-10). 종이도 화면과 같은 인원을 적는다. */
+  if (screen.rank) {
+    chk('석차 행이 화면과 같은 인원을 적고 «반» 이라 하지 않는다',
+        txt.includes('이 회차를 본 ' + screen.rank.n + '명') && !/반에서 위치|반 평균/.test(txt),
+        screen.rank.n + '명 · ' + (screen.rank.band ? screen.rank.band + ' 구간' : '상위 약 ' + screen.rank.per100 + '%'));
+  }
 
   /* ── 상호 · 머리글/바닥글 · 표 행 · 표시 기호 (2026-10-07) ── */
   const parts = docxParts(file, tmp);
@@ -394,7 +401,7 @@ function docxText(file, tmp) {
   chk('종이의 고질 분모가 화면과 같다', S2.M.chronic.every(m => t2.includes(m.freq)), S2.M.chronic.map(m => m.freq).join(' · '));
   chk('종이에 타일 숫자가 같다', S2.M.v2x.tiles.every(t => t2.includes(t.k)), true);
   chk('종이에 진행 곡선 그림이 들어간다', /<pic:pic|<w:drawing/.test(parts2.xml), true);
-  chk('종이에 석차 행이 없다(화학Ⅰ 심화)', !/반에서 위치|상위 약/.test(t2), true);
+  chk('종이에 석차 행이 없다(화학Ⅰ 심화)', !/석차 \(첫 응시\)|반에서 위치|상위 약/.test(t2), true);
   if (S2.M.v2x.preview && S2.M.v2x.preview.items.some(x => x.lec)) chk('종이에 강의 링크가 걸린다', /<w:hyperlink/.test(parts2.xml), true);
   chk('종이에도 «**» · 겁주는 낱말이 없다', !/\*\*/.test(t2) && !BAN.test(t2), (t2.match(BAN) || []).join(' '));
   chk('화면에도 «**» · 겁주는 낱말이 없다', !/\*\*/.test(S2.text) && !BAN.test(S2.text), (S2.text.match(BAN) || []).join(' '));

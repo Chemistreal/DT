@@ -223,7 +223,10 @@
     if (L.gain > 0) rows.push(['이번 회차 재시로 올린 점수', '+' + pt(L.gain) + '점']);
     if (M.avgGain > 0 && M.taken > 1) rows.push(['재시로 올린 점수 · 회차 평균', '+' + pt(M.avgGain) + '점']);
     rows.push(['응시한 회차', M.taken + '회  ·  통과 ' + M.passedN + '회']);
-    if (M.rank) rows.push(['반에서 위치', '상위 약 ' + M.rank.per100 + '%   ·   ' + M.rank.n + '명 기준' + (M.rank.avg != null ? '   (반 평균 ' + pt(M.rank.avg) + '점)' : '')]);
+    /* 석차 — «반» 이 아니라 그 회차를 본 학생 전체다(화면 rankPos 와 같은 말 · 10명 아래면 세 구간). */
+    if (M.rank) rows.push(['석차 (첫 응시)', (M.rank.band ? '이 회차를 본 ' + M.rank.n + '명을 셋으로 나눈 ' + M.rank.band + ' 구간'
+                                                  : '이 회차를 본 ' + M.rank.n + '명 가운데 상위 약 ' + M.rank.per100 + '%')
+                                    + (M.rank.avg != null ? '   (평균 ' + pt(M.rank.avg) + '점)' : '')]);
     body.push(txt('한 장 요약', { align: AlignmentType.CENTER, bold: true, color: K.g9, size: SZ.h2, after: 40, kn: true }),
       txt('뒤에 이어지는 내용의 결론만 모았습니다. 시간이 없으시면 이 장만 보셔도 됩니다.', { align: AlignmentType.CENTER, color: K.mut, size: SZ.sm, after: 180, kn: true }),
       tbl([Math.floor(CW * 0.36), CW - Math.floor(CW * 0.36)], rows.map(function (r) {

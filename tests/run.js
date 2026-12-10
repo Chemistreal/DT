@@ -1551,6 +1551,39 @@ async function assertNoOverflow(page, label) {
     assert(/retakeCTA/.test(await page.evaluate(() => rankCard.toString())), '석차 카드에 재시 단추가 없다');
   });
 
+  /* 석차 낱말은 사실대로 (선생님 결정 2026-12-10) — 서버(rank_)는 «반» 이 아니라 그 과목·그 회차를 본
+     시트의 모든 학생으로 센다. 몇 명 중인지 적고, 하지도 않은 «보정» 을 말하지 않는다.
+     10명이 안 되면 한 명 차이로 10%p 넘게 움직이니 백분율 대신 세 구간(위·가운데·아래)으로 적는다. */
+  await test('report · 석차 카드는 몇 명 중인지 적고 «반»·«보정» 을 말하지 않는다 · 10명 아래는 세 구간', async page => {
+    await page.goto(BASE + 'report.html'); await page.waitForTimeout(1500);
+    const r = await page.evaluate(() => {
+      const tx = h => { const d = document.createElement('div'); d.innerHTML = h; return d.textContent.replace(/\s+/g, ' '); };
+      const big = { round: 5, n: 14, per100: 7, avg: 78, score: 95, dist: [0, 0, 0, 0, 0, 1, 3, 4, 4, 2] };
+      const s7 = [1, 2, 3, 4, 5, 6, 7].map(k => ({ round: 5, n: 7, per100: Math.max(1, Math.round(k / 7 * 100)), avg: 78, score: 92 - k, dist: [0, 0, 0, 0, 0, 1, 2, 2, 1, 1] }));
+      return { big: tx(rankCard(big)), msgBig: rankMsg(big),
+               small: s7.map(x => ({ card: tx(rankCard(x)), msg: rankMsg(x), band: (rankBand(x) || {}).name })),
+               demo: (document.querySelector('.rankcard') || {}).textContent || '' };
+    });
+    const BAD = /반 평균|반 전체|반에서|반 점수|보정/;
+    assert(/이 회차를 본 학생 14명/.test(r.big) && /상위\s*7\s*%/.test(r.big), '14명 카드에 인원·백분율이 없다: ' + r.big.slice(0, 120));
+    assert(!BAD.test(r.big) && !BAD.test(r.msgBig), '«반»·«보정» 이 남았다: ' + ((r.big + r.msgBig).match(BAD) || [''])[0]);
+    assert(/14명 가운데 상위 약 7%/.test(r.msgBig), '문장에 몇 명 중인지 없다: ' + r.msgBig);
+    assert(r.small.map(x => x.band).join(',') === '위,위,위,가운데,가운데,아래,아래', '7명 세 구간이 틀렸다: ' + r.small.map(x => x.band).join(','));
+    r.small.forEach((x, i) => {
+      assert(/7명/.test(x.card) && !/상위\s*\d+\s*%/.test(x.card), (i + 1) + '등 카드가 7명인데 백분율을 적었다: ' + x.card.slice(0, 120));
+      assert(/구간/.test(x.msg) && !/%/.test(x.msg), (i + 1) + '등 문장이 백분율을 적었다: ' + x.msg);
+      assert(!BAD.test(x.card + x.msg), '«반»·«보정» 이 남았다(7명)');
+    });
+    assert(/22명/.test(r.demo) && !BAD.test(r.demo), '화면(데모 22명) 석차 카드에 인원이 없거나 «반»·«보정» 이 있다');
+    /* 좁은 휴대폰(360px)에서도 타일 숫자가 한 줄이다 — «78.0 / 0» 으로 꺾이던 것 */
+    await page.setViewportSize({ width: 360, height: 800 }); await page.waitForTimeout(200);
+    await page.evaluate(() => document.querySelector('#app').insertAdjacentHTML('afterbegin',
+      rankCard({ round: 5, n: 7, per100: 57, avg: 78.4, score: 61.7, dist: [0, 0, 0, 0, 0, 1, 2, 2, 1, 1] })));
+    const lines = await page.$$eval('.rankcard .rcell .rv', es => es.map(e => e.getBoundingClientRect().height / (parseFloat(getComputedStyle(e).lineHeight) || parseFloat(getComputedStyle(e).fontSize))));
+    assert(lines.length >= 6 && lines.every(x => x < 1.6), '석차 타일 숫자가 두 줄로 꺾였다: ' + lines.map(x => x.toFixed(2)).join(','));
+    await assertNoOverflow(page, 'report-rank-360');
+  });
+
   /* ── 성적표 업그레이드(2026-10-07) · 가짜 학생 유형마다 ───────────────────────────────────────────
      화학Ⅰ 심화 여섯 유형(잘하는 · 중간 · 어려워하는 · 재시 여러 번 · 1회 직후 · 마지막 회차) + 화학1만 · 심화만 · 둘 다.
      휴대폰 390 · 데스크톱 1280 에서 가로 넘침 0, «**» 0, 낙인·겁주기 낱말 0, 날짜 원문(…T06:00:00Z) 0, 옛 상호 0.

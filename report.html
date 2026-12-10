@@ -245,6 +245,13 @@ a:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
 .rcell .rl{font-size:12px;color:var(--sub);margin-top:6px}.rcell.me .rl{color:#CDE7E4}
 .rankmsg{font-size:13px;color:var(--ink);margin-top:12px;line-height:1.55;background:var(--teal-soft);border-radius:9px;padding:10px 12px}
 .ranknote{font-size:12px;color:var(--faint);margin-top:8px;line-height:1.5;text-align:center}
+/* 석차 타일 숫자 — 30px 고정폭 다섯 글자가 폭 390px 이하에서 «78.0 / 0» 으로 꺾였다. 줄을 안 바꾸고 좁으면 글자를 줄인다. */
+.rcell .rv{white-space:nowrap;font-size:clamp(21px,7.4vw,30px)}
+.rcell .rv.rvband{font-family:inherit;font-size:21px;line-height:30px}
+.rbands{display:flex;gap:6px;margin-top:10px}
+.rband{flex:1;min-width:0;text-align:center;padding:8px 4px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-size:12px;color:var(--sub);line-height:1.4}
+.rband b{display:block;font-size:13px;color:var(--ink)}
+.rband.on{background:var(--teal);border-color:var(--teal);color:#fff}.rband.on b{color:#fff}
 .disthist{margin:14px 0 2px}
 .dhcap{font-size:12px;color:var(--sub);font-weight:600;margin-bottom:7px;text-align:center}
 .dhbars{display:flex;align-items:flex-end;gap:3px;height:62px;padding:0 2px}
@@ -1859,18 +1866,41 @@ function indirectHint(ol){ var GEN='어떤 것이 변하면 이게 달라지는�
      · 숫자는 그대로, 문장은 «다음에 할 것» 으로 끝낸다
    위쪽 셋(상위 50% 안쪽)은 위치를 먼저, 아래쪽 둘은 부탁을 먼저 말하던 차례
    (파이널 B12 · 선생님 결정 #40)는 그대로 둔다 — 바뀌는 것은 낱말이다. */
-function rankMsg(rk){ var d=rk.score-rk.avg; var dt=d>=0?('반 평균보다 '+pt(d)+'점 높습니다'):('반 평균보다 '+pt(-d)+'점 낮습니다');
-  if(rk.per100<=10) return '반에서 상위 약 '+rk.per100+'%에 있고, '+dt+
+/* ── 석차 낱말은 사실대로 (선생님 결정 2026-12-10) ───────────────────────────────
+   서버(apps-script.gs rank_)는 그 과목·그 회차를 본 **시트의 모든 학생**(다른 반 · 지난 기수 포함)으로 센다.
+   «반» 이 아니었다. 모집단은 그대로 두고(선생님 결정) 낱말만 «이 회차를 본 학생 N명» 으로 바꾸고 N 을 적는다.
+   계산은 등수÷인원×100 뿐이라 «보정한 값» 문장은 뺐다.
+   N 이 10명 아래면 한 명 차이가 10%p 넘게 움직인다(7명 중 1등이 «상위 14%») — 그때는 백분율 대신
+   «N명을 셋으로 나눈 위 · 가운데 · 아래 구간» 으로 적는다. 등수는 per100·n 으로 되살린다(n<10 이면
+   등수마다 per100 이 10 넘게 벌어져 반올림해도 하나로 돌아온다 — 서버 응답을 늘리지 않는다). */
+var RANK_BAND_N=10;
+function rankPlace(rk){ var n=Number(rk&&rk.n), p=Number(rk&&rk.per100); if(!(n>0&&p>0)) return null; return Math.max(1, Math.min(n, Math.round(p*n/100))); }
+function rankBand(rk){
+  var n=Number(rk&&rk.n); if(!(n>=1&&n<RANK_BAND_N)) return null;
+  var r=rankPlace(rk); if(!r) return null;
+  var at=function(k){ return Math.min(2, Math.floor((k-1)*3/n)); }, sizes=[0,0,0];
+  for(var k=1;k<=n;k++) sizes[at(k)]++;
+  return {i:at(r), name:['위','가운데','아래'][at(r)], sizes:sizes, n:n};
+}
+/* 문장 속 자리 — «이 회차를 본 학생 14명 가운데 상위 약 7%» · «이 회차를 본 학생 7명을 셋으로 나눈 위 구간» */
+function rankPos(rk){
+  var b=rankBand(rk), n=Number(rk&&rk.n)>0?Number(rk.n):0;
+  if(b) return '이 회차를 본 학생 '+b.n+'명을 셋으로 나눈 '+b.name+' 구간';
+  return '이 회차를 본 학생 '+(n?n+'명 ':'')+'가운데 상위 약 '+rk.per100+'%';
+}
+function rankMsg(rk){ var d=rk.score-rk.avg; var dt=d>=0?('평균보다 '+pt(d)+'점 높습니다'):('평균보다 '+pt(-d)+'점 낮습니다');
+  var pos=rankPos(rk);
+  if(rk.per100<=10) return pos+'에 있고, '+dt+
     '. 남은 것은 몇 문항이라, 맞힌 문제도 왜 그 답인지 말로 설명해 보면 실수 자리가 줄어듭니다.';
-  if(rk.per100<=30) return '반에서 상위 약 '+rk.per100+'%에 있고, '+dt+
+  if(rk.per100<=30) return pos+'에 있고, '+dt+
     '. 여기서부터는 양보다 정확도라, 아래 취약 개념 하나만 이번 주에 끝내면 됩니다.';
-  if(rk.per100<=50) return '반에서 상위 약 '+rk.per100+'%에 있고, '+dt+
+  if(rk.per100<=50) return pos+'에 있고, '+dt+
     '. 아래 취약 개념부터 하나씩 잡으면 다음 회차 점수로 바로 이어집니다.';
   if(rk.per100<=70) return '이번 주에 아래 취약 개념 하나만 강의록으로 같이 봐 주세요. '+
-    '지금 위치는 상위 약 '+rk.per100+'%이고, '+dt+'. '+
+    '지금 위치는 '+pos+'이고, '+dt+'. '+
     '이 시험은 첫 응시로 끝나지 않아서, 그 개념을 잡고 재시를 보면 최종 점수가 올라갑니다.';
   return '아래 취약 개념부터 하나씩, 이번 주에 하나만 같이 봐 주세요. '+
-    '지금 위치는 상위 약 '+rk.per100+'%이고, '+dt+'. '+
+    '지금 위치는 '+pos+'이고, '+dt+'. '+
     '이 시험은 첫 응시 점수보다 재시로 무엇을 잡았는지가 더 중요하니, 그 개념 하나를 잡고 재시로 채우면 됩니다.'; }
 /* 점수는 늘 소수 둘째 자리까지 적는다(셋째 자리에서 반올림).
    그냥 빼서 붙이면 부동소수점 찌꺼기가 그대로 나간다 — 학부모가 받은 문구에
@@ -1890,18 +1920,36 @@ function distHist(rk){
     var cls=i===myBin?' me':(i===avgBin?' avg':'');
     return '<div class="dhbar'+cls+'"><i style="height:'+(c?Math.max(6,h):0)+'%"></i></div>';
   }).join('');
-  return '<div class="disthist"><div class="dhcap">반 점수 분포 · 우리 아이 위치</div>'
-    +'<div class="dhbars">'+bars+'</div>'
-    +'<div class="dhaxis"><span>0</span><span>50</span><span>100점</span></div>'
-    +'<div class="dhleg"><span class="dk me"></span><span>우리 아이</span><span class="dk avg"></span><span>반 평균 구간</span><span class="dk"></span><span>다른 학생</span></div></div>';
+  var n=Number(rk.n)>0?Number(rk.n):0;
+  return '<div class="disthist"><div class="dhcap">'+(n?'이 회차를 본 '+n+'명의 ':'이 회차 ')+'점수 분포 · 우리 아이 위치</div>'
+    +'<div class="dhbars" aria-hidden="true">'+bars+'</div>'
+    +'<div class="dhaxis" aria-hidden="true"><span>0</span><span>50</span><span>100점</span></div>'
+    +'<div class="dhleg"><span class="dk me"></span><span>우리 아이</span><span class="dk avg"></span><span>평균 구간</span><span class="dk"></span><span>다른 학생</span></div></div>';
 }
-function rankCard(rk){ return `<div class="card rankcard">
-  <div class="rankhead">${rk.round}회 · 첫 응시 석차</div>
+/* N<10 — 세 구간 띠. 칸마다 사람 수를 적고 우리 아이 칸만 칠한다(등수는 안 적는다). */
+function rankBandsHTML(b){
+  if(!b) return '';
+  return '<div class="rbands">'+['위','가운데','아래'].map(function(nm,i){
+    return '<div class="rband'+(i===b.i?' on':'')+'"><b>'+nm+' 구간</b><span>'+b.sizes[i]+'명'+(i===b.i?' · 우리 아이':'')+'</span></div>';
+  }).join('')+'</div>';
+}
+function rankNote(rk){
+  var n=Number(rk&&rk.n)>0?Number(rk.n):0, b=rankBand(rk);
+  return '같은 과목·같은 회차를 본 학생'+(n?' '+n+'명':'')+'의 첫 응시 점수로 셉니다. 다른 반 학생도 함께 세고, 같은 회차를 새로 보는 학생이 있으면 바뀔 수 있습니다.'
+    +(b?' '+RANK_BAND_N+'명이 안 되는 회차는 한 명 차이로 백분율이 크게 움직여 세 구간으로만 적습니다.':'');
+}
+function rankCard(rk){ var b=rankBand(rk), n=Number(rk.n)>0?Number(rk.n):0;
+  var third=b
+    ? `<div class="rcell"><div class="rv rvband">${b.name}</div><div class="rl">${n}명 · 세 구간 중</div></div>`
+    : `<div class="rcell"><div class="rv"><span class="pre">상위</span>${rk.per100}<span class="u">%</span></div><div class="rl">${n?n+'명 가운데':'이 회차 응시자 가운데'}</div></div>`;
+  return `<div class="card rankcard">
+  <div class="rankhead">${rk.round}회 · 첫 응시 석차${n?' · 이 회차를 본 학생 '+n+'명':''}</div>
   <div class="rankrow">
-    <div class="rcell"><div class="rv">${pt(rk.avg)}</div><div class="rl">반 평균</div></div>
+    <div class="rcell"><div class="rv">${pt(rk.avg)}</div><div class="rl">평균${n?' · '+n+'명':''}</div></div>
     <div class="rcell me"><div class="rv">${pt(rk.score)}</div><div class="rl">우리 아이</div></div>
-    <div class="rcell"><div class="rv"><span class="pre">상위</span>${rk.per100}<span class="u">%</span></div><div class="rl">반 전체 기준</div></div>
+    ${third}
   </div>
+  ${rankBandsHTML(b)}
   ${distHist(rk)}
   <div class="rankmsg">${rankMsg(rk)}</div>
   ${(function(){
@@ -1913,7 +1961,7 @@ function rankCard(rk){ return `<div class="card rankcard">
      var recH=rec>0?`<div class="qmetric" style="margin-top:10px"><span class="qv">+${pt(rec)}</span><span class="ql">이번 회차 재시로 올린 점수</span></div>`:'';
      return band+recH+retakeCTA();
    })()}
-  <p class="ranknote">응시 인원이 적은 회차에도 위치가 흔들리지 않도록 보정한 값입니다.</p></div>`; }
+  <p class="ranknote">${rankNote(rk)}</p></div>`; }
 /* ── 석차는 잘한 학생만 보는 것이 아니다 ─────────────────────────────
    예전 조건은 `rk.score>rk.avg && rk.score>=80` 이었다. 반 평균보다 높고 80점을
    넘어야만 석차 카드가 떴다 — **어려워하는 아이의 학부모는 우리 아이가 어디쯤인지
@@ -3461,7 +3509,7 @@ async function askReport(student, tries, c){
    · 움직임 줄이기 설정이면 도는 표시 없이 글자만 바뀐다. */
 var REP_STEPS=['학생 기록 찾기','응시한 회차 확인','회차별 첫 응시 답안 불러오기','정답과 한 문항씩 대조','재시 기록 맞대기',
   '단원별 정답률 계산','기본·표준·심화 난이도별 정답률','틀린 문장의 오개념 분류','되풀이되는 오개념 찾기','바로잡은 개념 세기',
-  '근본 원인 진단','회차별 점수 추이 그리기','반 평균·석차 맞대기','이번 주 확인할 개념 고르기','복습 시점 계산 (1 · 3 · 7회차 간격)',
+  '근본 원인 진단','회차별 점수 추이 그리기','평균·석차 맞대기','이번 주 확인할 개념 고르기','복습 시점 계산 (1 · 3 · 7회차 간격)',
   '다시 볼 개념 정리','강의록·자료 연결','서술형 연습 문항 고르기','부모님께 드릴 질문 고르기','성적표 정리'];
 var REPW=null;
 function repWaitStart(){
@@ -3971,8 +4019,10 @@ function segRankSec(states, course, from, to){
   if(!rows.length) return '';
   rows.sort(function(a,b){ return a.round-b.round; });
   var first=rows[0], last=rows[rows.length-1];
+  /* 10명이 안 되는 회차는 세 구간으로(평소 석차 카드와 같은 규칙 · rankBand). 그 회차가 끼면 백분율 이동을 말하지 않는다. */
+  var band=function(r){ return (typeof rankBand==='function')?rankBand(r):null; };
   var move='';
-  if(rows.length>=2){
+  if(rows.length>=2 && !band(first) && !band(last)){
     var d=first.per100-last.per100;   // per100 은 작을수록 위다
     move = d>=5  ? '이 구간 동안 상위 '+first.per100+'% → '+last.per100+'% 로 <b>'+d+'%p 올라왔습니다.</b>'
          : d<=-5 ? '이 구간 동안 상위 '+first.per100+'% → '+last.per100+'% 로 '+(-d)+'%p 내려왔습니다. 아래 클리닉의 개념부터 짚으면 회복됩니다.'
@@ -3981,12 +4031,12 @@ function segRankSec(states, course, from, to){
   var missing=took.filter(function(r){
     return !rows.some(function(x){ return x.round===r; }); });
   var cells=rows.map(function(r){
-    var d=r.score-r.avg;
+    var d=r.score-r.avg, b=band(r);
     return '<div class="segrk"><b>'+r.round+'회</b>'
-      +'<span class="v">상위 '+r.per100+'<i>%</i></span>'
-      +'<span class="s">'+pt(r.score)+'점 · 반 평균 '+pt(r.avg)+'점'
+      +(b?'<span class="v">'+b.name+'<i> 구간</i></span>':'<span class="v">상위 '+r.per100+'<i>%</i></span>')
+      +'<span class="s">'+pt(r.score)+'점 · 평균 '+pt(r.avg)+'점'
       +(d>=0?(' <em class="up">+'+pt(d)+'</em>'):(' <em class="dn">'+pt(d)+'</em>'))+'</span>'
-      +'<span class="n">'+r.n+'명 중</span></div>';
+      +'<span class="n">이 회차를 본 '+r.n+'명 중'+(b?' · 세 구간':'')+'</span></div>';
   }).join('');
   return '<div class="segsec"><h2>이 구간 석차</h2>'
     +'<p class="segnote" style="margin:0 0 10px">회차마다 <b>첫 응시 점수</b>로 잰 자리입니다. 재시 점수는 넣지 않습니다 — '
@@ -4491,7 +4541,7 @@ function buildReportModel(){
     avgGain:gains.length?gains.reduce(function(s,r){ return s+r.gain; },0)/gains.length:0,
     units:units,
     chronic:(A.chronicMis||[]).map(function(m){ return {mis:m.mis, label:misLabel(m.mis, course), freq:chronicFreqText(m), lec:lecAbs(lecFor(m.mis, course, '')) ? lecAbs(lecDtHref(lecFor(m.mis, course, ''), course, latest.round)) : ''}; }),
-    rank:(RANK&&showRank(RANK)&&!REPORT_V2[course])?{per100:RANK.per100, n:RANK.n, avg:RANK.avg}:null,
+    rank:(RANK&&showRank(RANK)&&!REPORT_V2[course])?{per100:RANK.per100, n:RANK.n, avg:RANK.avg, band:(rankBand(RANK)||{}).name||null, pos:rankPos(RANK)}:null,
     carry:null, v2x:null};
   M.carry=carryModel(Number(latest.round), total);
   /* 서술형 연습 — boot 가 고른 것(ESSAY) 그대로. Word 는 이것만 읽고 다시 고르지 않는다. */
