@@ -1650,7 +1650,8 @@ async function assertNoOverflow(page, label) {
         const r = await page.evaluate(() => ({ ovf: document.documentElement.scrollWidth - document.documentElement.clientWidth, txt: document.body.innerText,
           course: latest.course, v2: !!document.querySelector('.v2lede'), tiles: document.querySelectorAll('.v2tile').length, curve: !!document.querySelector('#v2-curve svg'),
           parent: !!document.querySelector('#v2-parent q'), rank: !!document.querySelector('.rankcard'), btn: !document.getElementById('footbtns').hidden,
-          zero: [].slice.call(document.querySelectorAll('.v2tile .v')).some(e => /^0(\D|$)/.test(e.textContent)) }));
+          zero: [].slice.call(document.querySelectorAll('.v2tile .v')).some(e => /^0(\D|$)/.test(e.textContent)),
+          lede: (document.querySelector('.v2lede') || {}).textContent || '' }));
         if (r.ovf > 0) fails.push(key + ' ' + w + 'px 가로 넘침 ' + r.ovf + 'px');
         if (/\*\*/.test(r.txt)) fails.push(key + ' «**» 가 글자로 보인다');
         const ban = r.txt.match(BAN); if (ban) fails.push(key + ' 금지 표현 «' + ban[0] + '»');
@@ -1659,6 +1660,9 @@ async function assertNoOverflow(page, label) {
           if (!r.v2 || !r.curve || !r.tiles) fails.push(key + ' 심화반 새 절이 없다');
           if (r.rank) fails.push(key + ' 심화반에 석차 카드가 섰다');
           if (r.zero) fails.push(key + ' 0 을 숫자 타일로 세웠다');
+          /* 이음꼴 뒤에 마침표만 붙어 «…바로 통과했고.» 로 끊기던 것(심화반 15명 중 14명이 받던 첫 문장) */
+          const cut = r.lede.match(/[가-힣]+(했고|이고|중이고)\s*\./);
+          if (cut) fails.push(key + ' 첫 문단이 «' + cut[0] + '» 로 끊긴다');
         }
       }
     }

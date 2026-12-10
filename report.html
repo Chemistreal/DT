@@ -4615,31 +4615,35 @@ function buildV2(M){
     var lh=lecFor(pm.mis, course, ''); if(lh) res={kind:'lec', href:lecDtHref(lh, course, pm.pre?next:cur), abs:lecAbs(lecDtHref(lh, course, pm.pre?next:cur)), t:'개념 강의 「'+pm.name+'」'}; }
   if(!res){ var mf=matsFor(course, cur); if(mf&&mf.haeseol){ var hh=mf.haeseol.html||mf.haeseol.pdf; res={kind:'mat', href:hh, abs:lecAbs(hh), t:cur+'회 해설'}; } }
   /* 첫 문단 — 학생 유형(화학1 에서 온 학생 · 처음 온 학생) × 단계(1회 직후 · 중반 · 마지막) */
-  var lede=[], res1=L.passed?(L.gain>0?[F('첫 응시 '+pt(L.js)+'점에서 재시로 '),F(pt(L.fs)+'점',true),F('을 만들어 통과했고')]:[F('첫 응시 '),F(pt(L.fs)+'점',true),F('으로 바로 통과했고')])
-                              :[F('지금 '+pt(L.fs)+'점으로, 통과선까지 '),F(pt(PASS-L.fs)+'점',true),F(' 남아 재시로 채우는 중이고')];
+  /* 이번 회차 결과 한 토막 — 이음꼴(«…통과했고») · 맺음꼴(«…통과했습니다») 두 벌. 예전에는 이음꼴 하나뿐이라
+     뒤에 마침표만 붙는 갈래(중반·재시 없음 · 마지막 회차)에서 «…바로 통과했고.» 로 끊겼다(심화반 15명 중 14명). */
+  var lede=[], res1=function(close){
+    if(L.passed) return L.gain>0?[F('첫 응시 '+pt(L.js)+'점에서 재시로 '),F(pt(L.fs)+'점',true),F(close?'을 만들어 통과했습니다':'을 만들어 통과했고')]
+                                :[F('첫 응시 '),F(pt(L.fs)+'점',true),F(close?'으로 바로 통과했습니다':'으로 바로 통과했고')];
+    return [F('지금 '+pt(L.fs)+'점으로, 통과선까지 '),F(pt(PASS-L.fs)+'점',true),F(close?' 남아 재시로 채우는 중입니다':' 남아 재시로 채우는 중이고')]; };
   if(stage==='first'){
     if(origin==='carry') lede.push(F(nm+' 학생은 '+M.carry.fromName+' '+M.carry.rounds.length+'개 회차 기록을 이어 받아 '+CN+' 1회를 마쳤습니다. '));
     else lede.push(F(nm+' 학생은 '+CN+' 첫 회를 마쳤습니다. '));
-    lede=lede.concat([F('1회는 ')].concat(res1)).concat([F(', 이 점수는 출발점입니다. ')]);
+    lede=lede.concat([F('1회는 ')].concat(res1(false))).concat([F(', 이 점수는 출발점입니다. ')]);
     if(origin==='carry') lede.push(F(M.carry.fromName+' 때 놓친 개념 '+M.carry.total+'개를 심화반에서 다시 묻는 대로 이 성적표가 하나씩 옮겨 적습니다. '));
     else lede.push(F('이 성적표는 회차마다 무엇을 새로 잡았는지를 기록해 갑니다. '));
   } else if(stage==='last'){
     lede.push(F(nm+' 학생은 '+CN+' '+cur+'회까지 마쳤습니다. '));
     if(M.passedN===M.taken){ lede.push(F(kCount(M.taken)+' 회차를 모두 통과',true)); }
     else { lede.push(F(M.taken+'개 회차 가운데 ')); lede.push(F(M.passedN+'개 회차를 통과',true)); }
-    lede.push(F('했고, 마지막 '+cur+'회는 ')); lede=lede.concat(res1); lede.push(F('. '));
+    lede.push(F('했고, 마지막 '+cur+'회는 ')); lede=lede.concat(res1(true)); lede.push(F('. '));
     var _chN=(A.chronicMis||[]).length;
     lede.push(F(_chN?'되풀이해서 막힌 개념 '+_chN+'개 가운데 먼저 볼 '+Math.min(_chN,4)+'개를 아래 «되풀이되는 오개념»에 정리했습니다. 하나씩 강의록으로 닫으면 됩니다.':'되풀이해서 막힌 개념 없이 과정을 마쳤습니다. 아래 기록은 다음 과정에서도 그대로 이어 봅니다.'));
   } else {
-    lede.push(F(nm+' 학생은 '+CN+' '+cur+'회를 마쳤습니다. '+cur+'회는 ')); lede=lede.concat(res1);
-    if(fix&&fix.isLatest&&fix.total){ lede.push(F(', 틀린 '+fix.total+'개 개념 중 ')); lede.push(F(fix.fixed.length+'개를 재시에서 고쳤습니다',true)); lede.push(F('. ')); }
-    else lede.push(F('. '));
+    lede.push(F(nm+' 학생은 '+CN+' '+cur+'회를 마쳤습니다. '+cur+'회는 '));
+    if(fix&&fix.isLatest&&fix.total){ lede=lede.concat(res1(false)); lede.push(F(', 틀린 '+fix.total+'개 개념 중 ')); lede.push(F(fix.fixed.length+'개를 재시에서 고쳤습니다',true)); lede.push(F('. ')); }
+    else { lede=lede.concat(res1(true)); lede.push(F('. ')); }
     if(prev&&prev.items.length){ var p0=prev.items[0];
       lede.push(F('다음 주 '+prev.round+'회 「'+prev.title+'」에는 '));
       lede.push(F(p0.direct?(origin==='carry'&&weakWhy[p0.c]&&weakWhy[p0.c].src==='carry'?M.carry.fromName+' 때 놓친 ':'지난 회차에 틀린 '):'선수 개념이 약한 '));
       lede.push(F('「'+p0.m+'」',true)); lede.push(F(josa(p0.m,'이','가').slice(p0.m.length)+(p0.direct?' 다시 나옵니다. ':' 처음 나옵니다. ')));
       lede.push(F(prev.items.length===1?'이번 주는 이것 하나만 미리 보면 됩니다.':'이번 주는 아래 '+kCount(prev.items.length)+' 개만 미리 보면 됩니다.'));
-    } else if(prev) lede.push(F('다음 주 '+prev.round+'회 「'+prev.title+'」는 지금 기록에서 미리 걸리는 개념이 없습니다. 이번 주는 아래 '+(L.passed?'되풀이되는 오개념':'재시 개념')+'만 보면 됩니다.'));
+    } else if(prev) lede.push(F('다음 주 '+prev.round+'회 「'+prev.title+'」'+josa(prev.title||'회차','은','는').slice((prev.title||'회차').length)+' 지금 기록에서 미리 걸리는 개념이 없습니다. 이번 주는 아래 '+(L.passed?'되풀이되는 오개념':'재시 개념')+'만 보면 됩니다.'));
   }
   /* 숫자 타일 — 0 은 타일로 세우지 않는다 */
   var tiles=[];
