@@ -984,11 +984,11 @@ async function assertNoOverflow(page, label) {
     await assertNoOverflow(page, 'report');
   });
 
-  /* ── 7.5 점수 표기: 소수 둘째 자리까지 ──────────────────────────
+  /* ── 7.5 점수 표기 ──────────────────────────
      학부모가 받은 성적표에 이렇게 찍혔다.
        "반 평균보다 0.29999999999999716점 높습니다"
      점수를 그냥 빼서 문자열에 붙이면 부동소수점 찌꺼기가 그대로 나간다.
-     pt() 가 셋째 자리에서 반올림해 늘 00.00 꼴로 적는다. */
+     pt() 가 반올림해 소수 한 자리(.0 이면 정수)로 적는다(2026-12-10 · 예전엔 둘째 자리). */
   /* 파이널 성적표는 틀린 문항마다 해설·동형문제를 걸어 준다. DT 성적표는
      "총괄성 크기를 틀렸습니다" 까지만 말하고 **갈 곳을 안 줬다** — 자료는 이
      저장소에 다 있는데도. 학부모는 문자로 받은 링크 하나뿐이라 더 볼 수 없다. */
@@ -1729,28 +1729,40 @@ async function assertNoOverflow(page, label) {
     assert(await page.$eval('#app', e => e.textContent.length) > 500, '성적표가 통째로 죽었다');
   });
 
-  await test('report · 점수는 소수 둘째 자리까지', async page => {
+  /* 2026-12-10 — 점수는 저장할 때 이미 소수 한 자리로 반올림된다(37/60 = 61.67 → 61.7). 둘째 자리(«61.70»)는
+     없는 자릿수였다. 한 자리, «.0» 이면 정수. 점수 옆에는 맞은 문항 수, «통과선까지 3.3점» 은 «통과까지 2문항». */
+  await test('report · 점수는 소수 한 자리(.0 이면 정수) · 맞은 문항 수 · 통과까지 N문항', async page => {
     await page.goto(BASE + 'report.html'); await page.waitForTimeout(1400);
 
     // 실제로 신고된 값과, 흔한 경계들
     const got = await page.evaluate(() => [
       pt(0.29999999999999716), pt(85), pt(0), pt(-0.29999999999999716),
-      pt(79.995), pt(1 / 3), pt(null), pt(''),
+      pt(79.995), pt(1 / 3), pt(null), pt(''), pt(61.67), pt(83.3), pt(-0.04),
     ]);
-    assert(got[0] === '0.30', '0.2999… → ' + got[0]);
-    assert(got[1] === '85.00', '정수도 두 자리로 → ' + got[1]);
-    assert(got[2] === '0.00', '0 → ' + got[2]);
-    assert(got[3] === '-0.30', '음수 → ' + got[3]);
-    assert(got[5] === '0.33', '1/3 → ' + got[5]);
+    assert(got[0] === '0.3', '0.2999… → ' + got[0]);
+    assert(got[1] === '85', '정수는 정수로 → ' + got[1]);
+    assert(got[2] === '0', '0 → ' + got[2]);
+    assert(got[3] === '-0.3', '음수 → ' + got[3]);
+    assert(got[4] === '80', '79.995 → ' + got[4]);
+    assert(got[5] === '0.3', '1/3 → ' + got[5]);
     assert(got[6] === null && got[7] === '', '빈 값은 그대로 둔다');
+    assert(got[8] === '61.7' && got[9] === '83.3', '한 자리 → ' + got[8] + ' · ' + got[9]);
+    assert(got[10] === '0', '−0 을 «-0» 으로 적는다 → ' + got[10]);
+    const q = await page.evaluate(() => [qLab(95, { answers: 'O'.repeat(60) }), qLab(61.7, {}), qLab(83.3, null), qToPass(76.7, {}), qToPass(80, {}), qToPass(61.7, {}), qLab(null, {})]);
+    assert(q[0] === '57/60' && q[1] === '37/60' && q[2] === '50/60', '맞은 문항 수: ' + q.slice(0, 3).join(' · '));
+    assert(q[3] === 2 && q[4] === 0 && q[5] === 11, '통과까지 문항: ' + q.slice(3, 6).join(' · '));
+    assert(q[6] === '', '점수가 없으면 문항 수도 안 적는다');
 
     /* 화면에 나간 문장을 직접 본다. 본문 전체를 정규식으로 훑으면 SVG 라벨이
        서로 붙어 '0088.0082' 같은 가짜 일치가 생긴다 — 문장을 지목한다. */
     const text = await page.$eval('#app', e => e.textContent);
-    const cls = text.match(/반 평균보다 [^점]*점/);
-    if (cls) assert(/^반 평균보다 -?\d+\.\d{2}점$/.test(cls[0]), '반 평균 문구: ' + cls[0]);
-    const near = text.match(/통과선까지 [^점]*점/);
-    if (near) assert(/^통과선까지 -?\d+\.\d{2}점$/.test(near[0]), '통과선 문구: ' + near[0]);
+    const cls = text.match(/평균보다 [^점]*점/);
+    if (cls) assert(/^평균보다 -?\d+(\.\d)?점$/.test(cls[0]), '평균 문구: ' + cls[0]);
+    assert(!/통과선까지 [\d.]+점/.test(text), '«통과선까지 N점» 이 남았다 — «통과까지 N문항» 으로');
+    const near = text.match(/통과까지 [^문]*문항/);
+    if (near) assert(/^통과까지 \d+문항$/.test(near[0]), '통과까지 문구: ' + near[0]);
+    assert(!/\d+\.\d0점|\d\.\d{2}점/.test(text), '둘째 자리 점수가 남았다: ' + (text.match(/\d+\.\d{2}점/) || [''])[0]);
+    assert(/\d+\/60/.test(await page.$eval('.ladder', e => e.textContent)), '이번 회차 칸에 맞은 문항 수가 없다');
     // 어디에도 소수 셋째 자리가 붙은 '…점' 은 없어야 한다
     const junk = (text.match(/\d+\.\d{3,}점/g) || []);
     assert(junk.length === 0, '찌꺼기가 남았다: ' + junk.slice(0, 3).join(', '));
@@ -3649,7 +3661,8 @@ async function assertNoOverflow(page, label) {
       const el = [].slice.call(document.querySelectorAll('.segstat')).filter(e => /재시까지 반영 평균/.test(e.textContent))[0];
       return el ? el.querySelector('b').textContent.trim() : null;
     });
-    const wantAvg = (want.reduce((s, t) => s + t[1], 0) / want.length).toFixed(2);
+    /* 화면 점수 표기(pt)는 소수 한 자리 · .0 이면 정수(2026-12-10) */
+    const wantAvg = (v => { const r = Math.round(v * 10) / 10; return Math.round(r) === r ? String(r) : r.toFixed(1); })(want.reduce((s, t) => s + t[1], 0) / want.length);
     assert(avg === wantAvg, '구간 재계산의 재시까지 반영 평균이 서버 규칙과 다르다: ' + avg + ' (기대 ' + wantAvg + ')');
   });
 

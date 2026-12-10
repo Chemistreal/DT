@@ -1902,13 +1902,22 @@ function rankMsg(rk){ var d=rk.score-rk.avg; var dt=d>=0?('평균보다 '+pt(d)+
   return '아래 취약 개념부터 하나씩, 이번 주에 하나만 같이 봐 주세요. '+
     '지금 위치는 '+pos+'이고, '+dt+'. '+
     '이 시험은 첫 응시 점수보다 재시로 무엇을 잡았는지가 더 중요하니, 그 개념 하나를 잡고 재시로 채우면 됩니다.'; }
-/* 점수는 늘 소수 둘째 자리까지 적는다(셋째 자리에서 반올림).
+/* 점수는 소수 한 자리까지, «.0» 이면 정수로 적는다(2026-12-10 점검 반영).
+   예전에는 늘 둘째 자리(«61.70 · 83.30 · +8.30»)였는데, 점수는 저장할 때 이미 소수 한 자리로 반올림된다
+   (chemengine gradeAttempt · 37/60 = 61.67 → 61.7). 둘째 자리는 없는 자릿수였다.
    그냥 빼서 붙이면 부동소수점 찌꺼기가 그대로 나간다 — 학부모가 받은 문구에
-   '반 평균보다 0.29999999999999716점 높습니다' 라고 찍혔다. */
-function pt(n){ if(n==null||n==='') return n; var v=Number(n); return isFinite(v)?v.toFixed(2):n; }
+   '반 평균보다 0.29999999999999716점 높습니다' 라고 찍혔다. 여기서 반올림해 막는다. */
+function pt(n){ if(n==null||n==='') return n; var v=Number(n); if(!isFinite(v)) return n;
+  var r=Math.round(v*10)/10; if(r===0) r=0; return (Math.round(r)===r)?String(r):r.toFixed(1); }
+/* 맞은 문항 수 — 점수 = 맞은 수 × 100/문항 수 를 소수 한 자리로 반올림한 값이라 되살릴 수 있다.
+   문항 수는 그 시도의 답안 길이(대개 60), 모르면 60. «통과선까지 3.3점» 은 사실 «2문항» 이다. */
+function qN(row){ var a=(row&&typeof row.answers==='string')?row.answers:''; return (a.length>=20&&a.length<=100)?a.length:60; }
+function qOk(score, n){ var v=Number(score); if(score==null||score===''||!isFinite(v)) return null; return Math.round(v*(n||60)/100); }
+function qLab(score, row){ var n=qN(row), k=qOk(score, n); return k==null?'':(k+'/'+n); }
+function qToPass(score, row){ var n=qN(row), k=qOk(score, n); if(k==null) return null; return Math.max(0, Math.ceil(PASS*n/100-1e-9)-k); }
 /* 그래프 안에 찍는 숫자. 점 위에 겹쳐 놓는 자리라 소수 두 자리(85.00)를
    그대로 쓰면 라벨끼리 붙어 읽히지 않는다. 여기서만 정수로 줄인다 —
-   본문·표의 점수는 pt() 그대로 소수 두 자리다. */
+   본문·표의 점수는 pt()(소수 한 자리 · .0 이면 정수)다. */
 function ptc(n){ if(n==null||n==='') return n; var v=Number(n); return isFinite(v)?String(Math.round(v)):n; }
 function distHist(rk){
   if(!(rk.dist && rk.dist.some(function(v){return v>0;}))) return '';
@@ -2290,10 +2299,11 @@ function matsCardHTML(){
 function qualCard(){ var rec=latest.finalScore-latest.jeongsiScore; var band, msg;
   /* 문장은 조건을 재서 고른다(2026-10-07) — 최종 점수가 지난 회차보다 내려갔는데 «꾸준히 올라오고» 라고 적던 것. */
   var tr=(A&&A.trend)||[], prev=tr.length>=2?tr[tr.length-2]:null;
-  var drop=(prev&&prev.finalScore!=null&&latest.finalScore!=null)?(prev.finalScore-latest.finalScore):0;
+  /* 지난 회차와는 첫 응시 점수끼리 견준다 — 최종 점수에는 재시(다른 시험지) 점수가 섞인다(riskAssess 와 같은 규칙). */
+  var drop=(prev&&prev.jeongsiScore!=null&&latest.jeongsiScore!=null)?(prev.jeongsiScore-latest.jeongsiScore):0;
   if(!latest.passed){ band='다지기 단계'; msg='이번 회차는 재시로 약한 개념을 하나씩 잡는 중입니다. 점수보다 빠짐없이 채워 가는 것이 먼저입니다.'; }
-  else if(drop>0){ band='성장 구간'; msg='이번 회차도 통과했습니다. 최종 점수는 지난 회차보다 '+pt(drop)+'점 낮아졌으니, 이번 주 핵심 처방 하나로 다시 끌어올리면 됩니다.'; }
-  else if(prev){ band='성장 구간'; msg='이번 회차도 통과했습니다. 최종 점수가 지난 회차보다 '+(drop<0?pt(-drop)+'점 올랐고':'내려가지 않았고')+', 이번 주 핵심 처방 하나를 더하면 '+josa(stuNm(),'이','가')+' 한 단계 더 올라설 수 있습니다.'; }
+  else if(drop>0){ band='성장 구간'; msg='이번 회차도 통과했습니다. 첫 응시 점수는 지난 회차보다 '+pt(drop)+'점 낮아졌으니, 이번 주 핵심 처방 하나로 다시 끌어올리면 됩니다.'; }
+  else if(prev){ band='성장 구간'; msg='이번 회차도 통과했습니다. 첫 응시 점수가 지난 회차보다 '+(drop<0?pt(-drop)+'점 올랐고':'내려가지 않았고')+', 이번 주 핵심 처방 하나를 더하면 '+josa(stuNm(),'이','가')+' 한 단계 더 올라설 수 있습니다.'; }
   else { band='성장 구간'; msg='첫 회차를 통과했습니다. 이번 주 핵심 처방 하나를 더하면 '+josa(stuNm(),'이','가')+' 한 단계 더 올라설 수 있습니다.'; }
   return `<div class="card qualcard"><div class="rankhead">이번 회차 · ${latest.round}회</div>
     <div class="qualrow"><div class="qbadge"><span class="vlab">이번 회차</span>${band}</div>
@@ -2304,7 +2314,9 @@ function riskAssess(){ var t=A.trend||[], reasons=[], level='안정', note='';
   var js=t.map(function(x){return x.jeongsiScore;}).filter(function(v){return v!=null;});
   var last=t[t.length-1];
   if(last&&!last.passed){ reasons.unshift('이번 회차는 재시로 채우는 중'); level='경고'; }
-  else if(fs.length>=2 && fs[fs.length-1]<fs[fs.length-2] && fs[fs.length-1]<82){ reasons.push('최종 점수가 통과선 가까이 — 이번 주 처방 하나로 여유를 만들 차례'); level='주의'; }
+  /* 추이는 첫 응시 점수끼리 견준다(2026-12-10) — 최종 점수에는 재시(다른 시험지) 점수가 섞여, 지난 회차를 재시로 넘기고
+     이번 회차를 첫 응시에 넘긴 학생(첫 응시 61.7 → 81.7)이 «최종 86.7 → 81.7» 로 내려간 것처럼 «주의» 를 받았다. */
+  else if(js.length>=2 && fs.length && js[js.length-1]<js[js.length-2] && fs[fs.length-1]<82){ reasons.push('이번 회차 점수가 통과선 가까이 — 이번 주 처방 하나로 여유를 만들 차례'); level='주의'; }
   if(level==='안정' && js.length>=3){ var a=js[js.length-3],b=js[js.length-2],c=js[js.length-1];
     if(c<b&&b<a&&(a-c)>=8){ note='첫 응시 점수는 회차마다 오르내려도, 재시로 최종을 안정적으로 채우고 있습니다.'; } }
   if(level!=='안정'&&A.chronicMis&&A.chronicMis.length>=2){ reasons.push('반복해서 막히는 개념 '+A.chronicMis.length+'개, 하나씩 잡는 중'); }
@@ -3190,6 +3202,9 @@ function render(commit){
   // ── 히어로 한 줄: 점수 궤적 4경우 + 회복탄력성 논제 (정확·품격) ──
   var _js=latest.jeongsiScore, _fs=latest.finalScore, _rec=_fs-_js;
   var _jsD=pt(_js), _fsD=pt(_fs);
+  /* 맞은 문항 수(첫 응시 행 · 마지막 시도 행 기준) — «57/60» */
+  var _r0=latestRows&&latestRows[0], _rL=latestRows&&latestRows[latestRows.length-1];
+  var _jsQ=qLab(_js,_r0), _fsQ=qLab(_fs,_rL), _toQ=qToPass(_fs,_rL);
   var _pre='';
   if(allPass && A.trend.length>1){
     _pre = (avgRec>=8)
@@ -3199,14 +3214,14 @@ function render(commit){
   var _week;
   if(latest.passed && _rec===0){
     _week = _pre
-      ? '이번 회차도 재시 없이 <b>첫 응시에 '+_fsD+'점</b>으로 넘었습니다.'
-      : '이번 회차는 재시 없이 <b>첫 응시에 '+_fsD+'점</b>으로 통과했습니다.';
+      ? '이번 회차도 재시 없이 <b>첫 응시에 '+_fsD+'점</b>'+(_jsQ?'('+_jsQ+')':'')+'으로 넘었습니다.'
+      : '이번 회차는 재시 없이 <b>첫 응시에 '+_fsD+'점</b>'+(_jsQ?'('+_jsQ+')':'')+'으로 통과했습니다.';
   } else if(latest.passed && _rec>0){
     _week = '이번 회차는 첫 응시 '+_jsD+'점에서 재시로 <b>'+_fsD+'점</b>까지 끌어올려 통과했습니다.';
   } else if(_rec>0){
-    _week = '이번 회차는 '+_jsD+'점에서 <b>'+_fsD+'점</b>까지 좁혔고, 통과선까지 '+pt(80-_fs)+'점을 남겨두고 있습니다. 강의록을 다진 뒤 재시로 채웁니다.';
+    _week = '이번 회차는 '+_jsD+'점에서 <b>'+_fsD+'점</b>까지 좁혔고, 통과까지 '+_toQ+'문항을 남겨두고 있습니다. 강의록을 다진 뒤 재시로 채웁니다.';
   } else {
-    _week = '이번 회차 첫 응시는 <b>'+_fsD+'점</b>, 통과선까지 '+pt(80-_fs)+'점을 남겨두고 있습니다. 강의록을 다진 뒤 재시로 채웁니다.';
+    _week = '이번 회차 첫 응시는 <b>'+_fsD+'점</b>'+(_jsQ?'('+_jsQ+')':'')+', 통과까지 '+_toQ+'문항을 남겨두고 있습니다. 강의록을 다진 뒤 재시로 채웁니다.';
   }
   var _thesis, _detail='';
   if(_pre){ _thesis=_pre.trim(); _detail=_week; } else { _thesis=_week; }
@@ -3273,7 +3288,7 @@ function render(commit){
   function latestFixedList(){ return fixedListOf(latestRows); }   /* ccum 과 같은 셈법(fixedListOf) */
   var _lw=latest.passed?latestFixedList():latestWrong;
   h+=`<div class="card"><h2>이번 회차 · ${latest.round}회</h2>
-    <div class="ladder">${latestRows.map(r=>`<div class="lnode ${r.pass?'p':'f'}"><div class="sc mono">${pt(r.score)}</div><div class="at">${LBL(r.attempt)}</div><div class="chip">${r.pass?'통과':'통과 전'}</div></div>`).join('')}</div>
+    <div class="ladder">${latestRows.map(r=>`<div class="lnode ${r.pass?'p':'f'}"><div class="sc mono">${pt(r.score)}</div><div class="at">${LBL(r.attempt)}${qLab(r.score,r)?' · '+qLab(r.score,r):''}</div><div class="chip">${r.pass?'통과':'통과 전'}</div></div>`).join('')}</div>
     ${_lw.length?`<div style="margin-top:14px"><div class="muted" style="margin-bottom:6px">${latest.passed?'이번 회차에서 바로잡은 개념':'이번 회차에서 틀린 개념'}</div>${_lw.map(m=>`<span style="display:inline-block;font-size:12px;background:var(--teal-soft);color:var(--teal-d);border-radius:20px;padding:3px 11px;margin:2px 4px 2px 0;font-weight:600">${m}</span>`).join('')}</div>`:''}</div>`;
 
   // 잘하고 있는 부분 · 적응형 (부진 학생도 진짜 긍정 앵커 보장, 가짜 칭찬 금지)
@@ -3301,7 +3316,7 @@ function render(commit){
           ? '정답률 85%를 넘긴 단원은 아직 없지만, 어디를 채우면 되는지 정확히 보입니다.'
           : (A.trend.length<=2&&_lf!=null&&_lf<70
               ? '이제 막 시작이라 점수는 낮지만, 어디를 채우면 되는지 정확히 보입니다.'
-              : '통과선까지 '+pt(PASS-(_lf||0))+'점 남았지만, 어디를 채우면 되는지 정확히 보입니다.'))
+              : '통과까지 '+qToPass(_lf||0, latestRows&&latestRows[latestRows.length-1])+'문항 남았지만, 어디를 채우면 되는지 정확히 보입니다.'))
         +((latest.passed&&_lw.length)?' 이번 회차에만 <b>'+_lw.length+'개</b> 개념을 바로잡았어요.':'');
     }
     h+=`<div class="card strength"><h2>${sTitle}</h2>
@@ -4466,7 +4481,7 @@ function frText(fr){ return (fr||[]).map(function(x){ return x.t; }).join(''); }
 function mdFr(s){ var out=[], re=/\*\*(.+?)\*\*/g, last=0, m; s=String(s==null?'':s);
   while((m=re.exec(s))){ if(m.index>last) out.push(F(s.slice(last,m.index))); out.push(F(m[1],true)); last=re.lastIndex; }
   if(last<s.length) out.push(F(s.slice(last))); return out.map(function(x){ x.t=x.t.replace(/\*\*/g,''); return x; }); }
-/* 점수 — 문장에는 소수 두 자리(pt), 그래프 라벨은 정수(ptc). */
+/* 점수 — 문장에는 소수 한 자리(pt · .0 이면 정수), 그래프 라벨은 정수(ptc). */
 function unitLabel(u, course){ var n=(PLAN&&PLAN.course===course&&PLAN.units&&PLAN.units[u])||''; return n?(u+' '+n):String(u); }
 function roundTitle(course, r){ return (PLAN&&PLAN.course===course&&PLAN.rounds&&PLAN.rounds[String(r)]&&PLAN.rounds[String(r)].title)||''; }
 function lecAbs(h){ if(!h) return ''; return /^https?:/i.test(h)?h:('https://chemistreal.github.io/DT/'+h.replace(/^\.?\//,'')); }
@@ -4618,9 +4633,10 @@ function buildV2(M){
   /* 이번 회차 결과 한 토막 — 이음꼴(«…통과했고») · 맺음꼴(«…통과했습니다») 두 벌. 예전에는 이음꼴 하나뿐이라
      뒤에 마침표만 붙는 갈래(중반·재시 없음 · 마지막 회차)에서 «…바로 통과했고.» 로 끊겼다(심화반 15명 중 14명). */
   var lede=[], res1=function(close){
+    var la=roundAtts(course, cur), q0=qLab(L.js, la[0]), qL=qLab(L.fs, la[la.length-1]);
     if(L.passed) return L.gain>0?[F('첫 응시 '+pt(L.js)+'점에서 재시로 '),F(pt(L.fs)+'점',true),F(close?'을 만들어 통과했습니다':'을 만들어 통과했고')]
-                                :[F('첫 응시 '),F(pt(L.fs)+'점',true),F(close?'으로 바로 통과했습니다':'으로 바로 통과했고')];
-    return [F('지금 '+pt(L.fs)+'점으로, 통과선까지 '),F(pt(PASS-L.fs)+'점',true),F(close?' 남아 재시로 채우는 중입니다':' 남아 재시로 채우는 중이고')]; };
+                                :[F('첫 응시 '),F(pt(L.fs)+'점',true),F((q0?'('+q0+')':'')+(close?'으로 바로 통과했습니다':'으로 바로 통과했고'))];
+    return [F('지금 '+pt(L.fs)+'점'+(qL?'('+qL+')':'')+'으로, 통과까지 '),F(qToPass(L.fs, la[la.length-1])+'문항',true),F(close?' 남아 재시로 채우는 중입니다':' 남아 재시로 채우는 중이고')]; };
   if(stage==='first'){
     if(origin==='carry') lede.push(F(nm+' 학생은 '+M.carry.fromName+' '+M.carry.rounds.length+'개 회차 기록을 이어 받아 '+CN+' 1회를 마쳤습니다. '));
     else lede.push(F(nm+' 학생은 '+CN+' 첫 회를 마쳤습니다. '));
