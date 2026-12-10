@@ -918,7 +918,15 @@ console.log('[재시 되감기 금지] 더 나중 시도가 있으면 낮은 시
   /* 재시 행에 세 칸이 실린다 — 앞 19열은 그대로, 뒤에 붙는다. */
   const rowRe = sh._rows.filter(r => r[5] === '가상중-검사' && r[10] === '재시')[0];
   T('재시 행 뒤 세 칸: 재시개념·재시정답·재시미출제', !!rowRe && rowRe[19] === 'CH1-001,CH1-002' && rowRe[20] === 'OX' && rowRe[21] === '몰 개념|원자 구조', JSON.stringify(rowRe && rowRe.slice(18)));
-  T('헤더도 늘었다(자동 갱신 · 재시 세 칸 + 출처·처음저장·걸린시간)', sh._rows[0].length === 25 && sh._rows[0][19] === '재시개념' && sh._rows[0][21] === '재시미출제' && sh._rows[0][22] === '출처' && sh._rows[0][24] === '걸린시간', JSON.stringify(sh._rows[0].slice(18)));
+  T('헤더도 늘었다(자동 갱신 · 재시 세 칸 + 출처·처음저장·걸린시간 + 응시정보)', sh._rows[0].length === 26 && sh._rows[0][19] === '재시개념' && sh._rows[0][21] === '재시미출제' && sh._rows[0][22] === '출처' && sh._rows[0][24] === '걸린시간', JSON.stringify(sh._rows[0].slice(18)));
+  /* 응시정보(Z) — 화면이 보낸 meta 를 알려진 이름만 JSON 으로. 모르는 이름·객체는 안 싣는다(칸이 부풀지 않게). */
+  T('헤더 끝에 응시정보', sh._rows[0][25] === '응시정보', JSON.stringify(sh._rows[0].slice(18)));
+  let rM = post(Object.assign({}, base, { name: '검사메타', pass: true, score: 90, round: 8, attempt: '첫 응시', meta: { v: 1, secs: 185, away: 2, n: 60, o: 58, x: 2, one: 97, evil: 'x'.repeat(500), deep: { a: 1 } } }));
+  const rowM = sh._rows.filter(r => r[5] === '가상중-검사메타' && String(r[9]) === '8')[0];
+  const mM = rowM && JSON.parse(rowM[25] || 'null');
+  T('응시정보 칸: 걸린 초·이탈·한쪽 답 % 만 싣는다', rM.ok === true && mM && mM.secs === 185 && mM.away === 2 && mM.one === 97 && !('evil' in mM) && !('deep' in mM), rowM && rowM[25]);
+  T('mapRow_ 가 meta 로 돌려준다 · 빈 칸은 null', ctx.mapRow_(rowM).meta.one === 97 && ctx.mapRow_(rowFirstOf()).meta === null);
+  function rowFirstOf() { return sh._rows.filter(r => r[5] === '가상중-검사' && r[10] === '첫 응시' && String(r[9]) === '7')[0]; }
   const rowFirst = sh._rows.filter(r => r[5] === '가상중-검사' && r[10] === '첫 응시')[0];
   T('첫 응시 행의 세 칸은 빈칸', rowFirst[19] === '' && rowFirst[20] === '' && rowFirst[21] === '');
   /* 되감기: 재시가 있는데 첫 응시를 다시 보내면 거부 */
@@ -1601,6 +1609,17 @@ console.log('[화학Ⅰ 심화 · 재응시] ch1s 저장 갈래 · 온라인 다
   T('「정시」 행과 같은 답이면 새 줄 없이 그 행에 멱등', r.ok === true && r.updated === true && rowsOf('가상고-가상병', 'ch1s', 3).length === 1, JSON.stringify(rowsOf('가상고-가상병', 'ch1s', 3).map(x => x[10])));
   r = post(body('가상병', 'ch1s', 4, '첫 응시', 88, { src: 'online', answers: A2 }));
   T('다른 회차는 그대로 저장', r.ok === true && rowsOf('가상고-가상병', 'ch1s', 4).length === 1);
+  /* 학생 재시(src:'online')를 두 탭에서 다른 답으로 보내면 앞 것을 덮지 않는다 (점검 dt-student-1) */
+  r = post(body('가상병', 'ch1s', 6, '첫 응시', 50, { src: 'online', answers: A2 }));
+  r = post(body('가상병', 'ch1s', 6, '재시', 50, { src: 'online', answers: A1 }));
+  T('온라인 재시 첫 저장은 그대로', r.ok === true && rowsOf('가상고-가상병', 'ch1s', 6).filter(x => x[10] === '재시').length === 1, JSON.stringify(r));
+  r = post(body('가상병', 'ch1s', 6, '재시', 50, { src: 'online', answers: A1 }));
+  T('온라인 재시 같은 답 재전송은 멱등 ok', r.ok === true && r.updated === true && rowsOf('가상고-가상병', 'ch1s', 6).filter(x => x[10] === '재시').length === 1, JSON.stringify(r));
+  r = post(body('가상병', 'ch1s', 6, '재시', 70, { src: 'online', answers: A2 }));
+  T('온라인 재시를 다른 답으로 다시 보내면 already_taken · 앞 답 그대로', r.ok === false && r.error === 'already_taken' && /재시/.test(r.msg || '')
+    && rowsOf('가상고-가상병', 'ch1s', 6).filter(x => x[10] === '재시')[0][18] === A1, JSON.stringify(r));
+  r = post(body('가상병', 'ch1s', 6, '재시', 70, { answers: A2 }));
+  T('선생님 재시 수기 정정(src 없음)은 지금처럼 덮어쓴다', r.ok === true && rowsOf('가상고-가상병', 'ch1s', 6).filter(x => x[10] === '재시')[0][18] === A2, JSON.stringify(r));
 
   /* ── 재시 미응시 · 과목이 섞이지 않는다 ── */
   res._rows.push(['가상정', 'L', now, 90, '통과', '가상고-가상정', '가상고', '2', 'ch1', 5, '정시', 54, 6, '', '{}', '', '[]', '[]', A1]);

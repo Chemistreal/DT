@@ -10,8 +10,12 @@ var TAB = '결과';
    문자열·이전 시도에서 틀렸는데 이번 재시에 안 실린 오개념 이름('|'). 앞 19열(r[0]~r[18])의 번호는 절대 안 옮긴다.
    마지막 세 열(2026-12-10 · 점검 dt-data-9): 출처(온라인 · 선생님 …) · 처음 저장(덮어써도 그대로) · 걸린 시간(ms, 화면이
    보낼 때만). «시각» 은 저장할 때마다 새로 적혀서, 종이 채점 줄의 시각은 응시 시각이 아니라 채점·정정 시각이었다.
-   새 칸은 **뒤에만** 붙인다 — 머리줄이 앞은 같고 뒤만 비었으면 sheet_() 가 머리를 채운다. 백업에는 싣지 않는다. */
-var HEADERS = ['이름','리포트링크','시각','점수','통과','학생키','학교','학년','과목','회차','시도','맞음','틀림','오개념','축','테스트','단원상세','축상세','답안','재시개념','재시정답','재시미출제','출처','처음저장','걸린시간'];
+   새 칸은 **뒤에만** 붙인다 — 머리줄이 앞은 같고 뒤만 비었으면 sheet_() 가 머리를 채운다. 백업에는 싣지 않는다.
+   응시정보(Z, r[25] · 2026-12-10 선생님 결정): 화면이 보낸 meta 를 알려진 이름만 JSON 으로 — 시작 시각(t0) · 걸린 초(secs) ·
+   화면을 떠난 횟수(away) · 답 수(n·o·x) · 한쪽 답 비율(one, %) · 게이트에 머문 초(gateSecs) · 게이트에서 답을 본 뒤에야
+   푼 개념 수(gateAssist) · O/X 반반 규칙이 켜진 재시인지(bal) · 넣은 복습 문항 수(review). 같은 날 재시 횟수는 막지 않고
+   이것을 적어 선생님 화면이 «60문항 5분 이내 · 한쪽 답 90% 이상» 을 가려 볼 수 있게 한다. 옛 행·종이 채점은 빈칸이다. */
+var HEADERS = ['이름','리포트링크','시각','점수','통과','학생키','학교','학년','과목','회차','시도','맞음','틀림','오개념','축','테스트','단원상세','축상세','답안','재시개념','재시정답','재시미출제','출처','처음저장','걸린시간','응시정보'];
 
 /* ---- 접근 제어 (프로젝트 설정 > 스크립트 속성) ----
    지금(2026-07-07~)은 «전체 공개 모드» 다 — adminOk_ 는 늘 참이고 ADMIN_TOKEN · STUDENT_CODE 는 읽기만 하고 안 쓴다.
@@ -951,7 +955,8 @@ function saveResult_(d) {
     JSON.stringify(d.wrongAxes || {}), d.isTest ? 'TEST' : '',
     JSON.stringify(d.units || []), JSON.stringify(d.axes || []), d.answers || '',
     String(d.retakeCids || ''), String(d.retakeKeys || ''), String(d.retakeUnasked || ''),   // 재시 행에만 값이 있다
-    srcOf_(d), first, msOf_(d)                                                               // 출처 · 처음 저장 · 걸린 시간(ms)
+    srcOf_(d), first, msOf_(d),                                                              // 출처 · 처음 저장 · 걸린 시간(ms)
+    metaCell_(d.meta)                                                                        // 응시정보(화면이 보낸 meta)
   ];
   if (!newColsOn_(sh)) rowVals = rowVals.slice(0, CORE_COLS);  // 새 칸 자리에 다른 것이 있으면 예전 22칸만 쓴다
   if (existing > 0) { sh.getRange(existing, 1, 1, rowVals.length).setValues([rowVals]); } // 멱등: 덮어쓰기
@@ -973,9 +978,19 @@ function mapRow_(r) {
     wrongAxes: parse_(r[14]), isTest: r[15] === 'TEST',
     units: parseA_(r[16]), axes: parseA_(r[17]), answers: r[18] || '',
     retakeCids: rk.cids, retakeKeys: rk.keys, retakeUnasked: rk.unasked,
-    src: String(r[22] || ''), firstAt: r[23] || '', ms: Number(r[24]) || 0    // 2026-12-10 뒤 저장분만 값이 있다
+    src: String(r[22] || ''), firstAt: r[23] || '', ms: Number(r[24]) || 0,   // 2026-12-10 뒤 저장분만 값이 있다
+    meta: metaOf_(r[25])
   };
 }
+/* 응시정보 칸 — 숫자·짧은 글자만, 알려진 이름만 싣는다(화면이 무엇을 보내든 칸이 부풀지 않게). */
+var META_KEYS_ = ['v', 't0', 'secs', 'away', 'n', 'o', 'x', 'one', 'gateSecs', 'gateAssist', 'bal', 'review', 'guess', 'pred'];
+function metaCell_(m) {
+  if (!m || typeof m !== 'object') return '';
+  var o = {}, n = 0;
+  META_KEYS_.forEach(function (k) { if (m[k] != null && (typeof m[k] === 'number' || typeof m[k] === 'string')) { o[k] = typeof m[k] === 'string' ? String(m[k]).slice(0, 40) : m[k]; n++; } });
+  return n ? JSON.stringify(o) : '';
+}
+function metaOf_(c) { if (c == null || c === '') return null; try { var o = JSON.parse(String(c)); return o && typeof o === 'object' ? o : null; } catch (e) { return null; } }
 /* 재시 세 칸(T·U·V)은 재시 행에만, 앱이 적은 꼴(개념 cid ',' 목록 · O/X 문자열)로만 읽는다.
    이 열들에는 예전에 전체열 수식이 남아 있던 적이 있다(lastDataRow_·compactResultSheet 주석). 잔여 값이
    그대로 나가면 index.html 의 문항 대조가 «불일치» 로 빠지고 성적표가 엉뚱한 값을 개념 목록으로 읽는다.
