@@ -999,7 +999,7 @@ function render(P, ABS, absFail, PASS, MERGE){
     +'<div class="stat stl"><div class="n">'+s.length+'</div><div class="l">이탈 추정 (2주+)</div></div>'
     +'<div class="stat pss"><div class="n">'+pass.length+'</div><div class="l">통과 (2주 내)</div></div>'
     +'<div class="stat"><div class="n">'+(P.activeDays||14)+'</div><div class="l">기준 일수</div></div></div>';
-  h+='<div class="tools"><button class="btn p" onclick="load()">새로고침</button></div>';
+  h+='<div class="tools"><button class="btn p" onclick="load()">새로고침</button></div>'+srcLineHTML();
 
   // 시험 미응시 (roster 미응시자 기준) · 온라인 응시 안내
   h+='<div class="sec-h">시험 미응시 <span class="tag" style="background:var(--red)">'+absN+'</span><span style="font-weight:600;color:var(--muted);font-size:13px">· 온라인 응시 필요</span></div>';
@@ -1148,6 +1148,16 @@ document.addEventListener('click', function(e){
 /* 여섯 창구를 **한 번에** 묻는다(묶음 창구 · 점검 dt-teacher-5). 앱스크립트는 실행을 한 줄로 세워서 여섯 번 따로 물으면
    여섯 번 줄을 선다. 묶음에서 빠지거나 시간 예산(slow)에 걸린 자리, 묶음을 모르는 옛 배포는 낱개로 다시 묻는다. */
 var WANT=['absentees','pending','passed','mergeplan','roster','sentlog'];
+var ALLROWS=null;
+/* 최근 4주 저장이 어디서 왔나(점검 dt-data-9). 서버가 «출처» 칸을 적기 시작한 2026-12-10 뒤 저장분만 갈린다 — 그 전 줄은 «모름». */
+function srcLineHTML(){
+  if(!ALLROWS) return '';
+  var cut=Date.now()-28*864e5, on=0, tc=0, un=0;
+  ALLROWS.forEach(function(r){ if(r.isTest) return; var t=new Date(r.firstAt||r.date||0).getTime(); if(!(t>=cut)) return;
+    if(r.src==='온라인') on++; else if(r.src) tc++; else un++; });
+  if(!(on+tc+un)) return '';
+  return '<div class="muted-note">최근 4주 저장 — 온라인 응시 '+on+' · 선생님 입력(종이·재시 수기) '+tc+(un?' · 출처 모름(예전 줄) '+un:'')+'</div>';
+}
 function bundleGet(tok){
   return fetchJSON_(STATUS_URL+'?action=bundle&want='+WANT.join(',')+'&token='+tok+'&t='+Date.now(), 2).then(function(b){
     var parts=(b&&b.parts)||{};
@@ -1174,6 +1184,7 @@ function load(){
     var A=res[0], P=res[1], S=res[2], M=res[3], R=res[4], SL=res[5], AL=res[6];
     /* 회차 축 격자에 쓸 두 가지 — 반 명단과 전 기록(all=1). 못 받아도 나머지를 막지 않는다(격자만 조용히 빠진다). */
     GRID=(R&&R.ok&&R.classes&&AL&&AL.ok&&AL.rows)?{classes:R.classes, rows:AL.rows}:null;
+    ALLROWS=(AL&&AL.ok&&AL.rows)||null;
     /* 보낸 표시 — 통합 셸과 같은 장부(시트 _안내기록). 못 받으면 표시만 없다. */
     if(SL&&SL.ok&&SL.sent){ SENT={}; SL.sent.forEach(function(x){ var k=skey(x.kind, x.name, x.course, x.round); var at=String(x.at||'').split(' ')[0]; if(!SENT[k]||x.stage) SENT[k]={ stage:x.stage||'', at:at }; }); }
     if((A&&A.error==='auth')||(P&&P.error==='auth')){ admReset(); document.getElementById('app').innerHTML='<div class="err">관리자 코드가 올바르지 않습니다. 페이지를 새로고침한 뒤 다시 입력해 주세요.</div>'; return; }
