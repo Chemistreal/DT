@@ -330,7 +330,10 @@ function topWrong(im, i){
 function itemQuality(x, disc, im){
   if(!x || x.tot < 8) return null;
   if(disc!=null && disc < 0){
-    if(topWrong(im, x.i)>=2 && x.rate!=null && x.rate<0.8) return {k:'mis', label:'오정답 의심', why:'상위권 여럿이 틀렸고 정답률도 80% 아래(역변별). 정답 키부터 점검.'};
+    /* 이름표(점검 dt-data-7 · 2026-12-10): 실제 자료에서 이 조건에 걸린 33문항을 화학으로 검산해 보니 정답 키가 틀린 것은
+       없었고 대부분 상위권도 같이 갖는 오개념이었다(예: 화학Ⅰ 11회 52번 «결합 에너지로 ΔH ≈ 반응물 − 생성물»). «정답 키부터
+       점검» 은 선생님을 엉뚱한 일로 보냈다 — 먼저 수업에서 다룰 오개념으로 보고, 키는 한 번 검산만 한다. */
+    if(topWrong(im, x.i)>=2 && x.rate!=null && x.rate<0.8) return {k:'mis', label:'상위권도 틀림 · 오개념 후보', why:'상위권 여럿이 틀렸고 정답률도 80% 아래(역변별). 지금까지 검산한 이런 문항은 정답 키가 맞았다 — 수업에서 다룰 오개념 후보로 보고, 해설과 키는 한 번 검산.'};
     return {k:'note', label:'참고 · 역변별', why:'상위권 한두 명이 틀린 정도라 정답 키 문제로 보기는 이릅니다.'};
   }
   if(x.rate!=null && x.rate < 0.25) return {k:'hard', label:'정답률 매우 낮음', why:'대다수가 틀림. 오정답 또는 과도한 난이도 점검.'};
