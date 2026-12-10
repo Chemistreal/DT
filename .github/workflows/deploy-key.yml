@@ -1,0 +1,73 @@
+# 배포 열쇠가 살아 있는지 · main 의 .gs 가 운영에 올라갔는지 — 한 주에 한 번 본다.
+#
+# 배포는 .gs 가 바뀔 때만 돈다. 그래서 열쇠(CLASPRC_JSON)가 만료돼도 다음에 .gs 를
+# 고칠 때까지 몇 주라도 아무도 모른다. exam 저장소는 매일 «앱 창구 점검» 이 이것을
+# 보는데(2026-12-10 부터 구글에 실제로 묻는다), 이 저장소에는 그런 점검이 없었다
+# — 시크릿이 저장소마다 따로라 exam 의 점검은 이 저장소의 열쇠를 못 본다(점검 ops-5).
+#
+# ⚠ `clasp status` 로 재면 안 된다. 그 명령은 `.clasp.json` 과 폴더만 읽고 구글에
+#   묻지 않아 죽은 열쇠·없는 열쇠에도 성공한다(clasp 2.4.2 로 확인). 여기서는
+#   `clasp deployments` 로 **구글에 실제로** 배포 목록을 묻는다 — 읽기만 한다.
+#
+# 한 주에 한 번이라 열쇠가 죽어 있으면 메일도 한 주에 한 번이다(매일 같은 메일이
+# 쌓이면 사람이 알림을 안 보게 된다). 바로 보려면 Actions 에서 Run workflow.
+name: 배포 열쇠 점검 (주 1회)
+
+on:
+  schedule:
+    - cron: '47 20 * * 0'     # 매주 월요일 05:47 KST (정각을 피한다)
+  workflow_dispatch:
+
+jobs:
+  key:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - name: 열쇠가 살아 있나 · main 의 .gs 가 운영에 올라갔나
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          GAS_SCRIPT_ID: ${{ secrets.GAS_SCRIPT_ID }}
+          GAS_DEPLOYMENT_ID: ${{ secrets.GAS_DEPLOYMENT_ID }}
+        run: |
+          if [ -z "$CLASPRC_JSON" ] || [ -z "$GAS_SCRIPT_ID" ]; then
+            echo "::warning title=배포 열쇠::시크릿이 없어 못 잰다(AUTODEPLOY.md)"; exit 0
+          fi
+          npm i -g @google/clasp@2.4.2 >/dev/null 2>&1
+          printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
+          printf '%s' "$CLASPRC_JSON" > .clasprc.json
+          printf '{"scriptId":"%s","rootDir":"gas"}' "$GAS_SCRIPT_ID" > .clasp.json
+          mkdir -p gas
+          ok=0
+          for try in 1 2; do
+            if clasp deployments > .deployments.txt 2>&1; then ok=1; break; fi
+            sleep 20
+          done
+          if [ "$ok" != 1 ]; then
+            # 출력은 찍지 않는다(배포 번호가 섞인다). 까닭만 가른다.
+            if grep -qiE 'invalid_grant|invalid_client|unauthorized|Could not read API credentials|invalid authentication|401' .deployments.txt; then
+              echo "::error title=배포 열쇠가 죽었다::clasp 인증 만료 — .gs 를 고쳐도 앱스크립트에 안 올라간다. exam 저장소 AUTODEPLOY.md «열쇠가 만료됐을 때» 대로 CLASPRC_JSON 을 갈아 끼운다."
+            else
+              echo "::error title=배포 열쇠 확인 실패::구글에 배포 목록을 두 번 물었는데 대답이 없었다 — 다음 주에도 이러면 열쇠를 의심한다."
+            fi
+            exit 1
+          fi
+          echo "열쇠 살아 있음 (구글에 물어 확인)"
+          deployed=""
+          if [ -n "$GAS_DEPLOYMENT_ID" ]; then
+            deployed=$(grep -F -- "$GAS_DEPLOYMENT_ID" .deployments.txt | grep -oE 'auto-deploy [0-9a-f]{40}' | awk '{print $2}' | head -1)
+          fi
+          head_gs=$(git log -1 --format=%H -- apps-script.gs)
+          if [ -z "$deployed" ] || ! git cat-file -e "$deployed^{commit}" 2>/dev/null; then
+            echo "운영 배포가 어느 커밋인지 못 읽었다(손으로 배포했거나 설명이 다르다) — 넘어간다"
+          elif [ "$(git log -1 --format=%H "$deployed" -- apps-script.gs)" = "$head_gs" ]; then
+            echo "운영 배포 · main 의 .gs 와 같음"
+          elif [ $(( $(date +%s) - $(git log -1 --format=%ct -- apps-script.gs) )) -lt 7200 ]; then
+            echo "두 시간 안에 고친 .gs — 배포가 도는 중일 수 있다"
+          else
+            echo "::error title=배포 밀림::main 의 .gs(${head_gs:0:7})가 운영에 안 올라갔다 — 운영은 ${deployed:0:7} 의 .gs. Actions → Apps Script 자동 배포 기록을 본다."
+            exit 1
+          fi

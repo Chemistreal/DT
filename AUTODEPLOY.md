@@ -1,5 +1,7 @@
 # Apps Script 자동배포 설정 (최초 1회, 컴퓨터 필요)
 
+> **열쇠가 살아 있는지는 매주 월요일 05:47 KST 에 «배포 열쇠 점검» 판이 본다**(2026-12-10 · `.github/workflows/deploy-key.yml`). `clasp deployments` 로 구글에 실제로 묻고, main 의 .gs 가 운영에 올라갔는지도 견준다. 빨간불이면 깃허브가 메일을 보낸다. 열쇠를 다시 넣는 절차는 exam 저장소 [AUTODEPLOY.md](https://github.com/Chemistreal/exam/blob/main/AUTODEPLOY.md) 의 «열쇠가 만료됐을 때» 가 가장 자세하다(시크릿 이름은 이 저장소도 같다).
+
 설정을 마치면 **apps-script.gs가 main에 머지될 때마다 자동으로 Apps Script에 반영되고
 같은 URL로 재배포**됩니다. 더 이상 코드를 복붙하거나 "배포 관리 → 새 버전"을 누를 일이 없습니다.
 
