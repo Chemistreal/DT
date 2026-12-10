@@ -5051,6 +5051,8 @@ function buildReportModel(){
     chronic:(A.chronicMis||[]).map(function(m){ return {mis:m.mis, label:misLabel(m.mis, course), freq:chronicFreqText(m), lec:lecAbs(lecFor(m.mis, course, '')) ? lecAbs(lecDtHref(lecFor(m.mis, course, ''), course, latest.round)) : ''}; }),
     rank:(RANK&&showRank(RANK)&&!REPORT_V2[course])?{per100:RANK.per100, n:RANK.n, avg:RANK.avg, band:(rankBand(RANK)||{}).name||null, pos:rankPos(RANK)}:null,
     carry:null, v2x:null};
+  /* 이번 주 할 일 하나 — 첫 화면(히어로 «이번 주 할 일») · Word 한 장 요약이 같은 개념(weekTarget)을 말한다(2026-12-10) */
+  var _wt=weekTarget(); M.todo=_wt?{mis:_wt.mis, label:misLabel(_wt.mis, course), why:_wt.why}:null;
   M.carry=carryModel(Number(latest.round), total);
   /* 서술형 연습 — boot 가 고른 것(ESSAY) 그대로. Word 는 이것만 읽고 다시 고르지 않는다. */
   M.essay=(typeof essayOn==='function'&&essayOn())?ESSAY:null;

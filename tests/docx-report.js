@@ -164,6 +164,8 @@ function docxText(file, tmp) {
       passedRounds: R.A.passedRounds,
       chronic: (R.A.chronicMis || []).map(m => m.mis),
       rank: (R.rpt && R.rpt.rank) || null,
+      todo: (R.rpt && R.rpt.todo) || null,
+      heroTodo: (document.querySelector('.herotodo') || {}).textContent || '',
       units: [].slice.call(document.querySelectorAll('.heatrow')).map(r => ({
         u: r.querySelector('.hu').textContent.trim(),
         v: r.querySelector('.hv').textContent.trim()   // "맞은/전체"
@@ -342,6 +344,9 @@ function docxText(file, tmp) {
         screen.chronic.slice(0, 3).join(' · '));
   }
   chk('연락할 곳이 적혀 있다', /조준모T 카카오톡/.test(txt), true);
+  /* 이번 주 할 일 — 화면 첫 화면(히어로)과 종이 한 장 요약이 같은 개념을 말한다(2026-12-10) */
+  if (screen.todo) chk('이번 주 할 일이 화면 첫 화면과 같은 개념이다', txt.includes('「' + screen.todo.label + '」 하나 확인하기') && screen.heroTodo.indexOf('「' + screen.todo.label + '」') >= 0,
+    screen.todo.label);
   /* 석차 — 서버는 «반» 이 아니라 그 회차를 본 학생 전체로 센다(선생님 결정 2026-12-10). 종이도 화면과 같은 인원을 적는다. */
   if (screen.rank) {
     chk('석차 행이 화면과 같은 인원을 적고 «반» 이라 하지 않는다',

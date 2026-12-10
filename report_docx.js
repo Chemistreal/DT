@@ -213,7 +213,7 @@
       txt(M.student.school, { align: AlignmentType.CENTER, color: K.mut, size: SZ.body, after: 40 }),
       txt([L.fs != null ? pt(L.fs) + '점' : null, band].filter(Boolean).join('      ·      '),
           { align: AlignmentType.CENTER, bold: true, color: L.passed ? K.ok : K.amber, size: SZ.h3, before: 40, after: 80 }),
-      txt('발행일  ' + M.pub, { align: AlignmentType.CENTER, color: K.mut, size: SZ.cap }),
+      txt((L.date ? L.round + '회 응시  ' + L.date + '   ·   ' : '') + '발행일  ' + M.pub, { align: AlignmentType.CENTER, color: K.mut, size: SZ.cap }),
       new Paragraph({ children: [new PageBreak()] }));
 
     /* ── 한 장 요약 ── */
@@ -223,6 +223,8 @@
     if (L.gain > 0) rows.push(['이번 회차 재시로 올린 점수', '+' + pt(L.gain) + '점']);
     if (M.avgGain > 0 && M.taken > 1) rows.push(['재시로 올린 점수 · 회차 평균', '+' + pt(M.avgGain) + '점']);
     rows.push(['응시한 회차', M.taken + '회  ·  통과 ' + M.passedN + '회']);
+    /* 이번 주 할 일 하나 — 화면 첫 화면(히어로)과 같은 개념(RPT.todo · weekTarget) */
+    if (M.todo) rows.push(['이번 주 할 일', '「' + M.todo.label + '」 하나 확인하기' + (M.todo.why === 'retake' ? ' (재시가 다시 묻는 개념)' : '')]);
     /* 석차 — «반» 이 아니라 그 회차를 본 학생 전체다(화면 rankPos 와 같은 말 · 10명 아래면 세 구간). */
     if (M.rank) rows.push(['석차 (첫 응시)', (M.rank.band ? '이 회차를 본 ' + M.rank.n + '명을 셋으로 나눈 ' + M.rank.band + ' 구간'
                                                   : '이 회차를 본 ' + M.rank.n + '명 가운데 상위 약 ' + M.rank.per100 + '%')
