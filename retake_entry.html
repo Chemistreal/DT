@@ -87,7 +87,7 @@ html{color-scheme:light;-webkit-text-size-adjust:100%}
     <div class="row">
       <div style="max-width:150px"><label for="rd">회차</label><select id="rd" onchange="onPick()"></select></div>
       <div><label for="cls">반</label><select id="cls" onchange="pickClass()"><option value="">명단 불러오는 중...</option></select></div>
-      <div style="max-width:130px"><label for="att">시도</label><select id="att" onchange="onPick()"><option value="2">재시</option><option value="3">재재시</option><option value="4">재시 3차</option><option value="5">재시 4차</option><option value="6">재시 5차</option><option value="7">재시 6차</option><option value="8">재시 7차</option><option value="9">재시 8차</option></select></div>
+      <div style="max-width:130px"><label for="att">시도</label><select id="att" onchange="CUR.attTouched=true;onPick()"><option value="2">재시</option><option value="3">재재시</option><option value="4">재시 3차</option><option value="5">재시 4차</option><option value="6">재시 5차</option><option value="7">재시 6차</option><option value="8">재시 7차</option><option value="9">재시 8차</option></select></div>
       <div style="flex:0;display:flex;align-items:flex-end"><button class="btn ghost" onclick="manualStudent()">직접 입력</button></div>
     </div>
     <div id="chips" class="chips"></div>
@@ -143,8 +143,15 @@ function gateOK(){
   document.documentElement.classList.remove('adm-gating'); return false;
 }
 
-var MAN=null, CLASSES=[], CUR={round:1,att:2,ci:-1,si:-1,manual:false,name:'',school:'',year:'',key:''};
-var ITEMS=null, KEYARR=null, OX=[], AIDX=0, SCORING=null, SAVING=false, DONE={};
+var MAN=null, CLASSES=[], CUR={round:1,att:2,ci:-1,si:-1,manual:false,name:'',school:'',year:'',key:'',attTouched:false};
+var ITEMS=null, KEYARR=null, OX=[], AIDX=0, SCORING=null, SAVING=false, DONE={}, HAVE=[];
+/* 시도 순서 = '재' 글자 수(첫 응시=0 · 재시=1 · 재재시=2 …). 화면의 시도 값은 순서+1(2=재시). */
+function ordOf(a){ return (String(a||'').match(/재/g)||[]).length; }
+function md(d){ var t=new Date(d); return isFinite(t.getTime())?(t.getMonth()+1)+'/'+t.getDate():''; }
+/* 마지막으로 고른 과목·회차·반을 기억한다(점검 dt-teacher-3 ④) — 열 때마다 화학Ⅰ 1회부터 다시 고르던 것. */
+var LAST_KEY='dt_retake_last';
+function lastGet(){ try{ return JSON.parse(localStorage.getItem(LAST_KEY)||'{}')||{}; }catch(e){ return {}; } }
+function lastPut(){ try{ localStorage.setItem(LAST_KEY, JSON.stringify({ rd:document.getElementById('rd').value, cls:document.getElementById('cls').value })); }catch(e){} }
 
 async function boot(){
   if(!gateOK()) return;
@@ -154,10 +161,30 @@ async function boot(){
   var COURSE_KO={ch1:'화학Ⅰ',ch1s:'화학Ⅰ 심화',ch2:'화학Ⅱ',gc:'일반화학'};
   rdSel.innerHTML=rounds.map(function(m){return '<option value="'+m.course+'|'+m.round+'">'+(COURSE_KO[m.course]||m.course)+' '+m.round+'회</option>';}).join('');
   if(rounds.length){ var f=rounds[0]; CUR.round=f.round; CUR.course=f.course; }
-  loadNames();
+  /* 미응시 화면의 «종이 재시 입력» 단추는 과목·회차·시도·학생을 주소에 실어 연다(?c=&r=&att=&name=&school=). */
+  var Q=new URLSearchParams(location.search), L=lastGet();
+  var want=Q.get('c')&&Q.get('r')?(Q.get('c')+'|'+Number(Q.get('r'))):(L.rd||'');
+  if(want&&[].some.call(rdSel.options,function(o){return o.value===want;})){ rdSel.value=want; curRoundSel(); }
+  if(Q.get('att')){ var n=ordOf(Q.get('att'))+1, as=document.getElementById('att');
+    if(![].some.call(as.options,function(o){return o.value===String(n);})) as.insertAdjacentHTML('beforeend','<option value="'+n+'">'+esc(attNameN(n))+'</option>');
+    as.value=String(n); CUR.attTouched=true; }
+  await loadNames();
+  if(Q.get('name')) openFromQuery(Q.get('name'), Q.get('school')||'');
+  else if(L.cls!=null&&L.cls!==''&&document.getElementById('cls').querySelector('option[value="'+L.cls+'"]')){ document.getElementById('cls').value=L.cls; pickClass(); }
+}
+/* 주소로 온 학생: 명단에서 같은 이름(학교가 있으면 학교도)을 찾아 고르고, 없으면 직접 입력 칸에 채워 불러온다. */
+function openFromQuery(name, school){
+  var hit=null;
+  CLASSES.forEach(function(k,ci){ (k.students||[]).forEach(function(x,si){
+    if(hit) return;
+    if(String(x.name||'').replace(/\s+/g,'')!==String(name).replace(/\s+/g,'')) return;
+    if(school&&x.school&&String(x.school).replace(/\s+/g,'').indexOf(String(school).replace(/\s+/g,'').replace(/(중|고|초)(등)?학교$/,'$1'))<0&&String(school).replace(/\s+/g,'').indexOf(String(x.school).replace(/\s+/g,''))<0) return;
+    hit={ci:ci,si:si}; }); });
+  if(hit){ document.getElementById('cls').value=String(hit.ci); CUR.ci=hit.ci; renderChips(); var keep=CUR.attTouched; pickStudent(hit.si); CUR.attTouched=keep; return; }
+  manualStudent(); document.getElementById('mNm').value=name; document.getElementById('mSc').value=school; loadForManual();
 }
 function curRoundSel(){ var v=document.getElementById('rd').value.split('|'); CUR.course=v[0]; CUR.round=Number(v[1]); }
-function onPick(){ curRoundSel(); CUR.att=Number(document.getElementById('att').value)||2; renderChips();
+function onPick(){ curRoundSel(); CUR.att=Number(document.getElementById('att').value)||2; renderChips(); lastPut();
   if(CUR.name && !CUR.manual) loadForStudent(); }
 
 async function loadNames(){
@@ -172,7 +199,7 @@ async function loadNames(){
     note.textContent='반과 학생을 고르면 그 학생의 재시지를 불러옵니다.';
   }catch(e){ cs.innerHTML='<option value="">명단 없음</option>'; note.textContent='명단을 못 불러왔습니다. 직접 입력으로 진행하세요.'; }
 }
-function pickClass(){ CUR.ci=Number(document.getElementById('cls').value); if(isNaN(CUR.ci)) CUR.ci=-1; CUR.si=-1; renderChips(); }
+function pickClass(){ CUR.ci=Number(document.getElementById('cls').value); if(isNaN(CUR.ci)) CUR.ci=-1; CUR.si=-1; renderChips(); lastPut(); }
 function renderChips(){
   var box=document.getElementById('chips'); var k=CLASSES[CUR.ci];
   if(!k){ box.innerHTML=''; return; }
@@ -186,6 +213,7 @@ function pickStudent(i){
   var k=CLASSES[CUR.ci]; var s=k&&k.students&&k.students[i]; if(!s) return;
   CUR.si=i; CUR.manual=false; CUR.name=s.name||''; CUR.school=s.school||''; CUR.year=s.year||'';
   CUR.key=ChemEngine.studentKey(CUR.name,CUR.school);
+  CUR.attTouched=false;                                 // 학생을 새로 고르면 시도는 기록에서 다시 고른다
   loadForStudent();
 }
 function manualStudent(){ CUR.manual=true; CUR.si=-1; CUR.name=''; CUR.school=''; CUR.year='';
@@ -219,6 +247,21 @@ async function loadForStudent(){
     // 이미 통과한 회차면 재시 입력 차단 (통과 학생은 재시 볼 필요 없음)
     var _rows=await DTRetake.fetchRows(CUR.key);
     var _passed=(_rows||[]).some(function(r){ return r.course===CUR.course && Number(r.round)===CUR.round && r.pass===true; });
+    /* 이 학생의 이 회차 기록 — 다음 시도를 기록에서 고른다(점검 dt-teacher-3). 예전에는 늘 «재시» 가 기본이라, 이미 재시를 본
+       학생의 재재시 종이를 그대로 넣으면 서버가 같은 라벨로 앞선 재시 줄을 덮어썼다(확인 창 0개). */
+    HAVE=(_rows||[]).filter(function(r){ return r.course===CUR.course && Number(r.round)===CUR.round && !r.isTest; })
+      .sort(function(a,b){ return ordOf(a.attempt)-ordOf(b.attempt); });
+    if(HAVE.length){
+      var mx=Math.max.apply(null, HAVE.map(function(r){ return ordOf(r.attempt); }));
+      var next=mx+2, as=document.getElementById('att');
+      if(!CUR.attTouched){
+        if(![].some.call(as.options,function(o){return o.value===String(next);})) as.insertAdjacentHTML('beforeend','<option value="'+next+'">'+esc(attNameN(next))+'</option>');
+        as.value=String(next); CUR.att=next;
+      }
+      document.getElementById('stuMeta').textContent=(CUR.school||'')+(CUR.year?(' \u00b7 '+CUR.year+'학년'):'')
+        +' \u00b7 기록: '+HAVE.map(function(r){ return attNameN(ordOf(r.attempt)+1).replace(/^정시$/,'첫 응시')+' '+pt(r.score); }).join(' · ')
+        +' → 이번은 '+attNameN(CUR.att);
+    }
     if(_passed){
       li.style.display='none';
       document.getElementById('oxgrid').innerHTML='';
@@ -293,6 +336,9 @@ async function gradeAndSave(){
   var st=document.getElementById('statusline');
   var blanks=OX.filter(function(a){return a==='';}).length;
   if(blanks>0 && !confirm('빈 문항 '+blanks+'개는 오답 처리됩니다. 저장할까요?')) return;
+  /* 고른 시도에 이미 기록이 있으면 덮어쓴다고 먼저 말한다(점검 dt-teacher-3 ②). */
+  var same=HAVE.filter(function(r){ return ordOf(r.attempt)===CUR.att-1; })[0];
+  if(same && !confirm('이 학생의 '+CUR.round+'회 '+attNameN(CUR.att)+' 기록이 이미 있습니다('+pt(same.score)+'점 · '+md(same.date)+').\n저장하면 그 기록을 덮어씁니다. 그래도 저장할까요?')) return;
   var ans=OX.map(function(a){return a==='O'?'O':a==='X'?'X':'';});
   var g=ChemEngine.gradeAttempt(ans, ITEMS, SCORING);
   var forms=await DTRetake.forms('');
@@ -311,12 +357,20 @@ async function gradeAndSave(){
     isTest:false,
     answers:ans.map(function(a){return a==='O'?'O':a==='X'?'X':'.';}).join('')
   };
+  if(admTok()) payload.token=admTok();     // 관리 열쇠(DT_ADMIN_KEY)를 정했으면 정정(덮어쓰기)에 필요하다
   SAVING=true; refreshBar();
   st.innerHTML='<span class="spin"></span> 저장 중...';
   var saved=false;
   try{
     var _pr=await fetch(SAVE_URL,{method:'POST',body:JSON.stringify(payload)});
     try{ var _pj=await _pr.json();
+      if(_pj && _pj.ok===false && _pj.error==='locked'){
+        var _v=prompt('이미 저장된 기록을 고치려면 관리 열쇠가 필요합니다.\n(스크립트 속성 DT_ADMIN_KEY 의 값 · 이 기기에 기억합니다)');
+        SAVING=false; refreshBar();
+        if(_v&&_v.trim()){ try{ localStorage.setItem('dt_admtok', _v.trim()); }catch(e2){} st.innerHTML='열쇠를 기억했습니다. [채점하고 저장] 을 한 번 더 눌러 주세요.'; }
+        else st.innerHTML='<span class="err">저장되지 않았습니다.</span> '+esc(_pj.msg||'관리 열쇠가 필요합니다.');
+        return;
+      }
       if(_pj && _pj.ok===false && _pj.error==='already_passed'){ SAVING=false; refreshBar(); st.innerHTML='<span class="ok">이미 통과한 회차입니다.</span> 서버가 재시 저장을 거부했습니다(통과 학생은 재시 불필요).'; return; }
       /* attempt_regress: 같은 학생·회차에 더 나중 시도가 이미 있어 서버가 이 시도를 받지 않았다. 다시 보내도 같은 답이라
          «저장 확인 실패 · 네트워크·배포를 확인» 으로 흘리지 않고 서버의 msg 를 그대로 보여 준다(index.html 의 SAVE_STATE='refused' 와 같은 판단). */

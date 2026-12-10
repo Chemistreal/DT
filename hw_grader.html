@@ -343,12 +343,18 @@ async function gradeAndSave(){
     wrongMis:g.wrong.map(String), wrongAxes:{}, units:[], axes:[],
     answers:digits
   };
+  if(admTok()) payload.token=admTok();     // 관리 열쇠(DT_ADMIN_KEY)를 정했으면 같은 회차 재입력(덮어쓰기)에 필요하다
   SAVING=true; refreshBar();
   st.innerHTML='<span class="spin"></span> 저장 중...';
   var saved=false;
   try{
     var _pr=await fetch(SAVE_URL,{method:'POST',body:JSON.stringify(payload)});
-    try{ var _pj=await _pr.json(); if(_pj&&_pj.reportLink) payload.reportLink=_pj.reportLink; }catch(e){}  // 같은 학생 연결 시 정규 코드 링크로
+    try{ var _pj=await _pr.json(); if(_pj&&_pj.reportLink) payload.reportLink=_pj.reportLink;
+      if(_pj&&_pj.ok===false&&_pj.error==='locked'){
+        var _v=prompt('이미 저장된 숙제를 다시 넣으려면 관리 열쇠가 필요합니다.\n(스크립트 속성 DT_ADMIN_KEY 의 값 · 이 기기에 기억합니다)');
+        if(_v&&_v.trim()){ try{ localStorage.setItem('dt_admtok', _v.trim()); }catch(e2){} }
+        SAVING=false; refreshBar(); st.innerHTML=_v&&_v.trim()?'열쇠를 기억했습니다. 저장을 한 번 더 눌러 주세요.':'<span class="err">저장되지 않았습니다 — 관리 열쇠가 필요합니다.</span>'; return;
+      } }catch(e){}  // 같은 학생 연결 시 정규 코드 링크로
     // 저장 확인: 서버가 반환한 정규 링크의 코드로(통합 후에도 정확), 없으면 기존 토큰으로
     try{
       var _vp=payload.reportLink&&payload.reportLink.indexOf('student=')>=0?payload.reportLink.split('student=')[1]:encodeURIComponent(sk+'-'+tokenFor(sk));
