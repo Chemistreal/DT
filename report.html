@@ -640,6 +640,24 @@ details.misfold[open]>summary .misgrp-h:after{content:'접기 ▴'}
   .cv-d{display:none}.cv-m{display:block}
 }
 @media print{ .v2sec,.v2tile,.v2mc,.v2tbl tr{break-inside:avoid} .v2sec h2{break-after:avoid} .cv-m{display:none!important} .cv-d{display:block!important} }
+/* ── 첫 화면 머리 · 선생님 한마디 · 지난 회차와 달라진 점 · 학생 본인용 보기 (2026-12-10 점검) ── */
+.rmast{padding:16px 0 12px;margin-bottom:12px}
+.vtoggle{display:inline-flex;align-items:center;min-height:44px;font-size:13px;font-weight:700;color:var(--g8);text-decoration:none}
+.vtoggle:hover{text-decoration:underline}
+.card.tnote{border-left:4px solid var(--goldLine);background:var(--goldSoft)}
+.tnote-h{font-size:13px;font-weight:800;color:var(--g9);margin-bottom:4px}
+.tnote-t{margin:0;font-size:15px;line-height:1.65;color:var(--ink);white-space:pre-line}
+.hero .stat div .k{white-space:nowrap;font-size:clamp(21px,7vw,30px)}
+.hero .retakebtn{background:#fff;color:var(--g9)}.hero .retaken{color:#CDE7E4}
+.herotodo{display:flex;align-items:center;gap:8px;margin-top:12px;min-height:44px;padding:8px 12px;border-radius:10px;background:rgba(255,255,255,.12);color:#fff;text-decoration:none;font-size:15px;font-weight:700;line-height:1.45}
+.herotodo .ht-l{font-size:12px;font-weight:700;color:#CDE7E4;white-space:nowrap}
+.herotodo:hover{background:rgba(255,255,255,.18)}
+.card.since{padding:16px 20px}
+.sincelist{margin:0;padding-left:18px}.sincelist li{font-size:13px;line-height:1.6;color:var(--ink2);margin:3px 0}
+.todolast{font-size:13px;line-height:1.6;color:var(--ink);background:var(--g0);border:1px solid var(--g2);border-radius:9px;padding:9px 12px;margin:0 0 11px}
+.todolast .tlab{color:var(--g9)}
+.vback{text-align:center;margin:8px 0 0}.vback a{display:inline-flex;align-items:center;min-height:44px;font-weight:700;color:var(--g8)}
+@media print{ .vtoggle,.vback{display:none} }
 
 /* ── 기다리는 동안 성적 분석 단계(repWait*) — 맞춘 단계는 초록 ✓, 지금 단계는 도는 점, 남은 단계는 옅게 ── */
 .rw h1{margin:0}
@@ -2147,7 +2165,10 @@ function rankCard(rk){ var b=rankBand(rk), n=Number(rk.n)>0?Number(rk.n):0;
    남는 조건은 사람 수뿐이다. 다섯 명이 안 되면 '상위 50%' 가 뜻이 없고,
    두세 명일 때는 그 말이 곧 누구인지를 가리킨다(같은 반 학부모끼리 안다). */
 function showRank(rk){ return !!(rk && rk.n>=5); }
-function retakeCTA(){ if(latest.passed) return ''; var stu=new URLSearchParams(location.search).get('student'); if(!stu) return ''; return `<a class="retakebtn" href="index.html?retake=${encodeURIComponent(stu)}&c=${latest.course}&r=${latest.round}">지금 재시 보기 →</a><p class="retaken">틀린 개념만 골라 강의록으로 다시 잡은 뒤, 새 문항으로 확인합니다(같은 문제는 다시 나오지 않습니다). ${ifNext('이번 주에 끝내면 다음 회차가 한결 수월해집니다.', '이번 주에 끝내면 이 과정을 빠짐없이 마무리합니다.')}</p>`; }
+/* 재시 단추 — 평소 성적표(화학Ⅰ·Ⅱ·일반화학)에서는 첫 화면 히어로에 하나만 세운다(2026-12-10 · dt-report-4).
+   그 판에는 석차·판정 카드가 부르는 자리(retakeCTA())가 비고, 히어로가 retakeCTA(true) 로 부른다. */
+var _CTA_UP=false;
+function retakeCTA(up){ if(latest.passed) return ''; if(_CTA_UP&&!up) return ''; var stu=new URLSearchParams(location.search).get('student'); if(!stu) return ''; return `<a class="retakebtn" href="index.html?retake=${encodeURIComponent(stu)}&c=${latest.course}&r=${latest.round}">지금 재시 보기 →</a><p class="retaken">틀린 개념만 골라 강의록으로 다시 잡은 뒤, 새 문항으로 확인합니다(같은 문제는 다시 나오지 않습니다). ${ifNext('이번 주에 끝내면 다음 회차가 한결 수월해집니다.', '이번 주에 끝내면 이 과정을 빠짐없이 마무리합니다.')}</p>`; }
 /* ===== 이번 주 처방 코멘트 (서술형 · 문단 뱅크) =====
    추이 패턴 x 만성 오개념 x 취약 축 조합으로 개인화 문단을 조립한다.
    변형 선택은 학생키+회차 해시로 고정 → 학생·회차마다 다르지만 새로고침엔 안정적. */
@@ -2550,7 +2571,9 @@ function spark(vals,w,h){ if(!vals||!vals.length)return''; var lo=50, hi=100, pa
   var L=vals.length-1;
   return '<svg width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="최종 점수 추이 · 점선은 통과선 80">'
     +'<line x1="'+padL+'" x2="'+w+'" y1="'+Y(80).toFixed(1)+'" y2="'+Y(80).toFixed(1)+'" stroke="#E6D6B0" stroke-width="1" stroke-dasharray="2 3"/>'
-    +'<text x="'+(padL-3)+'" y="'+(Y(80)+4).toFixed(1)+'" text-anchor="end" font-size="11" fill="#E6D6B0">80</text>'
+    /* 글자는 currentColor — 히어로가 첫 화면으로 올라오며 대비 자(tests/theme.js · 글자색을 투명으로 바꿔 바탕을 찍는다)가
+       fill 로 칠한 이 글자를 바탕으로 읽었다. 색은 그대로(금색 #E6D6B0 · 옥색 바탕 위 5:1 넘음). */
+    +'<text x="'+(padL-3)+'" y="'+(Y(80)+4).toFixed(1)+'" text-anchor="end" font-size="11" fill="currentColor" style="color:#E6D6B0">80</text>'
     +'<polyline points="'+pts+'" fill="none" stroke="#fff" stroke-width="1.6" opacity=".95"/><circle cx="'+X(L).toFixed(1)+'" cy="'+Y(vals[L]).toFixed(1)+'" r="2.8" fill="#fff"/></svg>'; }
 function svgCum(arr,o){ if(!arr.length)return''; var W=(o&&o.W)||620,FS=W<500?13:12,H=120,ml=30,mr=14,mt=18,mb=26,iw=W-ml-mr,ih=H-mt-mb,n=arr.length;
   var mx=Math.max.apply(null,arr.map(function(a){return a.cum;}))||1;
@@ -3386,9 +3409,125 @@ async function fillChronicDenom(){
     A.chronicMis.forEach(function(m){ if(m.mis===mis) mm=m; });
     if(mm) els[k].textContent=chronicFreqText(mm); }
 }
+/* ══ 첫 화면 머리 (2026-12-10 점검 dt-report-4) ═══════════════════════════════════════════
+   화학Ⅰ·Ⅱ·일반화학(학생 104명 중 89명)의 첫 화면(390×844)에 누구 것인지 · 무슨 과목 몇 회인지 · 통과했는지 ·
+   이번 주에 뭘 하면 되는지가 없었다 — 이름(.hero .who)은 석차 카드·처방 코멘트 뒤 943~1,426px 에 있었다.
+   심화반 새 절의 머리(제목 · 이름 · 응시일)를 세 과목에도 세우고, 히어로(통과 여부 · 점수와 맞은 문항 수 · 이번 주
+   할 일 하나)를 석차 카드 위로 올린다. 머리 밑 «발행» 은 여는 날의 오늘이었다 — «N회 응시 M월 D일» 로.
+   카드 순서와 문장은 선생님이 화면을 보고 정한다(첫 판). */
+function viewMe(){ return (new URLSearchParams(location.search).get('v')||'')==='me'; }
+function meHref(on){ var sp=new URLSearchParams(location.search); if(on) sp.set('v','me'); else sp.delete('v'); var q=sp.toString(); return 'report.html'+(q?'?'+q:''); }
+function latestDateK(){ if(!latest) return ''; var f=roundAtts(latest.course, latest.round)[0]; return kDate((f&&f.date)||latest.date); }
+function mastHTML(me){
+  var nm=justNameRep((A.info&&A.info.name)||'')||'학생', sc=(A.info&&A.info.school)||'', lab=nameWithSchool(nm, sc), d=latestDateK();
+  return '<header class="v2mast rmast"><div><div class="t">DT 성적표 · '+_esc(CRSLBL[latest.course]||'화학')+' '+latest.round+'회</div>'
+    +'<a class="vtoggle" href="'+_esc(meHref(!me)).replace(/"/g,'&quot;')+'">'+(me?'학부모용 전체 성적표 보기 →':'학생 본인용으로 보기 →')+'</a></div>'
+    +'<div class="m">'+_esc(lab)+' 학생'+(sc&&lab===nm?' · '+_esc(sc):'')+'<br>'+latest.round+'회 응시'+(d?' '+d:'')+'</div></header>';
+}
+/* ── 선생님 한마디 (dt-report-11 ②) — 글이 전부 자동 생성이라 선생님 목소리가 한 줄도 없었다. 서버가 값을 줄 때만
+   선다(apps-script.gs 가 시트 «선생님 한마디» 탭에서 그 학생의 줄을 찾아 teacherNote 로 싣는다). 비어 있거나 다른
+   과목·회차 것이면 아무것도 안 보인다. */
+var TNOTE=null;
+function teacherNoteHTML(){
+  var n=TNOTE; if(!n||!latest) return '';
+  var t=(typeof n==='string')?n:n.text; t=String(t==null?'':t).trim(); if(!t) return '';
+  if(typeof n==='object'){ if(n.course&&String(n.course)!==String(latest.course)) return ''; if(n.round&&Number(n.round)!==Number(latest.round)) return ''; }
+  return '<div class="card tnote"><div class="tnote-h">조준모T 한마디</div><p class="tnote-t">'+_esc(t.slice(0,300))+'</p></div>';
+}
+/* ── 지난 회차와 달라진 점 (dt-report-11 ①) — 매주 같은 링크를 여는데 무엇이 달라졌는지 짚는 자리가 없었다.
+   최신 회차를 뺀 기록으로 엔진 누적을 한 번 더 돌려(prevState) 견준다: 첫 응시 맞은 문항 수 · 「반복해서 막히는 곳」 에
+   새로 오른 개념과 빠진 개념 · 이번 회차 재시로 고친 개념 수. 앞 회차가 없으면 안 선다. */
+function prevState(){
+  var tr=(A&&A.trend)||[]; if(tr.length<2||!latest) return null;
+  var prev=tr[tr.length-2];
+  var rows=(allRows||[]).filter(function(r){ return r&&r.course===latest.course&&Number(r.round)!==Number(latest.round)&&Number(r.round)<=Number(prev.round); });
+  if(!rows.length) return null;
+  var c=null; try{ var cm=ChemEngine.cumulative(rows, latest.course); c=cm[Object.keys(cm)[0]]||null; }catch(e){ c=null; }
+  return {prev:prev, rows:rows, A:c};
+}
+function sinceLastHTML(){
+  var P=prevState(); if(!P) return '';
+  var li=[], C=latest.course, nmL=function(L){ return L.slice(0,3).map(function(m){ return '「'+_esc(misLabel(m,C))+'」'; }).join(' ')+(L.length>3?' 외 '+(L.length-3)+'개':''); };
+  var a=qOk(P.prev.jeongsiScore, qN(roundAtts(C, P.prev.round)[0])), b=qOk(latest.jeongsiScore, qN(latestRows&&latestRows[0]));
+  if(a!=null&&b!=null){ var d=b-a; li.push('첫 응시 맞은 문항 · '+P.prev.round+'회 '+a+'개 → '+latest.round+'회 <b>'+b+'개</b>'+(d?' ('+(d>0?'+':'')+d+')':' (같음)')); }
+  var now=(A.chronicMis||[]).map(function(m){ return m.mis; }), was=((P.A&&P.A.chronicMis)||[]).map(function(m){ return m.mis; });
+  var added=now.filter(function(m){ return !was.some(function(w){ return misSame(w,m); }); }), gone=was.filter(function(w){ return !now.some(function(m){ return misSame(w,m); }); });
+  if(added.length) li.push('「반복해서 막히는 곳」에 새로 오른 개념 · '+nmL(added));
+  if(gone.length) li.push('「반복해서 막히는 곳」에서 빠진 개념 · '+nmL(gone));
+  var fx=latest.passed?fixedListOf(latestRows).length:0;
+  if(fx) li.push('이번 회차 재시로 고친 개념 <b>'+fx+'개</b>');
+  if(!li.length) return '';
+  return '<div class="card since"><h2>지난 회차와 달라진 점</h2><ul class="sincelist">'+li.map(function(x){ return '<li>'+x+'</li>'; }).join('')+'</ul></div>';
+}
+/* ── 지난 회차에 함께 확인한 개념은 어떻게 됐나 (pedagogy-6) — 성적표가 매주 개념 하나를 «아이에게 물어봐 주세요» 까지
+   주는데, 다음 성적표가 그 개념이 어떻게 됐는지 말하지 않았다. 직전 회차까지의 기록으로 그때의 목표(weekTarget)를
+   다시 구해(저장 없이) 이번 회차 첫 응시에서 맞혔는지 · 다시 틀렸는지 · 안 나왔는지를 적는다. */
+function lastWeekTarget(){
+  var P=prevState(); if(!P||!P.A||!P.A.trend||!P.A.trend.length) return null;
+  var keep={A:A, latest:latest, latestRows:latestRows, latestWrong:latestWrong}, tg=null;
+  try{
+    A=P.A; latest=P.A.trend[P.A.trend.length-1];
+    latestRows=_truncPass(P.rows.filter(function(r){ return Number(r.round)===Number(latest.round); }).sort(function(x,y){ return (ORD[x.attempt]||0)-(ORD[y.attempt]||0); }));
+    latestWrong=Array.from(new Set(latestRows.reduce(function(acc,r){ return acc.concat(r.wrongMis||[]); },[])));
+    tg=weekTarget();
+  }catch(e){ tg=null; }
+  finally{ A=keep.A; latest=keep.latest; latestRows=keep.latestRows; latestWrong=keep.latestWrong; }
+  if(!tg) return null;
+  var f=latestRows&&latestRows[0], wrong=!!(f&&(f.wrongMis||[]).some(function(m){ return misSame(m, tg.mis); }));
+  var R=window._roundMis, asked=wrong?true:((R&&typeof R==='object')?misKeyIn(R, tg.mis):null);
+  return {mis:tg.mis, round:P.prev.round, state:wrong?'again':(asked===true?'ok':(asked===false?'absent':'unknown'))};
+}
+function lastWeekHTML(todoMis){
+  var w=lastWeekTarget(); if(!w) return '';
+  var nm='「'+_esc(misLabel(w.mis, latest.course))+'」', R=latest.round+'회';
+  var t=w.state==='ok'?nm+' — 이번 '+R+' 첫 응시에서 <b>맞혔습니다</b>.'
+       :w.state==='again'?nm+' — 이번 '+R+' 첫 응시에서 다시 틀렸습니다'+(todoMis&&misSame(w.mis, todoMis)?'. 그래서 이번 주에도 이 개념입니다.':'.')
+       :w.state==='absent'?nm+' — 이번 '+R+'에는 나오지 않았습니다. 나오는 회차에서 다시 확인합니다.'
+       :nm+' — 이번 '+R+' 첫 응시에서 틀리지 않았습니다.';
+  return '<div class="todolast"><span class="tlab">지난 '+w.round+'회에 함께 확인한 개념</span>'+t+'</div>';
+}
+/* ══ 학생 본인용 보기 (&v=me · dt-report-11 ③ · pedagogy-9) ═══════════════════════════════════
+   이 장은 부모 한 명에게 말한다(2026-09-28 결정). 그런데 재시 단추 · 틀린 문장 · 강의 · 서술형은 학생이 쓰는 것이고,
+   학생은 석차 · 부모용 안내를 지나 13화면을 내려가야 했다. 같은 주소에 &v=me 를 붙이면 학생에게 말하는 차례로 다시
+   그린다: 이번 회차 결과 → 재시 단추 → 먼저 볼 개념(강의) → 틀린 문장·옳은 문장 → 되풀이 개념 → 서술형.
+   석차 · 부모 안내는 숨긴다. 같은 기록(같은 응답)을 읽으므로 숫자는 안 갈린다. 저장하는 것은 없다(첫 판). */
+function renderMeHTML(){
+  var L=latest, C=L.course, r0=latestRows[0], rL=latestRows[latestRows.length-1], tg=weekTarget(), mis=tg&&tg.mis, h='';
+  h+=crsTabsHTML()+mastHTML(true)+teacherNoteHTML();
+  var q0=qLab(L.jeongsiScore, r0), qL=qLab(L.finalScore, rL), toQ=qToPass(L.finalScore, rL), lede;
+  if(L.passed) lede=(L.finalScore>L.jeongsiScore)
+      ? L.round+'회는 첫 응시 '+pt(L.jeongsiScore)+'점에서 재시로 <b>'+pt(L.finalScore)+'점</b>'+(qL?'('+qL+')':'')+'을 만들어 통과했어요.'
+      : L.round+'회는 첫 응시 <b>'+pt(L.finalScore)+'점</b>'+(q0?'('+q0+')':'')+'으로 통과했어요.';
+  else lede=L.round+'회는 지금 <b>'+pt(L.finalScore)+'점</b>'+(qL?'('+qL+')':'')+'이에요. 통과까지 <b>'+toQ+'문항</b> 남았어요.';
+  if(mis){ var ml=misLabel(mis, C); lede+=' 이번 주에 먼저 볼 개념은 <b>「'+_esc(ml)+'」</b>'+josa(ml,'이에요','예요').slice(ml.length)+'.'; }
+  else lede+=' 이번 회차에 틀린 개념이 없어요. 맞힌 문제도 왜 그 답인지 스스로 설명해 보면 돼요.';
+  h+='<p class="v2lede">'+lede+'</p>';
+  if(!L.passed) h+='<div class="v2cta">'+retakeCTA()+'</div>';
+  h+='<div class="card"><h2>이번 회차 · '+L.round+'회</h2><div class="ladder">'+latestRows.map(function(r){ var q=qLab(r.score, r);
+      return '<div class="lnode '+(r.pass?'p':'f')+'"><div class="sc mono">'+pt(r.score)+'</div><div class="at">'+LBL(r.attempt)+(q?' · '+q:'')+'</div><div class="chip">'+(r.pass?'통과':'통과 전')+'</div></div>'; }).join('')+'</div></div>';
+  if(mis){ var core=coreOf(mis, C)||oneOf(mis, C);
+    h+='<div class="card todo" id="todo-card"><div class="todohead"><span class="todotag">이번 주에 먼저 볼 개념</span><span class="todomis">'+_esc(misLabel(mis, C))+'</span>'+lecLinkHTML(mis, C, '', L.round)+'</div>'
+      +(core?'<div class="todocore"><span class="tlab">핵심 정리</span>'+md(core)+'</div>':'')
+      +'<div class="todoguide">강의를 본 뒤, 아래 문항별 정오에서 이 개념으로 틀린 문장이 왜 틀렸는지 스스로 말해 보세요.</div></div>'; }
+  h+='<div id="main-sols"></div>';
+  var ch=(A.chronicMis||[]).slice(0,4);
+  if(ch.length) h+='<div class="card"><h2>되풀이해서 막히는 개념</h2>'+ch.map(function(m){ return '<div class="rx"><div class="top"><span class="nm">'+_esc(misLabel(m.mis, C))+'</span><span class="freq">'+_esc(chronicFreqText(m))+'</span></div>'+lecLinkHTML(m.mis, C, '', L.round)+'</div>'; }).join('')+'</div>';
+  h+=essayOn()?essayCardHTML():'<div id="essay-slot"></div>';
+  h+='<p class="vback"><a href="'+_esc(meHref(false)).replace(/"/g,'&quot;')+'">학부모용 전체 성적표 보기 →</a></p>';
+  return h;
+}
 function render(commit){
   const recover=latest.finalScore-latest.jeongsiScore;
   let h='';
+  var _pd0=document.getElementById('pubdate'); if(_pd0){ var _d0=latestDateK(); _pd0.textContent=latest.round+'회 응시'+(_d0?' '+_d0:''); }
+  if(commit!==false&&viewMe()&&!_EMBED&&!(typeof _VR!=='undefined'&&_VR)){
+    $('#app').innerHTML=renderMeHTML();
+    try{ essayHydrate(); }catch(e){}
+    var _fbm=document.getElementById('footbtns'); if(_fbm) _fbm.hidden=false;
+    RPT=buildReportModel();
+    window.__dtRpt={ A:A, latest:latest, RANK:RANK, allRows:allRows, agg:null, CRSLBL:(typeof CRSLBL!=='undefined'?CRSLBL:{}), rpt:RPT, me:true };
+    return;
+  }
   var agg=(allRows&&allRows[0]&&allRows[0].units)?aggFromRows():{units:CU||CUM_UNITS,axes:CX||CUM_AXES};
   // 바로잡은 개념 누적 (성장·강점·여정 카드 공용) — 회차마다 fixedListOf: 첫 응시 오답 수가 아니라
   // 통과한 시도에서 안 틀리고 안 빠진 개념 수. 첫 응시에 바로 통과한 회차·통과 못 한 회차는 0.
@@ -3403,13 +3542,15 @@ function render(commit){
   /* 새 절(REPORT_V2 · 화학Ⅰ 심화) — 첫 문단·숫자 타일·①~⑤·부모님께가 석차/판정 카드·처방 코멘트·히어로·성장·「먼저 챙길 것」
      자리를 대신한다(석차 카드는 심화반에 안 넣는다 — 선생님 결정). 회차 시점 상세(_EMBED)는 예전 모양 그대로다. */
   var V2=!!(REPORT_V2[latest.course]&&!_EMBED&&!(typeof _VR!=='undefined'&&_VR));
-  if(V2){ RPT=buildReportModel(); h+=renderV2(RPT); }
+  var _full=!_EMBED&&!(typeof _VR!=='undefined'&&_VR);     /* 평소 성적표(회차 시점 상세 · 회차 시점 화면이 아님) */
+  var _rankRx='';
+  _CTA_UP=!V2&&_full&&commit!==false;
+  if(V2){ RPT=buildReportModel(); h+=renderV2(RPT, {note:teacherNoteHTML(), since:sinceLastHTML()}); }
   else {
-  h+=(RANK && showRank(RANK))?rankCard(RANK):qualCard();
-  h+=rxNarrCard();
+  /* 석차·판정 카드와 처방 코멘트는 히어로(첫 화면) 아래로 내린다 — 2026-12-10 점검 dt-report-4 */
+  _rankRx=((RANK && showRank(RANK))?rankCard(RANK):qualCard())+rxNarrCard();
   }
   // HERO
-  var _pd=document.getElementById('pubdate'); if(_pd)_pd.textContent=new Date().toLocaleDateString('ko-KR',{year:'numeric',month:'long',day:'numeric'})+' 발행';
   var finals=A.trend.map(function(t){return t.finalScore;}).filter(function(v){return v!=null;});
   var avgRec=(function(){var ds=A.trend.filter(function(t){return t.jeongsiScore!=null&&t.finalScore!=null&&t.finalScore>t.jeongsiScore;});return ds.length?ds.reduce(function(s,t){return s+(t.finalScore-t.jeongsiScore);},0)/ds.length:0;})();
   var allPass=A.passedRounds===A.trend.length;
@@ -3445,9 +3586,16 @@ function render(commit){
   }
   var _thesis, _detail='';
   if(_pre){ _thesis=_pre.trim(); _detail=_week; } else { _thesis=_week; }
+  if(!V2&&_full) h+=mastHTML(false)+teacherNoteHTML();
+  /* 머리가 서면 맨 위 고정 소개 문장(«매주 누적 OX 진단으로…»)은 접는다 — 첫 화면을 이름·결과·할 일에 쓴다(2026-12-10). */
+  var _intro=document.querySelector('.wrap>.intro'); if(_intro&&commit!==false) _intro.hidden=_full;
+  /* 이번 주 할 일 하나 — 첫 화면에서 「이번 주 확인할 개념」 카드로 가는 고리 */
+  var _todoLine=!V2?(todoMis
+      ? '<a class="herotodo" href="#todo-card"><span class="ht-l">이번 주 할 일</span><span>「'+_esc(misLabel(todoMis, latest.course))+'」 하나 확인하기 ↓</span></a>'
+      : '<div class="herotodo"><span class="ht-l">이번 주 할 일</span><span>이번 회차에 틀린 개념이 없습니다 · 맞힌 문제도 왜 그 답인지 말로 설명해 보기</span></div>'):'';
   if(!V2) h+=`<div class="card hero">
     <div class="verdict5 ${status.c}"><span class="sig"></span><span class="vlab">추이</span>${status.k} · ${status.t}</div>
-    <div class="who">${SAME_NAME&&A.info.school?_esc(nameWithSchool(justNameRep(A.info.name),A.info.school)):_esc(A.info.name)+' · '+_esc(A.info.school)} · ${CRSLBL[latest.course]||'화학'} 누적 OX 진단</div>
+    <div class="who">${_full?'':(SAME_NAME&&A.info.school?_esc(nameWithSchool(justNameRep(A.info.name),A.info.school)):_esc(A.info.name)+' · '+_esc(A.info.school))+' · '}${CRSLBL[latest.course]||'화학'} 누적 OX 진단</div>
     <div class="line">${_thesis}</div>
     ${_detail?`<div class="linesub">${_detail}</div>`:''}
     ${risk.note?`<div class="herosub">${risk.note}</div>`:''}
@@ -3458,7 +3606,9 @@ function render(commit){
         <div><div class="k">1~${A.coverageRound}</div><div class="l">지금까지 다룬 회차</div></div>
       </div>
       <div class="sparkbox">${spark(finals,96,40)}<div class="sparkl">최종 점수 · 점선 80</div></div>
-    </div></div>`;
+    </div>${_todoLine}${_CTA_UP?retakeCTA(true):''}</div>`;
+  if(!V2&&_full) h+=sinceLastHTML();
+  h+=_rankRx;
 
   h+=hwQuickHTML();
 
@@ -3562,7 +3712,8 @@ function render(commit){
     else { qline='“‘'+_esc(todoMis)+'’에서 배운 것 중 맞는 문장을 하나 골라서, 왜 맞는지 설명해 볼래?”'; }
     var _expl = todoCore? md(todoCore) : (_a0&&_a0.w? _esc(_a0.w) : '');
     var _reads=_anchors.slice(0,2);
-    h+=`<div class="card todo">
+    h+=`<div class="card todo" id="todo-card">
+      ${_full?lastWeekHTML(todoMis):''}
       <div class="todohead"><span class="todotag">이번 주 확인할 개념${_tg&&_tg.why==='retake'?' · 재시가 다시 묻는 개념':''}</span><span class="todomis">${todoMis}</span>${lecLinkHTML(todoMis, latest&&latest.course, '', latest&&latest.round)}</div>
       <div class="todointro">아이가 스스로 설명해 볼 때 개념이 진짜로 남습니다. 아래 질문을 그대로 건네고, 아이의 설명을 들어봐 주세요.</div>
       <div class="todohome"><span class="tlab">아이에게 이렇게 물어봐 주세요</span>${qline}</div>
@@ -4637,7 +4788,7 @@ async function boot(){
   var _pre=Promise.all([loadSeeds().catch(function(){}), loadMats().catch(function(){})]);
   ESSAY=null;
   var sp=new URLSearchParams(location.search), student=sp.get('student');
-  LOAD_FAIL=false; A=null; allRows=[]; RANK=null; RANKS=[]; COHORT=null; CHALLENGES=[];
+  LOAD_FAIL=false; A=null; allRows=[]; RANK=null; RANKS=[]; COHORT=null; CHALLENGES=[]; TNOTE=null;
   if(REPORT_URL && student){
     var want=wantCourse(), j=repCached(student, want);
     if(!j){
@@ -4655,7 +4806,7 @@ async function boot(){
     if(!j) LOAD_FAIL=true;                       // 물어보지 못했다(기록이 없는 것과 다르다)
     else if(j.cumulative){ j=JSON.parse(JSON.stringify(j));     /* 다시 그릴 때 받은 원본을 건드리지 않게 사본으로 */
       A=j.cumulative; allRows=j.rows||[]; RANK=j.rank||null; RANKS=j.ranks||[]; COHORT=j.cohort||null;
-      CHALLENGES=Array.isArray(j.challenges)?j.challenges:[]; SAME_NAME=!!j.sameName; }
+      CHALLENGES=Array.isArray(j.challenges)?j.challenges:[]; SAME_NAME=!!j.sameName; TNOTE=j.teacherNote||null; }
   }
   await _pre;
   var demoHard=(new URLSearchParams(location.search).get('demo')==='hard');
@@ -4831,7 +4982,7 @@ function buildReportModel(){
     v2:!!REPORT_V2[course], total:total, isLast:isLastRound(),
     student:{name:nm, school:(A.info&&A.info.school)||'', label:nameWithSchool(nm,(A.info&&A.info.school)||'')},
     pub:pubP?(pubP.y+'년 '+pubP.m+'월 '+pubP.d+'일'):'',
-    latest:{round:Number(latest.round), js:latest.jeongsiScore, fs:latest.finalScore, passed:!!latest.passed, gain:lg>0?lg:0},
+    latest:{round:Number(latest.round), js:latest.jeongsiScore, fs:latest.finalScore, passed:!!latest.passed, gain:lg>0?lg:0, date:latestDateK()},
     rounds:rounds, taken:rounds.length, passedN:rounds.filter(function(r){ return r.passed; }).length,
     avgGain:gains.length?gains.reduce(function(s,r){ return s+r.gain; },0)/gains.length:0,
     units:units,
@@ -5009,16 +5160,20 @@ function stBadge(k, t){ var S={no:['ms-no','✕'], ok:['ms-ok','◐'], good:['ms
   return '<span class="misst '+S[0]+'">'+S[1]+' '+_esc(t)+'</span>'; }
 var ST_NAME={no:'아직 남음', ok:'재시에서 고침', good:'최근 맞힘', un:'재시 확인 전'};
 
-function renderV2(M){
+function renderV2(M, opt){
   var X=M&&M.v2x; if(!X) return '';
-  var h='', cur=M.latest.round;
-  h+='<header class="v2mast"><div><div class="t">DT 성적표 · '+_esc(M.courseName)+' '+cur+'회</div></div>'
-    +'<div class="m">'+_esc(M.student.label||M.student.name)+' 학생'+(M.student.school&&M.student.label===M.student.name?' · '+_esc(M.student.school):'')+'<br>'+_esc(M.pub)+' · '+cur+'회째</div></header>';
+  var h='', cur=M.latest.round; opt=opt||{};
+  /* 머리 밑 날짜는 여는 날의 오늘(«발행»)이 아니라 이 회차를 본 날이다(2026-12-10). */
+  h+='<header class="v2mast"><div><div class="t">DT 성적표 · '+_esc(M.courseName)+' '+cur+'회</div>'
+    +'<a class="vtoggle" href="'+_esc(meHref(true)).replace(/"/g,'&quot;')+'">학생 본인용으로 보기 →</a></div>'
+    +'<div class="m">'+_esc(M.student.label||M.student.name)+' 학생'+(M.student.school&&M.student.label===M.student.name?' · '+_esc(M.student.school):'')+'<br>'+cur+'회 응시'+(M.latest.date?' '+_esc(M.latest.date):'')+'</div></header>';
+  h+=(opt.note||'');
   h+='<p class="v2lede">'+frHTML(X.lede)+'</p>';
   if(X.tiles.length) h+='<div class="v2tiles n'+X.tiles.length+'">'+X.tiles.map(function(t){
     return '<div class="v2tile"><div class="v">'+_esc(t.v)+(t.u?'<small>'+_esc(t.u)+'</small>':'')+'</div><div class="k">'+_esc(t.k)+'</div><div class="m">'+_esc(t.m)+'</div></div>'; }).join('')+'</div>';
   /* 통과 전이면 재시 단추 — 석차·판정 카드가 빠진 자리에서 단추까지 사라지면 안 된다(가장 필요한 학생). */
   if(!M.latest.passed) h+='<div class="v2cta">'+retakeCTA()+'</div>';
+  h+=(opt.since||'');
   var no=0, NO=function(){ no++; return '<span class="no">0'+no+'</span>'; };
   /* ① */
   h+='<section class="v2sec" id="v2-curve"><h2>'+NO()+'회차 진행 곡선</h2>'

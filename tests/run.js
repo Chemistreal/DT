@@ -1722,7 +1722,10 @@ async function assertNoOverflow(page, label) {
           course: latest.course, v2: !!document.querySelector('.v2lede'), tiles: document.querySelectorAll('.v2tile').length, curve: !!document.querySelector('#v2-curve svg'),
           parent: !!document.querySelector('#v2-parent q'), rank: !!document.querySelector('.rankcard'), btn: !document.getElementById('footbtns').hidden,
           zero: [].slice.call(document.querySelectorAll('.v2tile .v')).some(e => /^0(\D|$)/.test(e.textContent)),
-          lede: (document.querySelector('.v2lede') || {}).textContent || '' }));
+          lede: (document.querySelector('.v2lede') || {}).textContent || '',
+          mast: (document.querySelector('.v2mast .m') || {}).textContent || '', pub: (document.getElementById('pubdate') || {}).textContent || '' }));
+        /* 머리 날짜는 여는 날의 오늘(«발행»)이 아니라 이 회차를 본 날(2026-12-10) · 화학Ⅰ·Ⅱ·일반화학에도 머리가 선다 */
+        if (!/\d+회 응시 \d+월 \d+일/.test(r.mast) || /발행|회째/.test(r.mast + r.pub)) fails.push(key + ' 머리 날짜가 응시일이 아니다: ' + r.mast + ' / ' + r.pub);
         if (r.ovf > 0) fails.push(key + ' ' + w + 'px 가로 넘침 ' + r.ovf + 'px');
         if (/\*\*/.test(r.txt)) fails.push(key + ' «**» 가 글자로 보인다');
         const ban = r.txt.match(BAN); if (ban) fails.push(key + ' 금지 표현 «' + ban[0] + '»');
@@ -1855,6 +1858,73 @@ async function assertNoOverflow(page, label) {
     assert(r.j3 === '「결합 차수」를 비롯해 · 「결합 차수」가 되풀이', '⑤ 조사: ' + r.j3);
     assert(!/다음 회차|다음 시험/.test(r.last), '⑥ 마지막 회차에 «다음 회차» : ' + (r.last.match(/[^.]*다음 (회차|시험)[^.]*\./) || [''])[0]);
     assert(/재시 보기/.test(r.last), '⑥ 시험 자리가 비었다(재시 단추가 안 그려졌다)');
+  });
+
+  /* 2026-12-10 점검 dt-report-4 · 11 · pedagogy-6 · 9 — 화학Ⅰ·Ⅱ·일반화학 첫 화면(390×844)에 이름 · 과목·회차 · 통과 여부 ·
+     이번 주 할 일 하나 · (통과 전이면) 재시 단추. «지난 회차와 달라진 점» · 지난 회차 목표가 어떻게 됐는지 · 선생님 한마디
+     (서버가 줄 때만) · 학생 본인용 보기(&v=me — 석차·부모 안내 없이 학생에게 말하는 차례). 가짜 학생(가나중)으로 잰다. */
+  await test('report · 첫 화면에 이름·과목·통과 여부·이번 주 할 일 · 달라진 점 · 선생님 한마디 · 학생 본인용 보기', async page => {
+    const CE = require(path.join(ROOT, 'chemengine.js'));
+    const RF = (c, n) => JSON.parse(fs.readFileSync(path.join(ROOT, 'appdata', 'round_' + c + '_' + String(n).padStart(2, '0') + '.json'), 'utf8')).jeongsi.items;
+    const flip = a => a === 'O' ? 'X' : 'O', K = '가상중-가나중';
+    const mk = (round, attempt, wrong, date) => { const items = RF('ch2', round), units = {};
+      items.forEach((it, i) => { const u = units[it.u] || (units[it.u] = { u: it.u, t: 0, w: 0 }); u.t++; if (wrong.indexOf(i) >= 0) u.w++; });
+      const score = Math.round(1000 * (items.length - wrong.length) / items.length) / 10;
+      return { studentKey: K, name: '가나중', school: '가상중', year: '2', course: 'ch2', round, attempt, score, pass: score >= 80, date,
+        answers: items.map((it, i) => wrong.indexOf(i) >= 0 ? flip(it.a) : it.a).join(''), wrongMis: wrong.map(i => items[i].mis), wrongAxes: {},
+        units: Object.keys(units).map(k => units[k]), axes: [], isTest: false }; };
+    const pick = (n, r) => { const w = []; for (let i = 0; w.length < n && i < 600; i++) { const k = (i * 7 + r * 3) % 60; if (w.indexOf(k) < 0) w.push(k); } return w; };
+    const rows = [];
+    [8, 14, 6, 16].forEach((n, i) => { const r = i + 1, w = pick(n, r), d = new Date(Date.UTC(2026, 8, 1 + r * 7, 1)).toISOString();
+      rows.push(mk(r, '첫 응시', w, d)); if (n > 12 && r < 4) rows.push(mk(r, '재시', w.slice(0, 3), d.replace('T01', 'T05'))); });
+    let note = null;
+    await page.route('**/macros/s/**', route => { const cum = CE.cumulative(rows, '');
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, student: 'x', rows, excluded: [], cumulative: cum[Object.keys(cum)[0]],
+        rank: { round: 4, n: 12, per100: 75, avg: 80, score: rows.filter(x => x.round === 4)[0].score, dist: [0, 0, 0, 0, 0, 1, 2, 4, 3, 2] }, ranks: [], cohort: null, challenges: [], teacherNote: note }) }); });
+    const open = async q => { await page.goto(BASE + 'report.html?student=x' + (q || '')); await page.waitForSelector('.card.closing, .vback', { timeout: 30000 });
+      await page.waitForLoadState('networkidle'); await page.waitForTimeout(300); };
+    await open();
+    const r = await page.evaluate(() => { const top = s => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().top + scrollY : 1e9; };
+      const all = s => [].slice.call(document.querySelectorAll(s));
+      return { mast: (document.querySelector('.rmast') || {}).textContent || '', mastTop: top('.rmast'), todoTop: top('.herotodo'), heroTop: top('.hero'), rankTop: top('.rankcard'),
+        todo: (document.querySelector('.herotodo') || {}).textContent || '', href: (document.querySelector('a.herotodo') || {}).getAttribute ? document.querySelector('a.herotodo').getAttribute('href') : '',
+        thesis: (document.querySelector('.hero .line') || {}).textContent || '', cta: all('.retakebtn').length, ctaHero: all('.hero .retakebtn').length,
+        pub: document.getElementById('pubdate').textContent, since: (document.querySelector('.card.since') || {}).textContent || '', last: (document.querySelector('.todolast') || {}).textContent || '',
+        tnote: all('.tnote').length, intro: document.querySelector('.wrap>.intro').hidden, card: !!document.getElementById('todo-card') }; });
+    assert(/DT 성적표 · 화학Ⅱ 4회/.test(r.mast) && /가나중/.test(r.mast) && /4회 응시 \d+월 \d+일/.test(r.mast), '첫 화면 머리에 과목·회차·이름·응시일이 없다: ' + r.mast);
+    assert(r.mastTop < 844 && r.todoTop < 844, '이름·이번 주 할 일이 첫 화면(844px) 밖이다: ' + Math.round(r.mastTop) + ' · ' + Math.round(r.todoTop));
+    assert(r.heroTop < r.rankTop, '히어로(통과 여부·할 일)가 석차 카드보다 아래다');
+    assert(/재시|통과/.test(r.thesis) && /\d+\/60/.test(r.thesis), '첫 화면에 통과 여부·맞은 문항 수가 없다: ' + r.thesis);
+    assert(/이번 주 할 일/.test(r.todo) && r.href === '#todo-card' && r.card, '«이번 주 할 일» 이 카드로 이어지지 않는다: ' + r.todo);
+    assert(r.cta === 1 && r.ctaHero === 1, '재시 단추가 첫 화면에 하나가 아니다: ' + r.cta + ' / 히어로 ' + r.ctaHero);
+    assert(/^4회 응시 \d+월 \d+일$/.test(r.pub), '머리 날짜가 «발행»(여는 날) 그대로다: ' + r.pub);
+    assert(/첫 응시 맞은 문항 · 3회 \d+개 → 4회 \d+개/.test(r.since), '«지난 회차와 달라진 점» 이 없다: ' + r.since.slice(0, 80));
+    assert(/지난 3회에 함께 확인한 개념/.test(r.last) && /(맞혔습니다|다시 틀렸습니다|나오지 않았습니다|틀리지 않았습니다)/.test(r.last), '지난 회차 목표의 결과가 없다: ' + r.last);
+    assert(r.tnote === 0, '서버가 한마디를 안 줬는데 칸이 섰다');
+    assert(r.intro === true, '머리가 섰는데 고정 소개 문장이 첫 화면을 차지한다');
+    await assertNoOverflow(page, 'report-first-screen');
+    /* 선생님 한마디 — 줄 때만 · 이 과목·회차 것만 · 글자는 글자로 */
+    note = { text: '화요일 보충 때 <b>증기압</b> 그래프를 같이 봅니다.', course: 'ch2', round: 4 };
+    await open();
+    const tn = await page.evaluate(() => { const e = document.querySelector('.tnote'); return e ? { t: e.textContent, b: e.querySelectorAll('b').length, above: e.getBoundingClientRect().top < document.querySelector('.hero').getBoundingClientRect().top } : null; });
+    assert(tn && /조준모T 한마디/.test(tn.t) && tn.t.indexOf('<b>증기압</b>') >= 0 && tn.b === 0 && tn.above, '선생님 한마디가 안 서거나 HTML 로 먹혔다: ' + JSON.stringify(tn));
+    note = { text: '지난 회차 한마디', course: 'ch2', round: 3 };
+    await open();
+    assert(!(await page.$('.tnote')), '다른 회차의 한마디가 섰다');
+    note = { text: '   ', course: 'ch2', round: 4 };
+    await open();
+    assert(!(await page.$('.tnote')), '빈 한마디에 칸이 섰다');
+    /* 학생 본인용 보기 */
+    note = null;
+    await open('&v=me');
+    await page.waitForSelector('#main-sols .card.sols, #main-sols .sols', { timeout: 20000 }).catch(() => {});
+    const me = await page.evaluate(() => ({ t: document.getElementById('app').innerText, rank: !!document.querySelector('.rankcard'), cta: document.querySelectorAll('.retakebtn').length,
+      back: (document.querySelector('.vback a') || {}).getAttribute ? document.querySelector('.vback a').getAttribute('href') : '', sols: (document.getElementById('main-sols') || {}).textContent || '' }));
+    assert(!me.rank && !/아이에게|부모님|우리 아이/.test(me.t), '학생 본인용에 석차·부모 안내가 남았다');
+    assert(/이에요|어요/.test(me.t.split('\n').slice(0, 8).join(' ')), '학생 본인용 첫 문단이 학생에게 말하지 않는다');
+    assert(me.cta === 1 && /문항별 정오/.test(me.sols), '학생 본인용에 재시 단추·문항별 정오가 없다');
+    assert(/student=x/.test(me.back) && !/v=me/.test(me.back), '학부모용으로 돌아가는 고리가 틀렸다: ' + me.back);
+    await assertNoOverflow(page, 'report-me');
   });
 
   /* 2026-12-10 — 점수는 저장할 때 이미 소수 한 자리로 반올림된다(37/60 = 61.67 → 61.7). 둘째 자리(«61.70»)는
