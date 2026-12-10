@@ -31,7 +31,7 @@ chemengine.js 를 고치면 사본은 그대로 남는다.
     /* ENGINE-END */            ← 이 줄 앞까지
 
   · 마커 안은 **손으로 고치지 않는다.** chemengine.js 를 고친 뒤 `--write` 로 넣는다.
-  · `--check` 는 (1) 세 사본이 chemengine.js 와 바이트까지 같은지, (2) chemengine.js 의
+  · `--check` 는 (1) 사본들이 chemengine.js 와 바이트까지 같은지, (2) chemengine.js 의
     내보내기가 브라우저(window)에서도 `ChemEngine` 전역을 만드는지(node vm 으로 실제로
     돌려 본다), (3) 사본 바깥의 호출부(`ChemEngine.이름`)가 전부 api 에 있는 이름인지,
     (4) 서버 apps-script.gs 의 오개념 대표 이름 표(MIS_CANON · misCanon)가 chemengine.js 와
@@ -52,7 +52,8 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ENGINE = os.path.join(ROOT, 'chemengine.js')
 GS = os.path.join(ROOT, 'apps-script.gs')
-COPIES = ['report.html', 'exam.html', 'chemistreal_app.html']
+# chemistreal_app.html(구판 단일 화면)은 2026-12-10 에 index.html 로 넘기는 장으로 바꿔 사본에서 뺐다(점검 dt-student-8).
+COPIES = ['report.html', 'exam.html']
 
 BEGIN = ('/* ENGINE-BEGIN — chemengine.js 의 사본. 여기부터 ENGINE-END 까지는 손으로 고치지 않는다: '
          'chemengine.js 를 고친 뒤 python3 tools/engine_sync.py --write */')

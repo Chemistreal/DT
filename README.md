@@ -36,7 +36,7 @@
 | `letters.html` | 학부모 문자 템플릿 |
 | `report.html` | 성적 진단 리포트 |
 | `exam.html` · `home.html` | 온라인 응시 · 안내 |
-| `chemistreal_app.html` | 채점과 진단(구판 단일 화면) |
+| `chemistreal_app.html` | 옛 주소 — `index.html` 로 넘긴다(구판 단일 화면은 2026-12-10 에 내림) |
 | `OX_grader.html` · `OX_grader_prescription.html` | 누적 OX 채점기 · 처방·채점 앱 |
 | `dualcoding_8types.html` | 듀얼코딩 도식 8종 |
 

@@ -1393,7 +1393,7 @@ async function assertNoOverflow(page, label) {
     const i = eng.indexOf('  /* ---------- 간격 반복'), j = eng.indexOf('  // ---------- export');
     assert(i > 0 && j > i, 'chemengine.js 에서 간격 반복 자리를 못 찾았다');
     const ref = eng.slice(i, j);
-    ['exam.html', 'report.html', 'chemistreal_app.html'].forEach(f => {
+    ['exam.html', 'report.html'].forEach(f => {   // chemistreal_app.html 은 2026-12-10 에 index.html 로 넘기는 장이 됐다
       const src = fs.readFileSync(path.join(ROOT, f), 'utf8');
       assert(src.includes(ref), f + ' 의 엔진이 chemengine.js 와 갈렸다');
     });

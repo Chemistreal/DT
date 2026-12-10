@@ -146,14 +146,14 @@ jobs:
       # 통과했다 — 아무도 그 화면을 안 열어 봤기 때문이다. 이제 기계가 연다.
       - name: 화면 안 자바스크립트가 안 깨졌다
         run: python3 tools/js_syntax.py --check
-      # 성적표(report.html)·응시(exam.html)·chemistreal_app.html 은 chemengine.js 를 <script src> 로
+      # 성적표(report.html)·응시(exam.html)는 chemengine.js 를 <script src> 로 (chemistreal_app.html 은 2026-12-10 에 넘김 장이 됐다)
       # 부르지 않고 베껴 넣어 둔다(한 파일로 열려야 해서). 2026-09-11 까지 사본은 옛 판이었고,
       # 회차의 대표 시도(finalScore)가 서버는 «처음 통과한 시도», 사본은 «마지막 시도» 라 같은 학생이
       # 같은 화면에서 두 숫자를 받을 수 있었다. 이제 사본은 마커(ENGINE-BEGIN/END) 안에 chemengine.js
-      # 전문이 그대로 들어가고, 여기서 (1) 세 사본이 바이트까지 같은지 (2) 브라우저에서 ChemEngine
+      # 전문이 그대로 들어가고, 여기서 (1) 사본(둘)이 바이트까지 같은지 (2) 브라우저에서 ChemEngine
       # 전역이 생기는지 (3) 호출부 이름이 api 에 있는지 (4) 서버(apps-script.gs)의 오개념 대표 이름
       # 표가 같고 세 곳이 다 그 표로 집계하는지 본다. 엔진은 chemengine.js 에서만 고치고 --write 로 넣는다.
-      - name: 화면 안 엔진 사본 세 벌이 chemengine.js 와 같고, 서버와 같은 규칙으로 센다
+      - name: 화면 안 엔진 사본(성적표·응시)이 chemengine.js 와 같고, 서버와 같은 규칙으로 센다
         run: python3 tools/engine_sync.py --check --quiet
       # 「반복해서 막히는 곳」(고질)은 2026-09-28 부터 «물은 회차 3회 이상 · 그중 절반 이상 틀림» 이다
       # (선생님 결정). «물었다» 를 세는 표(ROUND_MIS)는 회차 파일에서 만들어 chemengine.js 와 서버

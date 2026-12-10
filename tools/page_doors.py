@@ -34,6 +34,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NO_DOOR_OK = {
     'index.html': '이 장이 곧 문이다 — GitHub Pages 가 여기로 연다',
     'home.html': '통합 셸이 주소를 지어 부른다(exam/hub.html)',
+    # 2026-12-10: 설명서(*.md)에 이름이 적힌 것은 더 이상 문으로 안 센다(아래 mentions). 그래서 드러난 두 장 —
+    'chemistreal_app.html': '옛 주소를 index.html 로 넘기는 장(구판 단일 화면은 2026-12-10 에 내림 · 점검 dt-student-8)',
+    'OX_grader.html': 'index.html 의 문을 일부러 내렸다(2026-12-10 · 점검 dt-teacher-1 — 정답을 회차 파일에서 읽게 고친 뒤 '
+                      '남길지는 선생님이 정한다). 주소를 아는 선생님만 연다',
 }
 
 
@@ -45,8 +49,11 @@ def mentions():
     2분이 넘게 걸렸고, 검사가 느리면 사람이 안 돌린다. 한 번 읽어 두고
     '나 말고 누가 부르나' 는 그 표에서 뺀다."""
     out = {}
+    # ⚠ *.md(README·docs)는 문이 아니다. 설명서에 이름이 적혀 있어도 사람이 거기서 그 화면을 열지는 않는다 —
+    #   chemistreal_app.html(390KB · 관리자 문 없이 운영 서버에 쓰던 옛 앱)이 README 표 한 줄 덕분에 «문 있음» 으로
+    #   세어져 넉 달을 숨어 있었다(2026-12-10 점검 dt-student-8).
     pats = (os.path.join(ROOT, '*.html'), os.path.join(ROOT, '*.gs'),
-            os.path.join(ROOT, '*.json'), os.path.join(ROOT, '*.md'))
+            os.path.join(ROOT, '*.json'))
     for pat in pats:
         for p in glob.glob(pat):
             s = open(p, encoding='utf-8', errors='ignore').read()
