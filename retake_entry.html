@@ -323,7 +323,7 @@ async function gradeAndSave(){
       if(_pj && _pj.ok===false && _pj.error==='attempt_regress'){ SAVING=false; refreshBar(); console.warn('[Chemistreal] 시트 저장 거부:',_pj.error,_pj.msg); st.innerHTML='<span class="err">시트에 저장되지 않았습니다.</span> '+esc(_pj.msg||'서버가 저장을 받지 않았습니다'); return; }
     }catch(e){}
     try{
-      var vr=await fetch(SAVE_URL+'?student='+encodeURIComponent(DTRetake.tokWith(sk))+'&t='+Date.now(),{cache:'no-store'});
+      var vr=await fetch(SAVE_URL+'?student='+encodeURIComponent(DTRetake.tokWith(sk))+'&peek=1&t='+Date.now(),{cache:'no-store'});
       var vj=await vr.json();
       saved=!!(vj&&vj.rows&&vj.rows.some(function(r){ return r.course===CUR.course && String(r.round)===String(CUR.round) && r.attempt===attLabel && String(r.answers||'')===payload.answers; }));
     }catch(e){}
