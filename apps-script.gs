@@ -1008,6 +1008,9 @@ function readOne_(action, e, token) {
      (adminOk_ 는 지금 전체 공개라 아무나 통과한다). 속성이 비어 있으면 아예 닫는다. */
   /* 서버가 지금 어느 판인지 · 저장이 살아 있는지(개인정보 없음). 배포 워크플로와 매일 점검이 읽는다. */
   if (action === 'ping') { return pingData_(); }
+  /* 명단 ↔ 기록 잇기 후보(roster.html). 이름이 실린다 — 노출 폭은 pending 과 같다. */
+  if (action === 'rosterlink') { if (!adminOk_(token)) return deny;
+    return { ok: true, classes: rosterLink_(Number(e.parameter.days || 60) || 60) }; }
   if (action === 'income') {
     var need = incomeToken_();
     if (!need) return { ok: false, error: 'no_token', msg: '스크립트 속성 INCOME_TOKEN 을 정하세요.' };
@@ -1936,7 +1939,7 @@ function setRoster_(classes) {
     var was = prev[String((k && k.label) || '').trim()];
     /* 손으로 정한 회차에는 날짜를 같이 둔다(6일 뒤 저절로 풀린다 — manualRound_). 화면이 날짜를 보내면 그것을,
        안 보내면 회차가 바뀐 때만 오늘로 적는다(그대로 다시 저장해도 날짜가 밀리지 않게). */
-    var rat = rd == null ? '' : (dayStr_(k.roundAt) || ((was && Number(was.round) === rd && was.roundAt) ? dayStr_(was.roundAt) : todayStr_()));
+    var rat = rd == null ? '' : (dayStr_(k.roundAt) || ((was && Number(was.round) === rd) ? dayStr_(was.roundAt) : todayStr_()));   // 날짜 없던 옛 값은 그대로 «날짜 없음»(풀린 상태)
     return {
       label: String((k && k.label) || '').trim(),
       kind: kind,
@@ -2170,6 +2173,36 @@ function computeAbsentees_(withinDays, overrides) {
                roundBy: by, manual: man, lastSeen: meta.lastSeen, noRecord: noRecord });
   });
   return { classes: out, generatedAt: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm') };
+}
+/* ── 명단 ↔ 기록 잇기 (점검 dt-data-6) ─────────────────────────────────
+   명단 표기(학교 등)와 기록 표기가 달라 한 학생이 안 이어지면, 그 학생은 매주 미응시로 뜨고 반 집계에서 빠진다
+   (12/6 명단 31명 중 4명이 기록 0 — 반대로 명단 밖 코드 둘이 그 반 시험 날마다 시험을 봤다).
+   반마다 «기록이 한 줄도 없는 명단 학생» 과 «명단에 없는데 그 과목을 최근 days 일 안에 두 날 이상 본 사람» 을
+   나란히 준다. 짝을 고르는 것은 사람이다(화면이 명단 칸을 기록 쪽 표기로 바꾸고, 선생님이 저장한다). */
+function rosterLink_(days) {
+  var data = dtRaw_(vals_()); data.shift();
+  var all = data.map(mapRow_).filter(function (r) { return r.studentKey && !r.isTest; });
+  var classes = (getRoster_() || []).filter(function (k) { return kindOf_(k) === 'dt'; });
+  var inAny = {};
+  classes.forEach(function (k) { (k.students || []).forEach(function (x) { inAny[norm_(stuName_(x))] = 1; }); });
+  var cut = Date.now() - (days || 60) * 86400000;
+  return classes.map(function (k) {
+    var course = k.course || courseOf_(k.label);
+    var noRec = (k.students || []).filter(function (x) { return !hasAnyRecord_(all, stuName_(x), stuSchool_(x)); })
+      .map(function (x) { return { name: stuName_(x), school: stuSchool_(x) }; });
+    var by = {};
+    all.forEach(function (r) {
+      if (r.course !== course || rowMs_(r) < cut) return;
+      var p = splitSchool_(String(r.name || '')), nm = p.name;
+      if (!nm || inAny[norm_(nm)]) return;
+      var b = by[r.studentKey] || (by[r.studentKey] = { name: nm, school: String(r.school || p.school || ''), days: {}, rounds: {} });
+      b.days[dayStr_(r.date)] = 1; b.rounds[r.round] = 1;
+    });
+    var strangers = Object.keys(by).map(function (sk) {
+      var b = by[sk]; return { name: b.name, school: b.school, days: Object.keys(b.days).length, rounds: Object.keys(b.rounds).map(Number).sort(function (a, c) { return a - c; }) };
+    }).filter(function (b) { return b.days >= 2; }).sort(function (a, b) { return b.days - a.days; });
+    return { label: k.label, course: course, noRecord: noRec, strangers: strangers };
+  });
 }
 /* 이 반 학생이 이 과목을 마지막으로 첫 응시한 날(M/d). 월요일 메일의 «시험이 없습니다» 줄에 붙인다. */
 function lastSeenOf_(all, course, students) {
@@ -3375,8 +3408,10 @@ function feePer_() {
 }
 /* 단가는 4시간 반 기준이다. 3시간 반(토6-9)은 4분의 3(12만원) — 선생님 2026-10-25.
    시간은 반 이름에서 읽는다. 셸(exam/hub.html classHours·feeOf)과 같은 규칙. */
+/* «토 6시-9시» 처럼 «시» 를 붙여 적은 반도 읽는다(예전에는 0 → 16만원 으로 셌다 · 점검 dt-teacher-7).
+   ⚠ 셸(exam/hub.html classHours)에도 같은 고침이 필요하다 — 저쪽 저장소의 일이다. */
 function classHours_(label) {
-  var m = String(label || '').match(/[월화수목금토일]\s*(\d{1,2})(?::(\d{2}))?\s*[-~]\s*(\d{1,2})(?::(\d{2}))?/);
+  var m = String(label || '').match(/[월화수목금토일]\s*(\d{1,2})(?::(\d{2}))?\s*시?\s*[-~]\s*(\d{1,2})(?::(\d{2}))?/);
   if (!m) return 0;
   var h = (+m[3] + (+m[4] || 0) / 60) - (+m[1] + (+m[2] || 0) / 60);
   if (h <= 0) h += 12;

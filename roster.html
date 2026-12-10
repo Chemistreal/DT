@@ -118,7 +118,7 @@ html{color-scheme:light;-webkit-text-size-adjust:100%}
 
   <div class="card">
     <h2><span class="dot"></span>반 명단 관리</h2>
-    <p class="note">반 이름에 <b>화학1 · 화학1 심화 · 화학2 · 일반화학</b>이 들어가면 과목이 자동 인식됩니다. DT 를 안 보는 반(1년에 한 번 여는 <b>파이널 반</b> 같은 것)은 갈래를 <b>'파이널'</b> 로 두세요 — 미응시·재시 알림에서 빠집니다. 다 쓰면 <b>이 반 삭제</b>로 지우면 됩니다. "이번주 회차"는 비워두면 자동(최근 8일 내 최신 회차)으로 잡습니다. 학생 추가칸에 여러 명을 줄바꿈/쉼표로 붙여넣으면 한 번에 들어갑니다.</p>
+    <p class="note">반 이름에 <b>화학1 · 화학1 심화 · 화학2 · 일반화학</b>이 들어가면 과목이 자동 인식됩니다. DT 를 안 보는 반(1년에 한 번 여는 <b>파이널 반</b> 같은 것)은 갈래를 <b>'파이널'</b> 로 두세요 — 미응시·재시 알림에서 빠집니다. 다 쓰면 <b>이 반 삭제</b>로 지우면 됩니다. "이번주 회차"는 비워두면 자동(최근 8일 안에 이 반 학생 두 명 이상이 첫 응시한 가장 새 회차)으로 잡습니다. 손으로 정하면 그날부터 6일 동안만 쓰고 저절로 자동으로 돌아갑니다. "쉬는 기간"을 적으면 그날까지 아침 메일의 저장 공백 경고를 접습니다. 학생 추가칸에 여러 명을 줄바꿈/쉼표로 붙여넣으면 한 번에 들어갑니다.</p>
     <div id="classes"></div>
     <button class="ghost" id="addC" style="margin-top:8px">+ 반 추가</button>
   </div>
@@ -134,9 +134,17 @@ html{color-scheme:light;-webkit-text-size-adjust:100%}
 
 <script>
 var API='https://script.google.com/macros/s/AKfycbzvFaPXgEgCBQ8HowtP8tPTtdiIVFtmZSUf0KFXUOVOh3ektrFMkz4KSR4I52LDBzB8rw/exec';
-/* ---- 관리자 코드 (Apps Script 스크립트 속성 ADMIN_TOKEN 값) ---- */
-function admTok(){ var t=''; try{ t=localStorage.getItem('dt_admtok')||''; }catch(e){} return (t||'').trim(); }   /* 전체 공개 모드: 관리자 코드 입력 없이 동작 */
+/* ---- 관리 열쇠 (Apps Script 스크립트 속성 DT_ADMIN_KEY 값) ----
+   속성을 안 넣었으면 열쇠 없이 그대로 돈다. 넣었으면 서버가 쓰기를 needToken 으로 거절하고, 그때 **한 번 묻고 이 기기에
+   기억한다**(dt_admtok). 예전에는 이 칸을 읽기만 하고 쓰는 곳이 없어서, 서버를 잠그면 화면이 영영 막혔다(점검 dt-teacher-6). */
+function admTok(){ var t=''; try{ t=localStorage.getItem('dt_admtok')||''; }catch(e){} return (t||'').trim(); }
 function admReset(){ try{ localStorage.removeItem('dt_admtok'); }catch(e){} }
+function admAsk(){
+  var v=prompt('관리 열쇠를 넣어 주세요.\n(Apps Script › 프로젝트 설정 › 스크립트 속성 DT_ADMIN_KEY 의 값 · 이 기기에 기억합니다)');
+  if(v==null) return false; v=String(v).trim(); if(!v) return false;
+  try{ localStorage.setItem('dt_admtok', v); }catch(e){}
+  return true;
+}
 
 
 /* ── 기본 명단을 여기 두지 않는다 (2026-09-02) ───────────────────────
@@ -183,14 +191,28 @@ function stuSchool(x){
 }
 function stuMake(nm, sc){ nm=String(nm||'').trim(); sc=String(sc||'').trim(); return sc?{n:nm,s:sc}:nm; }
 function kindOf(k){ return String((k&&k.kind)||'').toLowerCase()==='exam'?'exam':'dt'; }
+/* 서버 courseOf_ 와 **같은 규칙**이다(«화학II» · «화학I» · «gc» 도). 예전에는 화면만 «화학II» 를 못 읽어
+   «과목 미인식» 을 띄우고 서버는 화학Ⅱ 로 셌다(점검 dt-teacher-7). */
 function courseOf(label){
   var s=String(label||'');
   if(s.indexOf('일반화학')>=0) return 'gc';
-  if(s.indexOf('화학2')>=0||s.indexOf('화학Ⅱ')>=0) return 'ch2';
+  if(s.indexOf('화학2')>=0||s.indexOf('화학Ⅱ')>=0||s.indexOf('화학II')>=0) return 'ch2';
   if(s.indexOf('심화')>=0) return 'ch1s';          // 「화학1 심화」 반 — 서버 courseOf_ 와 같은 규칙
-  if(s.indexOf('화학1')>=0||s.indexOf('화학Ⅰ')>=0) return 'ch1';
+  if(s.indexOf('화학1')>=0||s.indexOf('화학Ⅰ')>=0||s.indexOf('화학I')>=0) return 'ch1';
+  if(/\bgc\b/i.test(s)) return 'gc';
   return '';
 }
+/* 반 이름에서 수업 시간을 읽는다 — 서버 classHours_ 와 같은 규칙(«토 6시-9시» 의 «시» 도 읽는다).
+   3시간 반은 12만, 그 밖은 16만(선생님 2026-10-25). 무엇으로 읽혔는지 배지로 보여 준다. */
+function classHours(label){
+  var m=String(label||'').match(/[월화수목금토일]\s*(\d{1,2})(?::(\d{2}))?\s*시?\s*[-~]\s*(\d{1,2})(?::(\d{2}))?/);
+  if(!m) return 0;
+  var h=(+m[3]+(+m[4]||0)/60)-(+m[1]+(+m[2]||0)/60); if(h<=0) h+=12;
+  return h>0&&h<=8?h:0;
+}
+function todayStr(){ var d=new Date(Date.now()+9*3600000); return d.toISOString().slice(0,10); }
+function daysSince(day){ var t=new Date(String(day||'')+'T00:00:00+09:00').getTime(); return isFinite(t)?Math.floor((Date.now()-t)/86400000):null; }
+function md(day){ var m=String(day||'').match(/^\d{4}-(\d{2})-(\d{2})/); return m?(+m[1])+'/'+(+m[2]):''; }
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 
 /* ── 못 물어본 것과 비어 있는 것은 다르다 ─────────────────────────────
@@ -205,7 +227,11 @@ function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'
 
    그래서 상태를 셋으로 나눈다: ok · empty(서버가 '없다'고 답함) · fail(못 물어봄).
    fail 이면 저장을 **막는다.** */
-var state={classes:[], load:'ok'};
+var state={classes:[], load:'ok', fp:'', dirty:0};
+/* 고친 곳을 센다. 저장하지 않고 떠나면 묻는다 — 예전에는 아무 경고가 없었다(점검 dt-teacher-7). */
+function touch(){ state.dirty++; dirtyStat(); }
+function dirtyStat(){ if(state.dirty) setStat('<span style="color:var(--warn);font-weight:600">저장 안 한 변경 '+state.dirty+'곳</span>'); }
+window.addEventListener('beforeunload', function(e){ if(state.dirty){ e.preventDefault(); e.returnValue=''; return ''; } });
 var $=function(s){return document.querySelector(s);};
 
 /* 반 이름 옆 과목 배지. 이름 칸을 떠날 때 **이 배지만** 바꾼다(아래 focusout). */
@@ -213,9 +239,11 @@ function badgeHTML(k){
   var kind=kindOf(k), co=courseOf(k.label);
   /* 파이널 반은 DT 과목이 없는 것이 정상이다. 거기에 '과목 미인식' 을 띄우면
      고쳐야 할 것처럼 보인다 — 고칠 것이 없다. */
-  return kind==='exam' ? '<span class="badge cbadge">파이널</span>'
-       : (co?('<span class="badge cbadge">'+COURSE_KO[co]+'</span>')
-            :('<span class="badge warn cbadge">과목 미인식</span>'));
+  var h=classHours(k.label), fee=h===3?'12만':'16만';
+  var hb=h?('<span class="badge">'+(Math.round(h*10)/10)+'시간 · '+fee+'</span>'):'<span class="badge warn" title="반 이름에서 «토6-9» 같은 시간을 못 읽어 수업료를 16만으로 셉니다">시간 못 읽음 · 16만</span>';
+  return '<span class="cbadge">'+(kind==='exam' ? '<span class="badge">파이널</span>'
+       : (co?('<span class="badge">'+COURSE_KO[co]+'</span>')
+            :('<span class="badge warn">과목 미인식</span>')))+' '+hb+'</span>';
 }
 function renderClasses(){
   var box=$('#classes'); var h='';
@@ -233,8 +261,15 @@ function renderClasses(){
       +'<option value="exam"'+(kind==='exam'?' selected':'')+'>파이널 (DT 안 봄)</option>'
       +'</select></label>';
     /* 파이널 반은 DT 회차가 없다. 칸을 남겨 두면 적어야 하는 줄 안다. */
-    if(kind!=='exam')
-      h+='<label class="small muted">이번주 회차 <input class="rnd" data-ci="'+ci+'" type="number" min="1" value="'+(k.round==null?'':esc(k.round))+'" placeholder="자동"></label>';
+    /* 손으로 정한 회차는 **정한 날부터 6일** 만 산다(그 뒤에는 자동). 날짜 없이 남은 옛 값은 이미 풀렸다.
+       예전에는 날짜 없이 남아 다음 주에도 지난 회차로 미응시를 셌다(점검 dt-teacher-2). */
+    if(kind!=='exam'){
+      h+='<label class="small muted">이번주 회차 <input class="rnd" data-ci="'+ci+'" type="number" min="1" value="'+(k.round!=null?esc(k.round):'')+'" placeholder="자동"></label>';
+      if(k.round!=null&&k.roundAt) h+='<span class="small muted">손 지정 '+md(k.roundAt)+' · '+Math.max(0,6-daysSince(k.roundAt))+'일 뒤 자동 <button class="tiny ghost rndAuto" data-ci="'+ci+'">자동으로</button></span>';
+      else if(k.oldRound!=null) h+='<span class="small muted">예전 손 지정('+esc(k.oldRound)+'회'+(k.oldRoundAt?' · '+md(k.oldRoundAt):' · 날짜 없음')+')은 풀렸습니다 — 자동</span>';
+      /* 쉬는 기간: 이 날까지 아침 요약의 «마지막 저장 N일 전» 경고를 접는다(휴강·내신 기간). */
+      h+='<label class="small muted">쉬는 기간 ~ <input class="pau" data-ci="'+ci+'" type="date" value="'+esc(k.pauseUntil||'')+'" aria-label="쉬는 기간 끝나는 날"></label>';
+    }
     h+='<span class="small muted">학생 '+(k.students||[]).length+'명</span>';
     h+='</div>';
     h+='<div class="slist">';
@@ -269,6 +304,7 @@ function renderClasses(){
   box.innerHTML=h;
 }
 
+var LINK=null;   // 명단 ↔ 기록 잇기 후보(서버 rosterlink)
 function renderAbsentees(A){
   var box=$('#absbox')||$('#absbox'); box=document.getElementById('absbox');
   if(!A||!A.classes){ box.innerHTML='<p class="muted small">불러오지 못했습니다.</p>'; return; }
@@ -283,22 +319,61 @@ function renderAbsentees(A){
     if(c.noExam){ h+='<span class="badge">'+(COURSE_KO[c.course]||c.course)+'</span></div>';
       h+='<p class="note" style="margin:6px 0 0">최근 8일 내 채점된 시험이 없습니다.</p></div>'; return; }
     h+='<span class="badge">'+(COURSE_KO[c.course]||c.course)+' '+c.round+'회</span>';
+    h+='<span class="small muted" style="margin-left:6px">'+(c.roundBy==='manual'&&c.manual?('손 지정 '+md(c.manual.at)):'자동')+'</span>';
     var miss=c.absent.length;
     h+='<span class="cnt '+(miss?'bad':'ok')+'" style="margin-left:auto">미응시 '+miss+' / '+c.total+'명</span>';
     h+='</div>';
     var pct=c.total?Math.round(c.present/c.total*100):0;
     h+='<div class="bar"><i style="width:'+pct+'%"></i></div>';
     if(miss){
+      var nr=c.noRecord||[];
       h+='<div class="chips">';
-      c.absent.forEach(function(n){ h+='<span class="chip bad">'+esc(n)+'</span>'; });
+      c.absent.forEach(function(n){ h+='<span class="chip bad">'+esc(n)+(nr.indexOf(n)>=0?' · 기록 0':'')+'</span>'; });
       h+='</div>';
+      if(nr.length) h+='<p class="note" style="margin:6px 0 0">«기록 0» 은 지금까지 기록이 한 줄도 없는 명단 학생입니다 — 진짜 미응시일 수도, 명단 표기(학교 등)가 기록과 달라 안 이어진 것일 수도 있습니다. 아래 «명단 ↔ 기록 잇기» 에서 확인하세요.</p>';
     } else {
       h+='<p class="note" style="margin:6px 0 0;color:var(--ok)">전원 응시 완료</p>';
     }
     h+='</div>';
   });
+  h+=linkHTML();
   box.innerHTML=h;
 }
+/* ── 명단 ↔ 기록 잇기 (점검 dt-data-6) ──────────────────────────────
+   «기록 0» 명단 학생과 «명단에 없는데 그 과목을 두 날 이상 본 사람» 을 나란히 놓는다. 짝을 고르면 명단 칸의
+   이름·학교를 **기록 쪽 표기**로 바꾼다(화면에서만 — 확인 뒤 «명단 저장»). 기록과 성적표 링크는 그대로다. */
+function linkHTML(){
+  if(!LINK||!LINK.length) return '';
+  var rows=LINK.filter(function(c){ return (c.noRecord||[]).length&&(c.strangers||[]).length; });
+  if(!rows.length) return '';
+  var h='<details class="abcls" open><summary><b>명단 ↔ 기록 잇기</b> <span class="small muted">기록 0 명단 학생과, 명단에 없는데 같은 과목을 본 사람</span></summary>';
+  rows.forEach(function(c){
+    var opts='<option value="">— 기록 쪽 사람 —</option>'+c.strangers.map(function(s,i){
+      return '<option value="'+i+'">'+esc(s.name)+(s.school?' · '+esc(s.school):'')+' · '+s.days+'일 · '+s.rounds.join('·')+'회</option>'; }).join('');
+    h+='<div style="margin-top:8px"><span class="nm">'+esc(c.label)+'</span>';
+    c.noRecord.forEach(function(w,wi){
+      h+='<div class="row wrapline" style="gap:6px;margin-top:4px"><span class="chip">'+esc(w.name)+(w.school?' · '+esc(w.school):'')+'</span> ⇄ '
+        +'<select class="lnkSel" aria-label="이 명단 학생과 같은 사람" data-label="'+esc(c.label)+'" data-name="'+esc(w.name)+'">'+opts+'</select>'
+        +' <button class="tiny ghost lnkGo" data-label="'+esc(c.label)+'" data-name="'+esc(w.name)+'">이 사람으로 잇기</button></div>';
+    });
+    h+='</div>';
+  });
+  return h+'<p class="note" style="margin:6px 0 0">잇고 나서 아래 <b>명단 저장</b>을 눌러야 서버에 들어갑니다.</p></details>';
+}
+document.getElementById('absbox').addEventListener('click',function(e){
+  var b=e.target.closest&&e.target.closest('.lnkGo'); if(!b) return;
+  var label=b.getAttribute('data-label'), name=b.getAttribute('data-name');
+  var sel=b.parentNode.querySelector('.lnkSel'), i=sel&&sel.value;
+  var c=(LINK||[]).filter(function(x){return x.label===label;})[0];
+  if(!c||i===''||i==null){ alert('먼저 기록 쪽 사람을 고르세요.'); return; }
+  var s=c.strangers[+i], k=state.classes.filter(function(x){return x.label===label;})[0];
+  if(!k) return;
+  var si=(k.students||[]).findIndex(function(x){ return stuName(x)===name; });
+  if(si<0) return;
+  if(!confirm('명단의 «'+name+'» 을(를) 기록 쪽 «'+s.name+(s.school?' · '+s.school:'')+'» 으로 바꿀까요? (저장은 따로 누릅니다)')) return;
+  k.students[si]=stuMake(s.name, s.school); touch(); renderClasses();
+  b.textContent='바꿈 — 저장하세요'; b.disabled=true;
+});
 
 /* 앱스크립트가 줄을 세우는 동안 한 번 실패하는 것은 흔하다. 몇 번 더 물어본다 —
    여기서 포기하면 화면이 비어 버리고, 선생님은 명단이 사라진 줄 아신다. */
@@ -351,17 +426,22 @@ async function loadRoster(){
     if(j.ok===false&&j.error==='auth'){ admReset(); alert('관리자 코드가 올바르지 않습니다. 페이지를 새로고침한 뒤 다시 입력해 주세요.'); }
     if(j.classes&&j.classes.length){ state.classes=normalize(j.classes); state.load='ok'; setStat(''); }
     else { state.classes=normalize(DEFAULT_ROSTER); state.load='empty'; setStat(''); }
+    state.fp=j.fp||''; state.dirty=0;
   }
   banner();
   renderClasses();
 }
+function liveRound(k){ return (k.round===0||!!k.round)&&!!k.roundAt&&daysSince(k.roundAt)!=null&&daysSince(k.roundAt)<=6; }
 function normalize(arr){
   return (arr||[]).map(function(k){
     return {label:String(k.label||'').trim(),
             kind:kindOf(k),
             students:(k.students||[]).map(function(x){
               var nm=stuName(x); return nm?stuMake(nm, stuSchool(x)):null; }).filter(Boolean),
-            round:(k.round===0||k.round)?Number(k.round):null};
+            /* 손 지정은 6일만 산다. 풀린 옛 값은 따로 들고(oldRound) 저장 때는 보내지 않는다 — 다시 살아나지 않게. */
+            round:liveRound(k)?Number(k.round):null, roundAt:liveRound(k)?String(k.roundAt):'',
+            oldRound:(!liveRound(k)&&(k.round===0||k.round))?Number(k.round):null, oldRoundAt:liveRound(k)?'':String(k.roundAt||''),
+            pauseUntil:String(k.pauseUntil||'')};
   });
 }
 function banner(){
@@ -405,6 +485,7 @@ async function loadAbsentees(){
     return;
   }
   if(j&&j.ok===false&&j.error==='auth'){ admReset(); }
+  try{ var lj=await readJSON_(API+'?action=rosterlink&token='+encodeURIComponent(admTok())+'&t='+Date.now(), 2); LINK=(lj&&lj.classes)||null; }catch(e){ LINK=null; }
   renderAbsentees(j&&j.absentees);
 }
 
@@ -417,32 +498,71 @@ async function save(){
     setStat('<span style="color:var(--bad);font-weight:600">서버 명단을 불러오지 못해 저장할 수 없습니다 — 먼저 다시 불러오세요</span>');
     return;
   }
-  var payload={action:'roster',token:admTok(),classes:state.classes.filter(function(k){return (k.label||'').trim();})};
-  setStat('<span class="spin"></span>저장 중...');
-  try{
-    await fetch(API,{method:'POST',body:JSON.stringify(payload)});
-    var vj=await readJSON_(API+'?action=roster&token='+encodeURIComponent(admTok())+'&t='+Date.now());
-    if(vj&&vj.classes){
-      var n=vj.classes.length, tot=vj.classes.reduce(function(a,c){return a+((c.students||[]).length);},0);
-      state.classes=normalize(vj.classes); state.load='ok'; banner(); renderClasses();
-      setStat('<span style="color:var(--ok);font-weight:600">저장됨 · '+n+'개 반 · '+tot+'명</span>');
-      loadAbsentees();
-    } else { setStat('<span style="color:var(--bad);font-weight:600">저장 확인 실패</span>'); }
-  }catch(e){ setStat('<span style="color:var(--bad);font-weight:600">저장 실패 (배포/권한 확인)</span>'); }
+  await saveOnce(false, 0);
 }
+/* ── 저장이 됐는지는 **서버의 답과 다시 읽은 명단**으로 말한다 (점검 dt-teacher-7) ──────────
+   예전에는 저장 요청의 답을 읽지 않고 «저장됨» 이라고 적었다. 서버가 거절하면 옛 명단이 돌아와 방금 고친 것이
+   화면에서 사라지는데 글자는 «저장됨» 이었다. 이제:
+     · 답이 ok 가 아니면 화면을 갈지 않는다(고친 것이 남는다)
+     · 보낸 명단과 다시 읽은 명단이 같을 때만 «저장됨»
+     · 다른 기기에서 그 사이 명단이 바뀌었으면(stale) 덮어쓰지 않는다 · 절반 넘게 줄면(shrink) 한 번 더 묻는다
+     · 관리 열쇠가 필요하면(needToken) 묻고 한 번 더 보낸다 */
+async function saveOnce(force, round){
+  var sent=state.classes.filter(function(k){return (k.label||'').trim();});
+  var payload={action:'roster',token:admTok(),classes:sent,base:state.fp};
+  if(force) payload.force=true;
+  setStat('<span class="spin"></span>저장 중...');
+  var j=null;
+  try{
+    var r=await fetch(API,{method:'POST',body:JSON.stringify(payload)});
+    j=JSON.parse(await r.text());
+  }catch(e){
+    setStat('<span style="color:var(--bad);font-weight:600">저장 안 됨 — 서버의 답을 못 받았습니다. 고친 것은 화면에 남아 있습니다. 다시 눌러 주세요.</span>');
+    return;
+  }
+  if(j&&j.ok===false){
+    if(j.needToken&&round<1&&admAsk()) return saveOnce(force, round+1);
+    if(j.error==='shrink'&&confirm((j.msg||'명단이 크게 줄었습니다.')+'\n\n그래도 저장할까요?')) return saveOnce(true, round+1);
+    var why=j.error==='stale'?'다른 곳에서 명단이 바뀌었습니다. «다시 불러오기» 뒤 고쳐 주세요(지금 저장하면 그 고침이 지워집니다).'
+           :j.error==='shrink'?'명단이 절반 넘게 줄어 저장하지 않았습니다.'
+           :j.needToken?'관리 열쇠가 맞지 않습니다.':(j.msg||j.error||'서버가 거절했습니다.');
+    setStat('<span style="color:var(--bad);font-weight:600">저장 안 됨 — '+esc(why)+'</span>');
+    if(j.error==='stale'){ var b=document.getElementById('banner'); b.innerHTML='<div class="banner bad">다른 곳에서 명단이 바뀌었습니다. <button class="ghost" id="retry2">다시 불러오기</button> (고친 것은 사라집니다)</div>';
+      document.getElementById('retry2').addEventListener('click',function(){ state.dirty=0; loadRoster(); }); }
+    return;
+  }
+  var vj=null;
+  try{ vj=await readJSON_(API+'?action=roster&token='+encodeURIComponent(admTok())+'&t='+Date.now()); }catch(e){}
+  var back=vj&&vj.classes?normalize(vj.classes):null;
+  var same=back&&JSON.stringify(back.map(cmpKey))===JSON.stringify(normalize(sent).map(cmpKey));
+  if(back&&same){
+    var n=back.length, tot=back.reduce(function(a,c){return a+((c.students||[]).length);},0);
+    state.classes=back; state.load='ok'; state.fp=vj.fp||j.fp||''; state.dirty=0; banner(); renderClasses();
+    setStat('<span style="color:var(--ok);font-weight:600">저장됨 · '+n+'개 반 · '+tot+'명</span>');
+    loadAbsentees();
+  } else {
+    setStat('<span style="color:var(--bad);font-weight:600">저장 확인 안 됨 — 다시 읽은 명단이 보낸 것과 다릅니다. 고친 것은 화면에 남아 있습니다. 다시 눌러 주세요.</span>');
+  }
+}
+/* 견줄 때는 반 이름 · 갈래 · 학생(이름·학교) · 회차 · 쉬는 기간만 본다(서버가 붙이는 날짜·과목은 빼고). */
+function cmpKey(k){ return [k.label, k.kind, (k.students||[]).map(function(x){return stuName(x)+'/'+stuSchool(x);}), k.round, k.pauseUntil||'']; }
 
-async function sendMail(){
+async function sendMail(again){
   setStat('<span class="spin"></span>메일 발송 중...');
   try{
-    await fetch(API,{method:'POST',body:JSON.stringify({action:'absentee_email',token:admTok()})});
-    setStat('<span style="color:var(--ok);font-weight:600">알림 메일을 보냈습니다</span>');
-  }catch(e){ setStat('<span style="color:var(--bad);font-weight:600">메일 발송 실패</span>'); }
+    var r=await fetch(API,{method:'POST',body:JSON.stringify({action:'absentee_email',token:admTok()})});
+    var j=JSON.parse(await r.text());
+    if(j&&j.needToken&&!again&&admAsk()) return sendMail(true);
+    if(j&&j.ok) setStat('<span style="color:var(--ok);font-weight:600">알림 메일을 보냈습니다</span>');
+    else setStat('<span style="color:var(--bad);font-weight:600">메일 발송 안 됨 — '+esc((j&&(j.msg||j.error))||'서버가 거절했습니다')+'</span>');
+  }catch(e){ setStat('<span style="color:var(--bad);font-weight:600">메일 발송 실패 — 서버의 답을 못 받았습니다</span>'); }
 }
 
 /* ---- 편집 이벤트 (위임) ---- */
 var cont=document.getElementById('classes');
 cont.addEventListener('input',function(e){
   var t=e.target, ci=+t.getAttribute('data-ci');
+  if(t.classList.contains('snm')||t.classList.contains('ssc')||t.classList.contains('lab')||t.classList.contains('rnd')) touch();
   if(t.classList.contains('snm')){ var si=+t.getAttribute('data-si');
     /* 이름 칸에 '홍길동 두레중' 이라고 쳐도 그 자리에서 갈라 준다.
        학교 칸이 이미 차 있으면 그것을 그대로 둔다. */
@@ -451,11 +571,13 @@ cont.addEventListener('input',function(e){
   if(t.classList.contains('ssc')){ var si2=+t.getAttribute('data-si');
     state.classes[ci].students[si2]=stuMake(stuName(state.classes[ci].students[si2]), t.value); }
   else if(t.classList.contains('lab')){ state.classes[ci].label=t.value; }
-  else if(t.classList.contains('rnd')){ var v=t.value.trim(); state.classes[ci].round=v===''?null:Number(v); }
+  else if(t.classList.contains('rnd')){ var v=t.value.trim(); state.classes[ci].round=v===''?null:Number(v); state.classes[ci].roundAt=v===''?'':todayStr(); }
 });
 cont.addEventListener('change',function(e){
   var t=e.target;
+  if(t.classList.contains('pau')){ state.classes[+t.getAttribute('data-ci')].pauseUntil=t.value; touch(); return; }
   if(!t.classList.contains('knd')) return;
+  touch();
   var ci=+t.getAttribute('data-ci');
   state.classes[ci].kind=t.value;
   /* 파이널로 바꾸면 DT 회차는 뜻이 없다. 남겨 두면 저쪽에서 그 회차로 미응시를
@@ -477,18 +599,19 @@ cont.addEventListener('keydown',function(e){
 });
 cont.addEventListener('click',function(e){
   var t=e.target;
-  if(t.classList.contains('delS')){ var ci=+t.getAttribute('data-ci'), si=+t.getAttribute('data-si'); state.classes[ci].students.splice(si,1); renderClasses(); }
+  if(t.classList.contains('rndAuto')){ var cr=+t.getAttribute('data-ci'); state.classes[cr].round=null; state.classes[cr].roundAt=''; touch(); renderClasses(); return; }
+  if(t.classList.contains('delS')){ var ci=+t.getAttribute('data-ci'), si=+t.getAttribute('data-si'); state.classes[ci].students.splice(si,1); touch(); renderClasses(); }
   else if(t.classList.contains('addBtn')){ var ci=+t.getAttribute('data-ci'); var inp=cont.querySelector('.addS[data-ci="'+ci+'"]'); addStudents(ci,inp.value); inp.value=''; }
-  else if(t.classList.contains('delC')){ var ci=+t.getAttribute('data-ci'); if(confirm('"'+(state.classes[ci].label||'이 반')+'" 반을 삭제할까요?')){ state.classes.splice(ci,1); renderClasses(); } }
+  else if(t.classList.contains('delC')){ var ci=+t.getAttribute('data-ci'); if(confirm('"'+(state.classes[ci].label||'이 반')+'" 반을 삭제할까요?')){ state.classes.splice(ci,1); touch(); renderClasses(); } }
 });
 function addStudents(ci,text){
   var names=String(text||'').split(/[\n,]+/).map(function(s){return s.trim();}).filter(Boolean);
   if(!names.length) return;
   state.classes[ci].students=(state.classes[ci].students||[]).concat(names);
-  renderClasses();
+  touch(); renderClasses();
 }
 document.getElementById('addC').addEventListener('click',function(){
-  state.classes.push({label:'',kind:'dt',students:[],round:null}); renderClasses();
+  state.classes.push({label:'',kind:'dt',students:[],round:null,roundAt:'',pauseUntil:''}); touch(); renderClasses();
   var labs=cont.querySelectorAll('.lab'); if(labs.length) labs[labs.length-1].focus();
 });
 document.getElementById('save').addEventListener('click',save);
