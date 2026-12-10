@@ -1729,6 +1729,63 @@ async function assertNoOverflow(page, label) {
     assert(await page.$eval('#app', e => e.textContent.length) > 500, '성적표가 통째로 죽었다');
   });
 
+  /* 2026-12-10 점검 — 조건보다 세게 말하던 여섯 군데.
+     ① 직전 회차보다 5점만 올라도 «회차마다 올라온다 · 재시로 메우던 몫이 줄었다» ② 1~2회차·통과 전에도 «안정적입니다»
+     ③ 바로잡은 개념 0 을 타일로 세우고 «매 회차 약점을 바로잡으며» ④ 100점인데 «아래 취약 개념 하나만»
+     ⑤ «「분자 판정」를 비롯해» 처럼 조사가 박힘 ⑥ 마지막 회차에 «다음 회차가 한결 수월해집니다». 가짜 학생(가나중)으로 잰다. */
+  await test('report · 조건보다 센 말 여섯 — 한 번 오른 것 · 1~2회차 · 0개 · 100점 · 조사 · 마지막 회차', async page => {
+    await page.goto(BASE + 'report.html'); await page.waitForTimeout(1500);
+    const r = await page.evaluate(() => {
+      const mk = (course, round, score, attempt, wrong) => ({ studentKey: '가상중-가나중', name: '가나중', school: '가상중', year: '2', course, round, attempt: attempt || '첫 응시',
+        score, pass: score >= 80, date: new Date(Date.UTC(2026, 8, round, 1)).toISOString(), wrongMis: wrong || [], wrongAxes: {}, units: [{ u: '원자', t: 10, w: 2 }], axes: [], isTest: false });
+      const keep = { A, latest, allRows, latestRows, latestWrong, RANK };
+      const use = rows => { allRows = rows; const c = ChemEngine.cumulative(rows); A = c[Object.keys(c)[0]]; A.info = { name: '가나중', school: '가상중' };
+        latest = A.trend[A.trend.length - 1];
+        latestRows = rows.filter(x => x.course === latest.course && x.round === latest.round);
+        latestWrong = [].concat.apply([], latestRows.map(x => x.wrongMis)); RANK = null; };
+      const tx = h => { const d = document.createElement('div'); d.innerHTML = h; return d.textContent.replace(/\s+/g, ' '); };
+      const out = {};
+      try {
+        /* ① 두 회차 · 70 → 80 · 재시 본 적 없음 */
+        use([mk('ch1', 1, 70, '첫 응시', ['원자 모형']), mk('ch1', 1, 85, '재시'), mk('ch1', 2, 80)]);
+        use([mk('ch1', 1, 70, '첫 응시', ['원자 모형']), mk('ch1', 2, 80)]);
+        out.rising = rxOpeners('rising');
+        /* ② 1~2회차 · 통과 전 */
+        out.none2 = chronicNoneText();
+        use([mk('ch1', 1, 85), mk('ch1', 2, 86), mk('ch1', 3, 70, '첫 응시', ['원자 모형'])]);
+        out.noneFail = chronicNoneText();
+        /* ③ 첫 응시에 다 통과 · 첫 응시가 내려감(성장 문장 갈래) */
+        use([mk('ch1', 1, 90), mk('ch1', 2, 88)]);
+        out.growth = tx(render(false)).match(/한 학기 성장[\s\S]*?(?=먼저 챙길 것|근본 원인|이번 회차 · )/);
+        out.growth = out.growth ? out.growth[0] : '';
+        /* ④ 100점 */
+        out.r100 = rankMsg({ score: 100, avg: 78, per100: 5, n: 14 });
+        /* ⑤ 조사 */
+        out.j1 = rxFill('「{mis}」{을} 비롯해 · 「{mis}」{이} 되풀이', '분자 판정');
+        out.j2 = rxFill('「{mis}」{을} 비롯해 · 「{mis}」{이} 되풀이', '이상 기체 가정');
+        out.j3 = rxFill('「{mis}」{을} 비롯해 · 「{mis}」{이} 되풀이', '결합 차수');
+        /* ⑥ 마지막 회차(화학Ⅱ 18회) · 통과 전 · 재시 단추가 서는 주소 */
+        const rows = []; for (let k = 1; k <= 17; k++) rows.push(mk('ch2', k, 85)); rows.push(mk('ch2', 18, 70, '첫 응시', ['반응 속도']));
+        use(rows);
+        history.replaceState(null, '', location.pathname + '?student=x');
+        out.last = tx(render(false)) + ' ' + rankMsg({ score: 70, avg: 72, per100: 45, n: 20 }) + ' ' + tx(retakeCTA());
+        history.replaceState(null, '', location.pathname);
+      } finally { A = keep.A; latest = keep.latest; allRows = keep.allRows; latestRows = keep.latestRows; latestWrong = keep.latestWrong; RANK = keep.RANK; }
+      return out;
+    });
+    assert(r.rising.length && r.rising.every(t => !/회차마다|거듭할수록|재시로 메우던|잡은 개념/.test(t)), '① 한 번 오른·재시 없는 학생에게 센 말: ' + r.rising.filter(t => /회차마다|거듭할수록|재시로 메우던|잡은 개념/.test(t))[0]);
+    assert(r.rising.some(t => /지난 회차보다 6문항 더 맞혔습니다/.test(t)), '① «지난 회차보다 N문항 더» 가 없다');
+    assert(/3회차부터/.test(r.none2) && !/안정적/.test(r.none2), '② 2회차 학생에게 «안정적» : ' + r.none2);
+    assert(!/안정적/.test(r.noneFail), '② 통과 전 학생에게 «안정적» : ' + r.noneFail);
+    assert(r.growth && !/바로잡으며/.test(r.growth) && !/(^|\s)0\s*바로잡은 개념/.test(r.growth), '③ 바로잡은 개념 0 을 세우거나 «바로잡으며» : ' + r.growth.slice(0, 160));
+    assert(!/취약 개념/.test(r.r100) && /(됩니다|줄어듭니다|이어집니다|올라갑니다)\.$/.test(r.r100), '④ 100점에 «취약 개념» : ' + r.r100);
+    assert(r.j1 === '「분자 판정」을 비롯해 · 「분자 판정」이 되풀이', '⑤ 조사: ' + r.j1);
+    assert(r.j2 === '「이상 기체 가정」을 비롯해 · 「이상 기체 가정」이 되풀이', '⑤ 조사: ' + r.j2);
+    assert(r.j3 === '「결합 차수」를 비롯해 · 「결합 차수」가 되풀이', '⑤ 조사: ' + r.j3);
+    assert(!/다음 회차|다음 시험/.test(r.last), '⑥ 마지막 회차에 «다음 회차» : ' + (r.last.match(/[^.]*다음 (회차|시험)[^.]*\./) || [''])[0]);
+    assert(/재시 보기/.test(r.last), '⑥ 시험 자리가 비었다(재시 단추가 안 그려졌다)');
+  });
+
   /* 2026-12-10 — 점수는 저장할 때 이미 소수 한 자리로 반올림된다(37/60 = 61.67 → 61.7). 둘째 자리(«61.70»)는
      없는 자릿수였다. 한 자리, «.0» 이면 정수. 점수 옆에는 맞은 문항 수, «통과선까지 3.3점» 은 «통과까지 2문항». */
   await test('report · 점수는 소수 한 자리(.0 이면 정수) · 맞은 문항 수 · 통과까지 N문항', async page => {
