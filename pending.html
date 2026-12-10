@@ -133,6 +133,14 @@ body{font-family:'Noto Sans CJK KR','Noto Sans KR',system-ui,sans-serif;margin:0
 .mggo{width:100%;min-height:40px;border:1px solid #C8781E;background:#C8781E;color:#fff;
   border-radius:9px;padding:11px;font-size:13px;font-weight:800;cursor:pointer}
 .mggo[disabled]{opacity:.6;cursor:default}
+/* 보낸 표시(시트 _안내기록) · 재시 신호 · 선생님 화면 길 (2026-12-10) */
+.sentmark{display:inline-block;font-size:12px;font-weight:700;color:var(--green);background:#eef7f0;border:1px solid #cfe7d6;border-radius:6px;padding:1px 7px;margin:4px 6px 0 0}
+.row.sent{opacity:.78}
+.flag{display:inline-block;font-size:12px;font-weight:700;color:#8a2a1c;background:#FBEBE9;border:1px solid #f0c9c2;border-radius:6px;padding:1px 7px;margin:4px 4px 0 0}
+.paperbtn{display:inline-flex;align-items:center;text-decoration:none;margin-top:6px;border:1px solid var(--line);color:#41595A;background:#fff;border-radius:7px;padding:4px 9px;font-size:13px;font-weight:700;min-height:32px}
+.tnav{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.tnav a{font-size:13px;font-weight:700;color:#41595A;border:1px solid var(--line);background:#fff;border-radius:7px;padding:4px 10px;text-decoration:none;min-height:32px;display:inline-flex;align-items:center}
+.mgsmall{border:1px solid #C8781E;background:#fff;color:#8a4b12;border-radius:7px;padding:4px 10px;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit;min-height:32px;margin-left:6px}
 .mgquiet{font-size:12px;color:var(--muted);padding:2px 2px 8px}
 .copybtn.abc{border-left-color:var(--gold)}
 .copybtn.pass{border-left-width:3px;border-left-color:var(--green);width:100%;text-align:center}
@@ -197,16 +205,36 @@ html{color-scheme:light;-webkit-text-size-adjust:100%}
     <div><div class="brand">다원교육 영재관 · Chemistreal</div><h1 class="h1">미응시 현황</h1></div>
     <div class="who"><div>조준모 화학</div><div id="gen" style="margin-top:3px"></div></div>
   </div>
+  <!-- 선생님 화면끼리 오가는 길. 예전에는 이 화면 안에 다른 화면으로 가는 링크가 하나도 없었다(점검 dt-teacher-12). -->
+  <nav class="tnav" aria-label="선생님 화면"><a href="home.html">첫 화면</a><a href="index.html">종이 채점</a><a href="retake_entry.html">재시 수기 입력</a><a href="roster.html">반 명단</a><a href="admin.html">반 통계</a></nav>
   <div id="app"><div class="loading">불러오는 중…</div></div>
-  <div class="foot">Chemistreal · 조준모 화학 · 다원교육 영재관<br>매주 수요일 18시 whwnsah11@naver.com 자동 발송 · 2주 이상 미응시는 이탈 추정으로 제외</div>
+  <div class="foot">Chemistreal · 조준모 화학 · 다원교육 영재관<br>매주 수요일 18시 선생님 메일로 자동 발송 · 2주 넘은 재시는 명단에 있는 학생만 «밀린 재시» 로 남고 나머지는 이탈 추정</div>
 </div>
 <!-- 엔진은 화면 스크립트보다 먼저 — 행을 그릴 때 시도 이름(ChemEngine.attemptName)을 쓴다. -->
 <script src="chemengine.js"></script>
 <script>
 var STATUS_URL='https://script.google.com/macros/s/AKfycbzvFaPXgEgCBQ8HowtP8tPTtdiIVFtmZSUf0KFXUOVOh3ektrFMkz4KSR4I52LDBzB8rw/exec';
-/* ---- 관리자 코드 (Apps Script 스크립트 속성 ADMIN_TOKEN 값) ---- */
-function admTok(){ var t=''; try{ t=localStorage.getItem('dt_admtok')||''; }catch(e){} return (t||'').trim(); }   /* 전체 공개 모드: 관리자 코드 입력 없이 동작 */
+/* ---- 관리 열쇠 (Apps Script 스크립트 속성 DT_ADMIN_KEY 값) ----
+   속성을 안 넣었으면 열쇠 없이 그대로 돈다. 넣었으면 서버가 전체 기록·쓰기를 needToken 으로 거절하고, 그때 한 번 묻고
+   이 기기에 기억한다(dt_admtok — 통합 셸과 같은 주소라 셸 안에서도 같은 열쇠를 쓴다). */
+function admTok(){ var t=''; try{ t=localStorage.getItem('dt_admtok')||''; }catch(e){} return (t||'').trim(); }
 function admReset(){ try{ localStorage.removeItem('dt_admtok'); }catch(e){} }
+var _ASKED=false;
+function admAsk(){
+  if(_ASKED) return false; _ASKED=true;
+  var v=prompt('관리 열쇠를 넣어 주세요.\n(Apps Script › 프로젝트 설정 › 스크립트 속성 DT_ADMIN_KEY 의 값 · 이 기기에 기억합니다)');
+  if(v==null) return false; v=String(v).trim(); if(!v) return false;
+  try{ localStorage.setItem('dt_admtok', v); }catch(e){}
+  return true;
+}
+/* 쓰기 한 건. 답을 읽는다(예전에는 no-cors 로 던져서 됐는지 몰랐다). 열쇠가 필요하면 한 번 묻고 다시 보낸다. */
+function postJSON(body){
+  body.token=admTok();
+  return fetch(STATUS_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)})
+    .then(function(r){ return r.text(); }).then(function(t){ try{ return JSON.parse(t); }catch(e){ return null; } })
+    .then(function(j){ if(j&&j.needToken&&admAsk()){ body.token=admTok(); return postJSON(body); } return j; })
+    .catch(function(){ return null; });
+}
 
 var COURSE={ch1:'화학Ⅰ',ch1s:'화학Ⅰ 심화',ch2:'화학Ⅱ',gc:'일반화학'};
 /* 점수는 소수 둘째 자리까지 — 한 카드 안에 «66.7점» 과 «기록 첫 응시 66.70» 이 섞여 있었다(서버 문자발송도 둘째 자리). */
@@ -232,13 +260,16 @@ var Q=new URLSearchParams(location.search);
 function urgency(days){ return days>=7?'urgent':days>=4?'warn':'ok'; }
 function esc(s){ return String(s==null?'':s).replace(/[&<>]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c];}); }
 function escAttr(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
-/* 반별 시험 회차 수동 지정(브라우저 저장). 서버 자동 감지가 틀릴 때 화면에서 바로 고친다. */
-function absOv(){ try{ return JSON.parse(localStorage.getItem('dt_absov')||'{}')||{}; }catch(e){ return {}; } }
+/* 반별 시험 회차 손 지정. 예전에는 이 브라우저(dt_absov)에 날짜 없이 남아 다음 주에도 지난 회차로 셌고, 월요일 메일은
+   그 값을 몰랐다(점검 dt-teacher-2). 이제 **명단에 날짜와 함께** 적는다 — 6일 뒤 저절로 자동으로 돌아가고, 메일도 같은 값을 본다. */
+try{ localStorage.removeItem('dt_absov'); }catch(e){}           // 옛 브라우저에 남은 날짜 없는 지정은 지운다
 function setAbsRoundVal(el){
-  var label=el.getAttribute('data-label'), v=el.value, cur=absOv();
-  if(v===''){ delete cur[label]; } else { cur[label]=Number(v); }
-  try{ localStorage.setItem('dt_absov', JSON.stringify(cur)); }catch(e){}
-  load();   // 선택한 회차로 미응시 다시 조회 (자동=서버 최빈값)
+  var label=el.getAttribute('data-label'), v=el.value;
+  el.disabled=true;
+  postJSON({ action:'setround', label:label, round:v }).then(function(j){
+    if(!j||!j.ok) alert('회차를 바꾸지 못했습니다'+(j&&j.msg?' — '+j.msg:'')+'. 다시 해 주세요.');
+    load();
+  });
 }
 
 var STAGE_LABEL={'1':'1단계 · 월요일','2':'2단계 · 수요일','3':'3단계 · 최종'};
@@ -254,10 +285,14 @@ function justName(v){
   var nm=m[1].trim();
   return nm.length<2 ? s : nm;
 }
+/* «조금 못 미쳤습니다» 는 통과선과 7점 안일 때만 — 첫 응시 미달의 37%가 70점 미만이었다(점검 dt-teacher-4).
+   서버 문자발송 탭(sendRetakeMsg_)과 같은 규칙이다. */
+function shortOf(score){ var g=80-Number(score); return isFinite(g)&&g<=7?'조금 못 미쳤습니다':'못 미쳤습니다'; }
 function shareMsg(d, stage){
   var course=COURSE[d.course]||d.course;
   var head='[다원교육 영재관 · 화학] '+justName(d.name)+' 학생';
-  var reask='재시는 아이가 틀린 개념만 골라 개별 출제되며, 처음 본 문항과 겹치지 않습니다.';
+  /* 재시는 «틀린 개념만» 이 아니라 **틀린 개념을 중심으로 60문항**이다(엔진이 늘 60문항을 낸다). */
+  var reask='재시는 아이가 틀린 개념을 중심으로 60문항을 새로 내며, 처음 본 문항과 겹치지 않습니다.';
   var link='▶ '+d.link;
   if(stage==='3'){
     return head+' 재시 최종 안내\n\n'
@@ -271,15 +306,15 @@ function shareMsg(d, stage){
     return head+' 재시 리마인드\n\n'
       +'안녕하세요, 화학 조준모입니다.\n\n'
       +'앞서 안내드린 '+course+' '+d.round+'회 재시가 아직 확인되지 않아 다시 한번 챙겨드립니다. 지금 보강하면 개념이 굳기 전에 정확히 잡히는 시점이라, 이번 주가 지나기 전에 마무리하시길 권합니다.\n\n'
-      +'아래 링크에서 틀린 개념만 강의록으로 짚은 뒤 재시를 보면 됩니다. 오래 걸리지 않고, '+reask+'\n\n'
+      +'아래 링크에서 틀린 개념을 강의록으로 짚은 뒤 재시를 보면 됩니다. '+reask+'\n\n'
       +link+'\n\n'
       +'수업 전까지 마쳐 두면 다음 진도를 훨씬 편하게 따라갑니다. 감사합니다.\n\n조준모 드림';
   }
   // 1단계 (월요일 · 처음 안내)
   return head+' 재시 안내\n\n'
     +'안녕하세요, 화학 조준모입니다.\n\n'
-    +justName(d.name)+' 학생이 '+course+' '+d.round+'회 '+d.att+'에서 '+d.score+'점으로 통과선(80점)에 조금 못 미쳤습니다. 저희 반은 틀린 개념을 다시 잡아 통과까지 마무리하는 재시 과정을 두는데, 이번 주 재시를 아직 시작하기 전이라 안내드립니다.\n\n'
-    +'아래 링크에서 취약 개념만 강의록으로 보강한 뒤 재시를 보면 됩니다. '+reask+'\n\n'
+    +justName(d.name)+' 학생이 '+course+' '+d.round+'회 '+d.att+'에서 '+d.score+'점으로 통과선(80점)에 '+shortOf(d.score)+' 저희 반은 틀린 개념을 다시 잡아 통과까지 마무리하는 재시 과정을 두는데, 이번 주 재시를 아직 시작하기 전이라 안내드립니다.\n\n'
+    +'아래 링크에서 취약 개념을 강의록으로 보강한 뒤 재시를 보면 됩니다. '+reask+'\n\n'
     +link+'\n\n'
     +'누적 시험이라 이번 주 안에 마무리하면 다음 회차가 훨씬 수월합니다. 감사합니다.\n\n조준모 드림';
 }
@@ -301,7 +336,7 @@ function passMsg(d){
       +'재시 없이 한 번에 통과선(80점)을 넘겼습니다.';
   }else{
     how=justName(d.name)+' 학생이 '+course+' '+d.round+'회 '+(d.att||'재시')+'에서 '+d.score+'점으로 통과했습니다. '
-      +'정시에서 놓친 개념을 다시 잡아 통과까지 마무리했습니다. 틀린 것을 그냥 넘기지 않고 끝까지 메운 과정이라, '
+      +'첫 응시에서 놓친 개념을 다시 잡아 통과까지 마무리했습니다. 틀린 것을 그냥 넘기지 않고 끝까지 메운 과정이라, '
       +'점수보다 그 과정이 남습니다.';
   }
   return head+'\n\n'
@@ -321,13 +356,19 @@ function copyShare(btn){
     d.from=Number(host.getAttribute('data-from'))||1;
     d.to=Number(host.getAttribute('data-to'))||4;
   }
-  if(kind==='backlog'){
+  if(kind==='backlog'||kind==='rtback'){
     d.rounds=(host.getAttribute('data-rounds')||'').split(',').map(Number).filter(Boolean).sort(function(a,b){return a-b;});
-    d.link=examLink(d.course, d.rounds[0]);      // 가장 오래된 회차부터 — 누적이라 순서가 있다
+    if(kind==='backlog') d.link=siteBase()+'exam.html?c='+encodeURIComponent(d.course);   // 회차를 고르는 화면 — 가장 오래된 회차부터
   }
   var msg=(kind==='seg')?segMsg(d)
     :(kind==='backlog')?backlogMsg(d)
+    :(kind==='rtback')?retakeBacklogMsg(d)
     :(kind==='exam')?absentMsg(d, stage):(kind==='pass')?passMsg(d):shareMsg(d, stage); if(!msg) return;
+  /* 보낸 표시는 **시트에** 적는다(_안내기록 · 단계까지). 예전에는 통합 셸을 거칠 때만 적혀서, 이 화면을 바로 열어 복사하면
+     아무 기록도 안 남았다(점검 dt-teacher-5). 열쇠는 셸과 같다(갈래|이름|과목|회차). */
+  var sk=sentKindOf(kind);
+  if(sk) markSent({ kind:sk, name:justName(d.name), course:d.course, round:(kind==='rtback'?d.rounds[0]:d.round), stage:stageName(kind, stage) })
+    .then(function(){ noteSent(sk, justName(d.name), d.course, (kind==='rtback'?d.rounds[0]:d.round), stageName(kind, stage), host); });
   var orig=btn.getAttribute('data-orig')||btn.textContent;
   var done=function(){ btn.textContent='복사됨 ✓'; btn.classList.add('copied');
     setTimeout(function(){ btn.textContent=orig; btn.classList.remove('copied'); }, 1800); };
@@ -341,6 +382,28 @@ function copyShare(btn){
     if(ok) done(); else prompt('메시지 복사', msg); }
 }
 
+/* 화면의 갈래 → 보낸 표시 갈래(셸과 같은 이름). 반 전체 공지·구간 보고서는 한 사람 몫이 아니라 적지 않는다. */
+function sentKindOf(kind){ return kind==='exam'?'abs':kind==='pass'?'pass':(kind==='retake'||kind==='rtback')?'pend':''; }
+function stageName(kind, stage){
+  if(kind==='pass') return '통과';
+  if(kind==='rtback') return '밀린 재시';
+  if(kind==='exam') return stage==='2'?'리마인드':stage==='3'?'최종':stage==='bc'?'':'1차';
+  return stage==='2'?'2단계':stage==='3'?'3단계':'1단계';
+}
+/* ── 재원생의 밀린 재시(2주 넘음 · 명단에 있는 학생) — 학생당 한 통 (점검 dt-teacher-8) ──
+   «통과할 때까지 재시» 가 원칙인데 2주만 지나면 접힌 칸으로 사라졌다. 여러 회차가 밀렸으면 한 통에 모으고,
+   가장 오래된 회차부터 하나씩 하자고 쓴다. 링크는 가장 오래된 회차의 성적표(재시 단추가 거기 있다). */
+function retakeBacklogMsg(d){
+  var course=COURSE[d.course]||d.course;
+  var rs=(d.rounds||[]).slice().sort(function(a,b){return a-b;});
+  return '[다원교육 영재관 · 화학] '+justName(d.name)+' 학생 밀린 재시 안내\n\n'
+    +'안녕하세요, 화학 조준모입니다.\n\n'
+    +justName(d.name)+' 학생의 '+course+' '+roundsPhrase(rs)+' 재시가 아직 남아 있습니다. 저희 반은 통과할 때까지 재시로 마무리하는데, '
+    +'시간이 지나 한꺼번에 하려면 부담이 커지니 가장 오래된 '+rs[0]+'회부터 하나씩 정리하면 좋겠습니다.\n\n'
+    +'아래 링크(성적표)에서 취약 개념을 강의록으로 보강한 뒤 재시를 보면 됩니다. 재시는 틀린 개념을 중심으로 60문항을 새로 내며, 처음 본 문항과 겹치지 않습니다.\n\n'
+    +'▶ '+d.link+'\n\n'
+    +'한 회차씩 마칠 때마다 리포트에 바로 반영됩니다. 감사합니다.\n\n조준모 드림';
+}
 function siteBase(){ var b=location.href.split('?')[0].split('#')[0]; return b.slice(0,b.lastIndexOf('/')+1); }
 function examLink(course, round){ return siteBase()+'exam.html?c='+encodeURIComponent(course)+'&r='+encodeURIComponent(round); }
 
@@ -373,14 +436,14 @@ function segMsg(d){
   var sep=link.indexOf('?')>=0?'&':'?';
   return '[다원교육 영재관 · 화학] '+justName(d.name)+' 학생 '+span+' 종합 보고서\n\n'
     +'안녕하세요, 화학 조준모입니다.\n\n'
-    +course+' '+span+'가 마무리되어, 네 회차를 한 장으로 정리한 종합 보고서를 보내드립니다. '
+    +course+' '+span+'가 마무리되어, 이 구간을 한 장으로 정리한 종합 보고서를 보내드립니다. '
     +'매주 보내드리던 회차별 리포트와 달리, 이 문서는 회차가 쌓여야 비로소 보이는 것을 담았습니다.\n\n'
-    +'· 네 회차 응시 이력과 점수 추이\n'
+    +'· 이 구간 응시 이력과 점수 추이\n'
     +'· 단원별로 이 구간에서 얼마나 다져졌는지\n'
     +'· 앞 회차에서 틀린 개념을 뒤 회차가 다시 물었을 때 맞혔는지 — 바로잡은 개념과 아직 남은 개념\n\n'
     +'▶ '+link+sep+'seg='+d.from+'-'+d.to+'\n\n'
     +'마지막 항목이 이 보고서의 핵심입니다. 한 번 틀린 개념이 실제로 고쳐졌는지는 '
-    +'한 회차 성적표로는 알 수 없고, 네 회차를 이어 봐야 확인됩니다. '
+    +'한 회차 성적표로는 알 수 없고, 여러 회차를 이어 봐야 확인됩니다. '
     +'남은 개념이 있다면 다음 구간을 시작하기 전에 그 부분부터 짚어 주시면 좋겠습니다. 감사합니다.\n\n조준모 드림';
 }
 function backlogMsg(d){
@@ -394,7 +457,8 @@ function backlogMsg(d){
     +'저희 반 시험은 누적이라 빠진 회차의 범위가 다음 회차에 그대로 얹혀 옵니다. '
     +'회차가 쌓일수록 따라잡기가 어려워져, 지금 정리해 두는 편이 훨씬 수월합니다.\n\n'
     +'한꺼번에 몰아서 보실 필요는 없습니다. '+first+'회부터 하나씩 순서대로 응시하면 됩니다. '
-    +'아래 링크에서 '+first+'회를 먼저 보시고, 나머지 회차는 같은 화면에서 이어서 볼 수 있습니다.\n\n'
+    /* 링크는 회차를 고르는 화면(exam.html?c=과목)이다 — 회차 링크로 들어가면 결과 화면에서 다른 회차로 가는 길이 없었다(점검 dt-teacher-4 다). */
+    +'아래 링크에서 회차를 골라 '+first+'회부터 보시면 됩니다. 한 회차를 마치면 같은 링크로 다시 들어와 다음 회차를 고르면 됩니다.\n\n'
     +'▶ '+d.link+'\n\n'
     +'응시하면 취약 개념이 '+justName(d.name)+' 학생 리포트에 바로 반영됩니다. 감사합니다.\n\n조준모 드림';
 }
@@ -664,17 +728,20 @@ function absentClassHTML(c){
   if(c.note){
     return '<div class="abx-cls"><div class="abx-head" id="'+clsAnchor(c.label)+'"><span class="abx-nm">'+esc(c.label)+'</span>'
       +'<span class="abx-badge">'+esc(c.note)+'</span></div>'
-      +'<div class="muted-note" style="margin:8px 0 0">반 이름에 화학1·화학1 심화·화학2·일반화학이 들어가야 과목을 인식합니다 — roster.html에서 반 이름을 고쳐 주세요.</div></div>';
+      +'<div class="muted-note" style="margin:8px 0 0">반 이름에 화학1·화학1 심화·화학2·일반화학이 들어가야 과목을 인식합니다 — <a href="roster.html">반 명단 화면</a>에서 반 이름을 고쳐 주세요.</div></div>';
   }
   var el=examLink(c.course, c.round);
-  var ovv=absOv()[c.label], ovOn=(ovv!=null);
+  /* 손 지정은 명단에 날짜와 함께 있다(서버가 manual 로 준다). 6일 동안만 산다. */
+  var ovOn=(c.roundBy==='manual'&&c.manual&&c.manual.live), ovv=ovOn?c.manual.round:null;
   var noRound=(c.noExam||c.round==null);
   var opts='<option value="">자동</option>';
   var _max=ROUNDS_N[c.course]||20; if(ovOn&&Number(ovv)>_max) _max=Number(ovv);   // 그 과목에 있는 회차까지만(화학Ⅰ 심화 10회)
   for(var _i=1;_i<=_max;_i++){ opts+='<option value="'+_i+'"'+((ovOn&&Number(ovv)===_i)?' selected':'')+'>'+_i+'회</option>'; }
   var head='<div class="abx-head" id="'+clsAnchor(c.label)+'"><span class="abx-nm">'+esc(c.label)+'</span>'
     +'<span class="abx-badge">'+(COURSE[c.course]||esc(c.course))+' '+(noRound?'회차 미정':esc(c.round)+'회')+'</span>'
-    +'<select class="roundsel'+(ovOn?' on':'')+'" data-label="'+escAttr(c.label)+'" onchange="setAbsRoundVal(this)" title="이 반의 시험 회차 선택 (자동/직접)">'+opts+'</select>'
+    +'<select class="roundsel'+(ovOn?' on':'')+'" data-label="'+escAttr(c.label)+'" onchange="setAbsRoundVal(this)" title="이 반의 시험 회차 선택 (자동/직접 · 직접 고른 회차는 6일 뒤 자동으로 돌아갑니다)" aria-label="이 반의 시험 회차">'+opts+'</select>'
+    +(ovOn?'<span class="abx-cnt" style="font-weight:600">손 지정 '+esc(mdOf(c.manual.at))+' · 6일 뒤 자동</span>'
+          :(c.manual&&!c.manual.live?'<span class="abx-cnt" style="font-weight:600">예전 손 지정('+esc(c.manual.round)+'회)은 풀림 · 자동</span>':''))
     +'<span class="abx-cnt">'+(noRound?'회차를 골라 주세요':(c.absent.length?('미응시 '+c.absent.length+'/'+c.total+'명'):('전원 응시 '+c.total+'명')))+'</span>'
     +(c.absent.length?'<button class="zipbtn" data-course="'+escAttr(c.course)+'" data-round="'+Number(c.round)+'" data-label="'+escAttr(c.label)+'" data-absent="'+escAttr(JSON.stringify(c.absent))+'" onclick="zipExamClass(this)">시험지 ZIP</button>':'')+(noRound?'':omrBtnHTML(c.course,c.round))+'</div>';
   if(noRound){
@@ -693,7 +760,9 @@ function absentClassHTML(c){
   var stus=(c.absent||[]).map(function(nm,j){
     var w=(c.absentWho||[])[j]||{}, lab=nm, cand=gs[nm]||[];
     if(cand.length){ var hit=cand.filter(function(st){ return w.school&&gAkin(gSch(st.school||''),gSch(w.school)); })[0]||(cand.length===1?cand[0]:null); if(hit) lab=hit.shown; }
-    return '<div class="abx-stu"><span class="abx-sname">'+esc(lab)+'</span>'
+    /* 기록이 한 줄도 없는 명단 학생 — 명단 표기가 기록과 달라 안 이어진 것일 수 있다(점검 dt-data-6). */
+    var nr=(c.noRecord||[]).indexOf(nm)>=0?' <a class="flag" href="roster.html" title="지금까지 기록이 한 줄도 없습니다 — 명단의 학교 표기가 기록과 다를 수 있습니다. 반 명단 화면의 «명단 ↔ 기록 잇기» 에서 확인하세요">기록 0 · 명단 표기 확인</a>':'';
+    return '<div class="abx-stu"><span class="abx-sname">'+esc(lab)+'</span>'+nr+sentHTML('abs', nm, c.course, c.round)
       +'<div class="copygrp abx-btns" data-kind="exam" data-name="'+escAttr(nm)+'" data-course="'+escAttr(c.course)+'" data-round="'+escAttr(c.round)+'" data-link="'+escAttr(el)+'">'
       +'<button class="copybtn a1" data-stage="1" data-orig="1차 안내" onclick="copyShare(this)">1차 안내</button>'
       +'<button class="copybtn a2" data-stage="2" data-orig="리마인드" onclick="copyShare(this)">리마인드</button>'
@@ -703,8 +772,24 @@ function absentClassHTML(c){
   return '<div class="abx-cls">'+head+grid+bc+stus+'</div>';
 }
 
-/* ===== 안내 완료 학생 숨김 (이 브라우저·이 페이지에서만 적용, 서버 데이터 불변) ===== */
+/* ===== 보낸 표시 (시트 _안내기록) =====
+   예전에는 «안내함 · 숨김» 이 이 브라우저에만 남았다(dt_pending_hide_v1). PC 에서 보낸 뒤 휴대폰에서 열면 누구에게
+   보냈는지 다시 세야 했고, 시험 미응시 줄에는 그 단추도 없었다. 이제 보낸 표시는 시트에 한 벌이다 — 통합 셸과 같은 장부.
+   옛 숨김은 한 번 시트로 옮기고 지운다. */
 var HIDE_LS='dt_pending_hide_v1';
+var SENT={};   // 열쇠(갈래|이름|과목|회차) → {stage, at}
+function skey(kind, name, course, round){ return [kind, String(name||'').replace(/\s+/g,''), String(course||''), String(round||'')].join('|'); }
+function mdOf(day){ var m=String(day||'').match(/^\d{4}-(\d{2})-(\d{2})/); return m?(+m[1])+'/'+(+m[2]):String(day||''); }
+function sentHTML(kind, name, course, round){
+  var x=SENT[skey(kind, justName(name), course, round)];
+  return '<span class="sentslot" data-sk="'+escAttr(skey(kind, justName(name), course, round))+'">'
+    +(x?'<span class="sentmark">'+esc(x.at||'')+' '+esc(x.stage||'')+' 보냄</span>':'')+'</span>';
+}
+function noteSent(kind, name, course, round, stage, host){
+  var k=skey(kind, name, course, round), now=new Date();
+  SENT[k]={ stage:stage, at:(now.getMonth()+1)+'/'+now.getDate() };
+  [].forEach.call(document.querySelectorAll('.sentslot'), function(el){ if(el.getAttribute('data-sk')===k) el.innerHTML='<span class="sentmark">'+esc(SENT[k].at)+' '+esc(stage||'')+' 보냄</span>'; });
+}
 /* ── 「자기는 통과했다는데 왜 재시죠?」 (선생님 물음 2026-08-15) ────────
    이 목록은 (학생키 + 과목 + 회차) 로 묶어서 통과가 하나도 없으면 재시로
    센다. 그래서 **통과 기록이 다른 열쇠에 붙어 있으면** 여기에 그대로 남는다.
@@ -750,9 +835,19 @@ function mergeHTML(M){
   var h='<div class="sec-h">같은 사람 합치기</div>';
   if(M===undefined) return h+'<div class="mgquiet">갈라진 학생이 있는지 <b>지금 물어보지 못했습니다.</b> '
     +'없다는 뜻이 아닙니다 — <b>새로고침</b> 해 주세요.</div>';
-  var g=(M&&M.groups)||[], f=(M&&M.schoolFix)||[];
+  var g=(M&&M.groups)||[], f=(M&&M.schoolFix)||[], rv=(M&&M.review)||[], dp=(M&&M.dups)||[], lg=(M&&M.log)||[];
+  /* 사람이 봐야 하는 것 — 합치면 같은 회차·시도가 두 줄이 되는 묶음(새벽 병합도 건너뛴다), 이미 두 줄인 곳, 합친 기록(되돌리기). */
+  var extra='';
+  if(rv.length) extra+='<div class="mgcard"><h4>사람이 봐야 함 — 합치지 않았습니다</h4><p>같은 회차·시도가 두 학생키에 다 있습니다. 동명이인일 수도, 같은 학생이 두 번 본 것일 수도 있습니다. 새벽 자동 병합도 이 묶음은 건너뜁니다.</p>'
+    + rv.map(function(x){ return '<div class="mggrp"><span class="mgnm">'+esc(x.name)+'</span> '+x.from.map(function(o){ return '<span class="mgk">'+esc(o.key)+'</span>'; }).join(' + ')
+      +'<span class="mgarrow">·</span><span class="mgk">'+esc(x.canon)+'</span><div class="mgrows" style="margin:4px 0 0">'+esc(x.why||'')+(x.overlap&&x.overlap.length?' — 겹친 칸: '+esc(x.overlap.join(', ')):'')+'</div></div>'; }).join('')+'</div>';
+  if(dp.length) extra+='<div class="mgcard"><h4>같은 학생 · 같은 회차 · 같은 시도가 두 줄</h4><p>어느 줄이 진짜인지 정해서 시트에서 하나를 지우거나 시도를 고쳐 주세요. 성적표는 시도 수를 두 번으로 셉니다.</p>'
+    + dp.map(function(x){ return '<div class="mggrp"><span class="mgnm">'+esc(x.name)+'</span> '+esc(x.label)+' — '+x.rows.map(function(r){ return esc(pt(r.score))+'점('+esc(mdOf(r.at))+' · '+r.row+'행)'; }).join(' / ')+'</div>'; }).join('')+'</div>';
+  if(lg.length) extra+='<details class="mgcard"><summary><b>합친 기록</b> (최근 '+lg.length+'건)</summary>'
+    + lg.map(function(x){ return '<div class="mggrp">'+esc(x.at)+' · <span class="mgk">'+esc(x.from)+'</span><span class="mgarrow">→</span><span class="mgk">'+esc(x.to)+'</span> · '+esc(x.state)
+      +(x.state==='합침'&&x.id?'<button class="mgsmall" data-id="'+escAttr(x.id)+'" onclick="undoMerge(this)">되돌리기</button>':'')+'</div>'; }).join('')+'</details>';
   if(!g.length && !f.length)
-    return h+'<div class="mgquiet">갈라져 저장된 학생은 없습니다. 학교 표기도 모두 한 가지입니다.</div>';
+    return h+'<div class="mgquiet">합쳐도 되는 갈라진 학생은 없습니다. 학교 표기도 모두 한 가지입니다.</div>'+extra;
   var out='<div class="mgcard"><h4>이 학생들을 한 사람으로 봅니다</h4>';
   out+='<p>이름이 같고 학교 표기만 다른 기록입니다. 합치면 리포트가 한 사람으로 모이고, '
     +'이미 보낸 리포트 주소도 그대로 열립니다. '
@@ -761,7 +856,8 @@ function mergeHTML(M){
     out+='<div class="mggrp"><span class="mgnm">'+esc(x.name)+'</span> '
       + x.from.map(function(o){ return '<span class="mgk">'+esc(o.key)+'</span><span class="mgrows">'+o.rows+'건</span>'; }).join(' + ')
       + '<span class="mgarrow">→</span><span class="mgk">'+esc(x.canon)+'</span>'
-      + '<span class="mgrows">'+x.canonRows+'건</span></div>';
+      + '<span class="mgrows">'+x.canonRows+'건</span>'
+      + '<button class="mgsmall" data-only="'+escAttr(x.canon)+'" data-name="'+escAttr(x.name)+'" onclick="doMerge(this)">이 학생만 합치기</button></div>';
   });
   if(f.length){
     out+='<div class="mggrp"><b>학교 표기 정리</b> — '
@@ -772,62 +868,71 @@ function mergeHTML(M){
   out+='<button class="mggo" id="mgGo" onclick="doMerge(this)">'
     + (g.length? '학생 '+g.length+'명 합치기' : '학교 표기 정리')
     + (f.length&&g.length? ' · 표기도 정리' : '') + '</button></div>';
-  return h+out;
+  return h+out+extra;
 }
-/* 쓰기는 조용히 하지 않는다. no-cors 라 응답을 못 읽으므로, 던진 뒤 목록을
-   **다시 읽어서** 결과를 화면으로 보여 준다(적어 두는 것과 막는 것은 다르다). */
+/* 쓰기는 조용히 하지 않는다. 누르기 전에 한 번 묻고(학생키와 이미 보낸 리포트 주소가 걸린 일이다), 답을 읽고,
+   목록을 **다시 읽어서** 결과를 화면으로 보여 준다. 합친 내역은 시트 「_병합기록」 에 남고 «되돌리기» 가 있다. */
 function doMerge(btn){
   if(btn.disabled) return;
+  var only=btn.getAttribute('data-only')||'';
+  if(!confirm(only?('«'+(btn.getAttribute('data-name')||'')+'» 을(를) 한 사람으로 합칠까요? 합친 내역은 시트에 남고 되돌릴 수 있습니다.')
+                  :'위에 적힌 학생을 모두 합칠까요? 합친 내역은 시트에 남고 되돌릴 수 있습니다.')) return;
   btn.disabled=true; btn.textContent='합치는 중…';
-  fetch(STATUS_URL, { method:'POST', mode:'no-cors',
-    headers:{ 'Content-Type':'text/plain;charset=utf-8' },
-    body: JSON.stringify({ action:'merge', token:admTok() }) })
-  .catch(function(){})
-  .then(function(){ return new Promise(function(r){ setTimeout(r,1500); }); })
-  .then(function(){ load(); });
+  postJSON({ action:'merge', only:only }).then(function(j){
+    if(!j||j.ok===false) alert('합치지 못했습니다'+(j&&j.msg?' — '+j.msg:'')+'.');
+    load();
+  });
+}
+function undoMerge(btn){
+  if(btn.disabled) return;
+  if(!confirm('이 묶음을 되돌릴까요? 옮겼던 줄만 옛 학생키로 돌아가고, 새벽 자동 병합도 이 묶음은 다시 합치지 않습니다.')) return;
+  btn.disabled=true; btn.textContent='되돌리는 중…';
+  postJSON({ action:'unmerge', id:btn.getAttribute('data-id') }).then(function(j){
+    if(!j||j.ok===false) alert('되돌리지 못했습니다'+(j&&j.msg?' — '+j.msg:'')+'.');
+    load();
+  });
 }
 function hkey(p){ return [p.course,p.round,p.name,p.nextNeeded].join('|'); }
+function pkey(p){ return skey('pend', justName(p.name), p.course, p.round); }
 /* 사람에게 보여 주는 시도 이름 — 재시는 통과할 때까지 끝이 없어서(2026-09-28) 셋째 재시부터는
    「재재재시」 대신 「재시 3차」 로 적는다. 서버가 주는 값(lastAttempt·nextNeeded)은 시트 라벨 그대로다. */
 function attDisp(a){ return a ? ChemEngine.attemptName(a, a) : ''; }
-function hiddenMap(){ try{ return JSON.parse(localStorage.getItem(HIDE_LS)||'{}')||{}; }catch(e){ return {}; } }
-function saveHidden(m){ try{ localStorage.setItem(HIDE_LS, JSON.stringify(m)); }catch(e){} }
-/* 현재 목록에 더 이상 없는(재시 응시 등으로 해소된) 숨김 키는 자동 정리 */
-function pruneHidden(list){
-  var m=hiddenMap(), live={}, changed=false;
-  (list||[]).forEach(function(p){ live[hkey(p)]=1; });
-  Object.keys(m).forEach(function(k){ if(!live[k]){ delete m[k]; changed=true; } });
-  if(changed) saveHidden(m);
-  return m;
+/* 옛 기기 숨김(dt_pending_hide_v1)을 한 번 시트의 보낸 표시로 옮기고 지운다 — 지금 목록에 있는 줄만. */
+function migrateHidden(list){
+  var m={}; try{ m=JSON.parse(localStorage.getItem(HIDE_LS)||'{}')||{}; }catch(e){ m={}; }
+  if(!Object.keys(m).length) return;
+  (list||[]).forEach(function(p){ if(m[hkey(p)]&&!SENT[pkey(p)]){ markSent({ kind:'pend', name:justName(p.name), course:p.course, round:p.round, stage:'' }); SENT[pkey(p)]={stage:'', at:'예전'}; } });
+  try{ localStorage.removeItem(HIDE_LS); }catch(e){}
 }
-function hideRow(btn){
-  var k=btn.getAttribute('data-key'); if(!k) return;
-  var m=hiddenMap(); m[k]={t:Date.now()}; saveHidden(m);
-  if(_LASTP) render(_LASTP,_LASTABS,_LASTFAIL);
+/* 복사하지 않고 따로 보냈을 때(전화 등) 보낸 것으로만 적는다 · 잘못 눌렀으면 취소. */
+function markRow(btn){
+  var k=btn.getAttribute('data-sk').split('|'), off=!!SENT[btn.getAttribute('data-sk')];
+  markSent({ kind:k[0], name:k[1], course:k[2], round:k[3], stage:off?'':'따로 보냄', off:off }).then(function(){
+    if(off) delete SENT[btn.getAttribute('data-sk')]; else SENT[btn.getAttribute('data-sk')]={stage:'따로 보냄', at:(new Date().getMonth()+1)+'/'+new Date().getDate()};
+    if(_LASTP) render(_LASTP,_LASTABS,_LASTFAIL);
+  });
 }
-function unhideRow(btn){
-  var k=btn.getAttribute('data-key'); if(!k) return;
-  var m=hiddenMap(); delete m[k]; saveHidden(m);
-  if(_LASTP) render(_LASTP,_LASTABS,_LASTFAIL);
-}
-function unhideAll(){
-  saveHidden({});
-  if(_LASTP) render(_LASTP,_LASTABS,_LASTFAIL);
-}
-function hidRowHTML(p){
-  return '<div class="hidrow"><b>'+esc(p.name)+'</b> '+(COURSE[p.course]||esc(p.course))+' '+esc(p.round)+'회 · '+esc(attDisp(p.nextNeeded))+' 미응시 · '+p.days+'일 경과'
-    +'<button class="unhidebtn" data-key="'+escAttr(hkey(p))+'" onclick="unhideRow(this)">복원</button></div>';
+/* 재시 신호(서버가 계산 · 무한 재시는 그대로 — 딱지만). */
+function flagsHTML(p){
+  var f=(p.flags||[]).map(function(x){ return '<span class="flag">'+esc(x)+'</span>'; }).join('');
+  if(p.tookMin!=null) f+='<span class="flag" style="color:#41595A;background:#fff;border-color:var(--line)">걸린 시간 '+esc(p.tookMin)+'분</span>';
+  return f?'<div>'+f+'</div>':'';
 }
 
 function rowHTML(p){
-  var u=urgency(p.days);
+  var u=urgency(p.days), sk=pkey(p), sent=!!SENT[sk];
   var sub=esc(p.school)+(p.year?' · '+esc(p.year)+'학년':'');
-  return '<div class="row '+u+'"><div class="rinfo">'
+  /* 종이 재시를 받아 왔으면 바로 수기 입력으로 — 과목·회차·시도·학생을 채워서 연다(점검 dt-teacher-3). */
+  var paper='retake_entry.html?c='+encodeURIComponent(p.course)+'&r='+encodeURIComponent(p.round)+'&att='+encodeURIComponent(p.nextNeeded)
+    +'&name='+encodeURIComponent(justName(p.name))+'&school='+encodeURIComponent(p.school||'');
+  return '<div class="row '+u+(sent?' sent':'')+'"><div class="rinfo">'
     +'<div class="rname">'+esc(p.name)+'</div>'
     +'<div class="rsub">'+sub+'</div>'
     +'<div class="rwhat"><b>'+(COURSE[p.course]||esc(p.course))+' '+esc(p.round)+'회</b> · '
       +esc(attDisp(p.lastAttempt))+' '+esc(pt(p.score))+'점 미통과 → <span class="rneed">'+esc(attDisp(p.nextNeeded))+' 미응시</span></div>'
+    +flagsHTML(p)
     +whyHTML(p)
+    +sentHTML('pend', p.name, p.course, p.round)
     +(p.reportLink?'<div class="copygrp" data-link="'+escAttr(p.reportLink)+'" data-name="'+escAttr(p.name)+'" data-course="'+escAttr(p.course)+'" data-round="'+escAttr(p.round)+'" data-att="'+escAttr(p.lastAttempt)+'" data-score="'+escAttr(pt(p.score))+'" data-next="'+escAttr(p.nextNeeded)+'">'
     +'<div class="cglab">카톡 안내 복사</div>'
     +'<button class="copybtn s1" data-stage="1" data-orig="1단계 · 월 안내" onclick="copyShare(this)">1단계 · 월 안내</button>'
@@ -835,7 +940,8 @@ function rowHTML(p){
     +'<button class="copybtn s3" data-stage="3" data-orig="3단계 · 최종 안내" onclick="copyShare(this)">3단계 · 최종 안내</button>'
     +'</div>':'')
     +'</div><div class="days '+u+'"><div class="dn">'+p.days+'</div><div class="dl">일 경과<br>('+esc(p.lastDate)+')</div>'
-    +'<button class="hidebtn" data-key="'+escAttr(hkey(p))+'" title="이 회차 안내 발송 완료 · 이 페이지에서만 숨김 (이 브라우저 한정, 서버 데이터에는 영향 없음)" onclick="hideRow(this)">안내함 · 숨김</button></div>'
+    +'<button class="hidebtn" data-sk="'+escAttr(sk)+'" title="복사하지 않고 따로 보냈을 때 보낸 것으로 적습니다(시트의 안내 기록 · 어느 기기에서나 같습니다)" onclick="markRow(this)">'+(sent?'보냄 취소':'보냄 표시')+'</button>'
+    +'<a class="paperbtn" href="'+escAttr(paper)+'" title="종이 재시지를 받아 왔으면 수기 입력 화면을 이 학생·회차·시도로 엽니다">종이 재시 입력</a></div>'
     +(p.reportLink?'<div class="pdfc"><button class="pdfbtn" data-name="'+escAttr(p.name)+'" data-course="'+escAttr(p.course)+'" data-round="'+escAttr(p.round)+'" data-next="'+escAttr(p.nextNeeded)+'" data-link="'+escAttr(p.reportLink)+'" onclick="dlStudentPdf(this)">문제·OMR·해설 <br>PDF ↓</button></div>':'')
     +'</div>';
 }
@@ -851,6 +957,7 @@ function passRowHTML(p){
     +'<div class="rwhat"><b>'+(COURSE[p.course]||esc(p.course))+' '+esc(p.round)+'회</b> · '
       +esc(p.attempt)+' <span class="rpass">'+esc(pt(p.score))+'점 통과</span>'
       +(tries>1?' <span class="rtry">재시로 마무리</span>':' <span class="rtry one">한 번에</span>')+'</div>'
+    +sentHTML('pass', p.name, p.course, p.round)
     +'<div class="copygrp" data-kind="pass" data-name="'+escAttr(p.name)+'" data-course="'+escAttr(p.course)+'"'
       +' data-round="'+escAttr(p.round)+'" data-att="'+escAttr(p.attempt)+'" data-score="'+escAttr(pt(p.score))+'"'
       +' data-tries="'+escAttr(tries)+'" data-link="'+escAttr(p.reportLink||'')+'">'
@@ -870,12 +977,13 @@ function render(P, ABS, absFail, PASS, MERGE){
   if(MERGE!==undefined) _LASTMERGE=MERGE;
   MERGE=_LASTMERGE;
   var a0=P.active||[], s0=P.stale||[];
-  var hid=pruneHidden(a0.concat(s0));
-  var a=[], s=[], hidden=[];
+  migrateHidden(a0.concat(s0));
   /* 재재시까지 떨어진 학생도 따로 묶지 않는다 — 재시는 통과할 때까지 끝이 없어서(선생님 결정 2026-09-28)
-     그 학생도 그냥 «재시 필요» 다(다음은 재시 3차 …). 예전에는 «선생님과 1:1» 로 갈라 두었다. */
-  a0.forEach(function(p){ (hid[hkey(p)]?hidden:a).push(p); });
-  s0.forEach(function(p){ (hid[hkey(p)]?hidden:s).push(p); });
+     그 학생도 그냥 «재시 필요» 다(다음은 재시 3차 …). 예전에는 «선생님과 1:1» 로 갈라 두었다.
+     보낸 줄은 숨기지 않고 아래로 내린다(흐리게) — 어느 기기에서 열어도 같다. */
+  var a=a0.filter(function(p){ return !SENT[pkey(p)]; }).concat(a0.filter(function(p){ return !!SENT[pkey(p)]; }));
+  /* 2주 넘은 것 가운데 **명단에 지금 있는 학생** 몫은 «밀린 재시» 로 따로 세운다(점검 dt-teacher-8). 나머지만 이탈 추정. */
+  var bl=s0.filter(function(p){ return p.inRoster; }), s=s0.filter(function(p){ return !p.inRoster; });
   _ACTIVE=a.slice();
   /* 미응시 수는 실제 미응시자만 세되, 카드는 **모든 반**을 세운다 —
      거른 반은 사라진 반이고, 사라진 반은 고칠 수도 없다. */
@@ -887,6 +995,7 @@ function render(P, ABS, absFail, PASS, MERGE){
   h+='<div class="bar">'
     +'<div class="stat exabs"><div class="n">'+absN+'</div><div class="l">시험 미응시</div></div>'
     +'<div class="stat act"><div class="n">'+a.length+'</div><div class="l">재시 필요 (2주 내)</div></div>'
+    +'<div class="stat stl"><div class="n">'+bl.length+'</div><div class="l">밀린 재시 (재원생 2주+)</div></div>'
     +'<div class="stat stl"><div class="n">'+s.length+'</div><div class="l">이탈 추정 (2주+)</div></div>'
     +'<div class="stat pss"><div class="n">'+pass.length+'</div><div class="l">통과 (2주 내)</div></div>'
     +'<div class="stat"><div class="n">'+(P.activeDays||14)+'</div><div class="l">기준 일수</div></div></div>';
@@ -902,15 +1011,23 @@ function render(P, ABS, absFail, PASS, MERGE){
   }
 
   h+='<div class="sec-h">재시 필요 <span class="tag">'+a.length+'</span><span style="font-weight:600;color:var(--muted);font-size:13px">· 오래된 순</span>'+(_ACTIVE.length?'<button class="zipbtn" style="margin-left:auto" onclick="zipRetakePending(this)">재시지 ZIP ('+_ACTIVE.length+'명)</button>':'')+'</div>';
-  if(!a.length){ h+='<div class="empty">'+(hidden.length?'표시할 재시 미응시 학생이 없습니다. (숨김 '+hidden.length+'명)':'2주 이내 재시 미응시 학생이 없습니다.')+'</div>'; }
-  else{ h+='<div class="muted-note">정시(또는 재시) 미통과 후 다음 재시를 아직 보지 않은 학생입니다. 토요일 수업 전에 확인하세요. 안내를 보낸 학생은 행 오른쪽 <b>안내함 · 숨김</b> 버튼으로 이 페이지에서만 감출 수 있습니다.</div>'; h+=a.map(rowHTML).join(''); }
+  if(!a.length){ h+='<div class="empty">2주 이내 재시 미응시 학생이 없습니다.</div>'; }
+  else{ h+='<div class="muted-note">첫 응시(또는 재시) 미통과 후 다음 재시를 아직 보지 않은 학생입니다. 토요일 수업 전에 확인하세요. 문자를 복사하면 <b>보낸 표시</b>가 시트에 남아(어느 기기에서나 같습니다) 그 줄은 흐려져 아래로 내려갑니다. 빨간 딱지는 손을 내밀어야 할 신호입니다(찍기 구간 · 연달아 응시 · 한쪽 답).</div>'; h+=a.map(rowHTML).join(''); }
 
-  if(hidden.length){
-    h+='<div class="hidwrap"><details><summary>안내 완료로 숨긴 학생 '+hidden.length+'명 ▾ <span style="font-weight:600">(이 브라우저에서만 적용)</span></summary>'
-      +'<div class="muted-note">안내 발송 후 숨긴 학생입니다. 서버 데이터에는 영향이 없고 이 페이지 목록에서만 빠집니다. 해당 재시를 응시하면 자동으로 정리되고, 다음 회차에 다시 미응시하면 새 항목으로 다시 나타납니다.</div>'
-      +hidden.map(hidRowHTML).join('')
-      +'<button class="btn" style="width:100%;margin-top:2px" onclick="unhideAll()">모두 복원</button>'
-      +'</details></div>';
+  if(bl.length){
+    /* 학생마다 한 통 — 여러 회차가 밀렸으면 한 문자에 모은다. */
+    var by={}; bl.forEach(function(p){ var k=p.studentKey+'#'+p.course; (by[k]||(by[k]=[])).push(p); });
+    h+='<div class="sec-h">재원생 · 밀린 재시 <span class="tag">'+bl.length+'</span><span style="font-weight:600;color:var(--muted);font-size:13px">· 2주 넘음 · 명단에 있는 학생</span></div>'
+      +'<div class="muted-note">2주가 지나 예전에는 «이탈 추정» 으로 접히던 줄 가운데, 명단에 지금 있는 학생 몫입니다. 통과할 때까지 재시가 원칙이라 따로 세웁니다. 학생당 한 통으로 가장 오래된 회차부터 하나씩 하자고 안내합니다.</div>';
+    Object.keys(by).forEach(function(k){
+      var ps=by[k].slice().sort(function(x,y){ return Number(x.round)-Number(y.round); }), p0=ps[0];
+      h+='<div class="row warn"><div class="rinfo"><div class="rname">'+esc(p0.name)+'</div><div class="rsub">'+esc(p0.school||'')+'</div>'
+        +'<div class="rwhat"><b>'+(COURSE[p0.course]||esc(p0.course))+' '+ps.map(function(p){ return esc(p.round)+'회'; }).join(' · ')+'</b> 재시 남음 · 가장 오래된 것 '+ps[ps.length-1].days+'일 → 가장 최근 '+ps[0].days+'일</div>'
+        +sentHTML('pend', p0.name, p0.course, p0.round)
+        +'<div class="copygrp" data-kind="rtback" data-name="'+escAttr(p0.name)+'" data-course="'+escAttr(p0.course)+'" data-rounds="'+escAttr(ps.map(function(p){return p.round;}).join(','))+'" data-link="'+escAttr(p0.reportLink||'')+'">'
+        +'<button class="copybtn s1" data-orig="밀린 재시 안내 복사" onclick="copyShare(this)">밀린 재시 안내 복사</button></div>'
+        +'</div></div>';
+    });
   }
 
   /* 「왜 재시지?」가 나오는 자리가 바로 위다. 답이 «학교 표기가 갈렸다» 일 때
@@ -930,7 +1047,7 @@ function render(P, ABS, absFail, PASS, MERGE){
 
   if(s.length){
     h+='<div class="stale"><details><summary>장기 미응시 · 이탈 추정 ('+s.length+'명, 알람 제외) ▾</summary>'
-      +'<div class="muted-note">2주 이상 같은 시험의 재시를 보지 않은 학생입니다. 학원을 그만둔 경우가 섞일 수 있어 자동 알람에서는 제외합니다. 복귀가 확인되면 다시 응시하면 활성으로 돌아옵니다.</div>'
+      +'<div class="muted-note">2주 이상 같은 시험의 재시를 보지 않았고 <b>지금 명단에 없는</b> 학생입니다. 학원을 그만둔 경우가 섞일 수 있어 자동 알람에서는 제외합니다. 명단에 있는 학생 몫은 위 «밀린 재시» 에 따로 있습니다.</div>'
       +s.map(rowHTML).join('')+'</details></div>';
   }
   document.getElementById('app').innerHTML=h;
@@ -990,12 +1107,8 @@ function demoPass(){
    이쪽은 성공 여부를 못 읽는다. 그래도 괜찮다: 못 적혀도 다음에 셸이 시트를
    다시 읽으면 표시가 없을 뿐, 문자는 이미 복사돼 있다(잃는 것이 없다). */
 function markSent(d){
-  try{
-    return fetch(STATUS_URL, { method:'POST', mode:'no-cors',
-      headers:{ 'Content-Type':'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action:'marksent', kind:d.kind, name:d.name,
-                             course:d.course, round:d.round, off:!!d.off }) });
-  }catch(e){ return Promise.resolve(); }
+  /* 답을 읽는다 — 관리 열쇠가 필요하면(needToken) 한 번 묻고 다시 보낸다. 셸이 부를 때도 같다. */
+  return postJSON({ action:'marksent', kind:d.kind, name:d.name, course:d.course, round:d.round, stage:d.stage||'', off:!!d.off });
 }
 function unmarkSent(d){ return markSent({ kind:d.kind, name:d.name, course:d.course, round:d.round, off:true }); }
 
@@ -1003,13 +1116,7 @@ function unmarkSent(d){ return markSent({ kind:d.kind, name:d.name, course:d.cou
    지우는 것이 아니라 미루는 것이므로, 못 적혀도 잃는 것은 없다 —
    다음에 열면 그 줄이 그대로 목록에 있을 뿐이다. */
 function snoozeStu(d){
-  try{
-    return fetch(STATUS_URL, { method:'POST', mode:'no-cors',
-      headers:{ 'Content-Type':'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action:'snooze', kind:d.kind, name:d.name,
-                             course:d.course, round:d.round,
-                             until:d.until||'', off:!!d.off }) });
-  }catch(e){ return Promise.resolve(); }
+  return postJSON({ action:'snooze', kind:d.kind, name:d.name, course:d.course, round:d.round, until:d.until||'', off:!!d.off });
 }
 
 function fetchJSON_(url, tries){
@@ -1038,25 +1145,37 @@ function failBox(why){
 document.addEventListener('click', function(e){
   if(e.target && e.target.id === 'pendRetry') load();
 });
+/* 여섯 창구를 **한 번에** 묻는다(묶음 창구 · 점검 dt-teacher-5). 앱스크립트는 실행을 한 줄로 세워서 여섯 번 따로 물으면
+   여섯 번 줄을 선다. 묶음에서 빠지거나 시간 예산(slow)에 걸린 자리, 묶음을 모르는 옛 배포는 낱개로 다시 묻는다. */
+var WANT=['absentees','pending','passed','mergeplan','roster','sentlog'];
+function bundleGet(tok){
+  return fetchJSON_(STATUS_URL+'?action=bundle&want='+WANT.join(',')+'&token='+tok+'&t='+Date.now(), 2).then(function(b){
+    var parts=(b&&b.parts)||{};
+    return Promise.all(WANT.map(function(w){
+      var x=parts[w];
+      if(x&&x.ok!==false) return x;
+      if(x&&x.error==='auth') return x;
+      return fetchJSON_(STATUS_URL+'?action='+w+'&token='+tok+(w==='passed'?'&days=14':'')+'&t='+Date.now());
+    }));
+  });
+}
+function allGet(){
+  return fetchJSON_(STATUS_URL+'?all=1&token='+encodeURIComponent(admTok())+'&t='+Date.now()).then(function(j){
+    if(j&&j.needToken&&admAsk()) return allGet();
+    return j;
+  });
+}
 function load(){
   if(Q.has('demo')){ render(demo(), demoAbs(), false, demoPass(), demoMerge()); return; }
   document.getElementById('app').innerHTML='<div class="loading">불러오는 중…</div>';
   var tok=encodeURIComponent(admTok());
-  Promise.all([
-    fetchJSON_(STATUS_URL+'?action=absentees&token='+tok+'&ov='+encodeURIComponent(JSON.stringify(absOv()))+'&t='+Date.now()),
-    fetchJSON_(STATUS_URL+'?action=pending&token='+tok+'&t='+Date.now()),
-    /* 통과 목록은 못 받아도 나머지를 막지 않는다 — 급한 것은 독촉 쪽이다. */
-    fetchJSON_(STATUS_URL+'?action=passed&token='+tok+'&days=14&t='+Date.now()),
-    /* 합칠 것이 있는지도 같이 묻는다. 못 받으면 «없다» 가 아니라 «못 물어봤다». */
-    fetchJSON_(STATUS_URL+'?action=mergeplan&token='+tok+'&t='+Date.now()),
-    /* 회차 축 격자에 쓸 두 가지 — 반 명단과 전 기록. 못 받아도 나머지를
-       막지 않는다(격자만 조용히 빠진다). 새 창구를 만들지 않은 까닭은
-       위 GRID 주석에 적어 두었다. */
-    fetchJSON_(STATUS_URL+'?action=roster&token='+tok+'&t='+Date.now()),
-    fetchJSON_(STATUS_URL+'?all=1&token='+tok+'&t='+Date.now())
-  ]).then(function(res){
-    var A=res[0], P=res[1], S=res[2], M=res[3], R=res[4], AL=res[5];
+  Promise.all([bundleGet(tok), allGet()]).then(function(res2){
+    var res=res2[0].concat([res2[1]]);
+    var A=res[0], P=res[1], S=res[2], M=res[3], R=res[4], SL=res[5], AL=res[6];
+    /* 회차 축 격자에 쓸 두 가지 — 반 명단과 전 기록(all=1). 못 받아도 나머지를 막지 않는다(격자만 조용히 빠진다). */
     GRID=(R&&R.ok&&R.classes&&AL&&AL.ok&&AL.rows)?{classes:R.classes, rows:AL.rows}:null;
+    /* 보낸 표시 — 통합 셸과 같은 장부(시트 _안내기록). 못 받으면 표시만 없다. */
+    if(SL&&SL.ok&&SL.sent){ SENT={}; SL.sent.forEach(function(x){ var k=skey(x.kind, x.name, x.course, x.round); var at=String(x.at||'').split(' ')[0]; if(!SENT[k]||x.stage) SENT[k]={ stage:x.stage||'', at:at }; }); }
     if((A&&A.error==='auth')||(P&&P.error==='auth')){ admReset(); document.getElementById('app').innerHTML='<div class="err">관리자 코드가 올바르지 않습니다. 페이지를 새로고침한 뒤 다시 입력해 주세요.</div>'; return; }
     if(!P||!P.ok||!P.pending){ document.getElementById('app').innerHTML=failBox(); return; }
     render(P.pending, (A&&A.ok&&A.absentees)?A.absentees:null, !(A&&A.ok), (S&&S.ok&&S.passed)?S.passed:null,

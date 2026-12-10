@@ -258,19 +258,26 @@ async function assertNoOverflow(page, label) {
     assert(/복사됨/.test(okr.label) && okr.prompts === 0 && okr.tas === before, '복사가 됐는데 «복사됨» 이 아니거나 창을 띄웠다: ' + JSON.stringify(okr));
   });
 
-  /* ── 5. 미응시 현황: 안내 완료 숨김 → 새로고침 유지 → 복원 ── */
-  await test('pending · 숨김/복원 흐름', async page => {
-    const url = BASE + 'pending.html?demo';
-    await page.goto(url); await page.waitForTimeout(500);
+  /* ── 5. 미응시 현황: 보낸 표시는 **시트에**(_안내기록 · 단계까지) ──
+     예전에는 «안내함 · 숨김» 이 이 브라우저에만 남았고(dt_pending_hide_v1), 이 화면을 바로 열어 복사하면 시트에 아무것도
+     안 적혔다(점검 dt-teacher-5). 이제 복사하면 marksent(단계 포함)를 부르고, 그 줄에 «보냄» 이 붙는다(숨기지 않는다). */
+  await test('pending · 복사하면 보낸 표시(단계)가 시트로 간다 · 따로 보냄/취소', async page => {
+    const posts = [];
+    await page.route('**/macros/s/**', route => {
+      const r = route.request();
+      if (r.method() === 'POST') { try { posts.push(JSON.parse(r.postData() || '{}')); } catch (e) {} }
+      return route.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' });
+    });
+    await page.goto(BASE + 'pending.html?demo'); await page.waitForTimeout(500);
     const before = await page.$$eval('.row', r => r.length);
-    await page.click('.row .hidebtn'); await page.waitForTimeout(250);
-    assert(await page.$$eval('.row', r => r.length) === before - 1, '숨김 후 행 수 불일치');
-    await page.goto(url); await page.waitForTimeout(500);               // 새로고침 유지
-    assert(await page.$$eval('.row', r => r.length) === before - 1, '새로고침 후 숨김 미유지');
-    await page.click('.hidwrap summary');
-    await page.click('.hidwrap .unhidebtn'); await page.waitForTimeout(250);
-    assert(await page.$$eval('.row', r => r.length) === before, '복원 후 행 수 불일치');
-  });
+    await page.click('.row .copybtn.s2'); await page.waitForTimeout(400);
+    const m = posts.filter(p => p.action === 'marksent')[0];
+    assert(m && m.kind === 'pend' && m.stage === '2단계' && m.name && m.round, '복사해도 보낸 표시를 안 보낸다: ' + JSON.stringify(posts));
+    assert(/보냄/.test(await page.$eval('.row .sentslot', e => e.textContent)), '줄에 «보냄» 이 안 붙었다');
+    assert(await page.$$eval('.row', r => r.length) === before, '보낸 줄을 숨겼다(숨기지 않고 표시만 한다)');
+    await page.click('.row .hidebtn'); await page.waitForTimeout(400);   // 같은 줄의 «보냄 취소»
+    assert(posts.some(p => p.action === 'marksent' && p.off === true), '보냄 취소가 off 로 안 간다');
+  }, { clipboard: true });
 
   /* ── 5-2. 「같은 사람으로 처리해 줘」 ────────────────────────────────
      합치는 함수는 오래전부터 있었지만 **스크립트 편집기에서만** 부를 수 있었다.
@@ -297,7 +304,11 @@ async function assertNoOverflow(page, label) {
       if (r.method() === 'POST') { try { posted = JSON.parse(r.postData() || '{}'); } catch (e) { posted = {}; } }
       return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
     });
+    /* 누르기 전에 한 번 묻는다(학생키와 리포트 주소가 걸린 일 · 점검 dt-teacher-9). 확인하면 부른다. */
+    let asked = 0;
+    page.on('dialog', () => { asked++; });           // 받아 주는 것은 공통 처리기(d.accept)가 한다
     await page.click('#mgGo'); await page.waitForTimeout(600);
+    assert(asked === 1, '합치기 전에 묻지 않는다');
     assert(posted && posted.action === 'merge', '눌러도 합치라고 안 한다: ' + JSON.stringify(posted));
     await assertNoOverflow(page, 'pending-merge');
   });
@@ -2214,7 +2225,8 @@ async function assertNoOverflow(page, label) {
         return gs.slice(at, j);
       }
       const body = ['saltList_', 'pubIdS_', 'tokenForS_', 'pubMatch_', 'tokenOk_'].map(grab).join('\n');
-      const make = new Function('SALT', body + '\nfunction linkSalt_(){ return SALT; }\n' +
+      /* 빈 씨앗으로 열리면 서버가 그 횟수를 센다(emptySaltHit_ · 점검 security-4). 여기서는 세는 것은 흉내만 둔다. */
+      const make = new Function('SALT', body + '\nfunction linkSalt_(){ return SALT; }\nfunction emptySaltHit_(){}\n' +
         'return { pubIdS_: pubIdS_, tokenForS_: tokenForS_, pubMatch_: pubMatch_, tokenOk_: tokenOk_ };');
       const SALT = 'chemistreal::s4lt::9f3Kq2026';
       const S = make(SALT);
