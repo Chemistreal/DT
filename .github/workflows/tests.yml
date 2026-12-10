@@ -31,7 +31,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: 같은 줄 수 4파일 연속 · 백업 묵음
+        if: ${{ !cancelled() }}
         run: python3 tools/backup_guard.py --check
+      # 판 끝 — 무엇이 몇 개 깨졌는지 실행 요약 맨 위에 적는다(판정은 안 한다 · tools/ci_steps.py).
+      - name: 결과 요약
+        if: ${{ always() }}
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/ci_steps.py --summary
 
   e2e:
     runs-on: ubuntu-latest
@@ -39,6 +47,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
+        if: ${{ !cancelled() }}
         with:
           node-version: 20
       # 통합 셸(exam/hub.html)이 이 목록을 읽어 자료 탭을 그린다. 파일이 늘었는데
@@ -50,9 +59,17 @@ jobs:
       #   "재는 것과 막는 것은 다르다" 의 한 칸 앞 — **돌 수 있는 것과 걸어 둔 것은
       #   다르다.** 이 자를 맨 앞에 둬서 그것부터 본다.
       - name: CI 가 부르는 자가 여기서 돌 수 있다
+        if: ${{ !cancelled() }}
         timeout-minutes: 5
         run: python3 tools/ci_deps.py --check
+      # 앞 걸음이 실패하면 뒤 걸음이 통째로 건너뛰어진다 — exam 에서 석 달 동안 88개가 그랬다.
+      # 새 걸음에 if: ${{ !cancelled() }} 가 빠지면 여기서 걸린다(tools/ci_steps.py · 세 저장소 같은 자).
+      - name: 앞 걸음이 실패해도 뒤 걸음이 끝까지 돈다
+        if: ${{ !cancelled() }}
+        timeout-minutes: 2
+        run: python3 tools/ci_steps.py --check
       - name: 자료 목록이 실제 파일과 일치
+        if: ${{ !cancelled() }}
         run: python3 tools/gen_materials.py --check
       # 해설지 HTML(haeseol_*)과 회차 JSON 은 같은 문항을 두 곳에 적어 둔 것이다.
       # 재어 보니 92문항의 해설이 서로 달랐다(2026-09-11) — JSON 의 해설을 문장으로
@@ -60,39 +77,47 @@ jobs:
       # JSON 을 보여 준다(HTML 을 고치면 tools/haeseol_pdf.js 로 PDF 도 다시 찍는다).
       # 화학Ⅱ 1·2회는 문항 세트가 통째로 뒤바뀌어 있어(선생님 확인 대기) 세기만 한다.
       - name: 해설지 HTML 이 회차 JSON 과 같은 말을 한다
+        if: ${{ !cancelled() }}
         run: python3 tools/haeseol_sync.py --check
       # 문제지 HTML 은 아무도 안 쟀다 — 화학Ⅱ 1·2회 문항이 통째로 뒤바뀌고 «M&#x₂₇;V&#x₂₇;» 가 찍혀 있었다(2026-10-11).
       - name: 문제지 HTML 이 회차 JSON 과 같은 말을 한다
+        if: ${{ !cancelled() }}
         run: python3 tools/munje_sync.py --check
       # 강의가 없는 주제를 세어 보여 주는 장. 안 걸어 두면 자료가 바뀌어도
       # 장이 옛말을 하고, 그걸 아무도 모른다 — 걸지 않은 자는 없는 자와 같다.
       - name: 강의 없는 주제 목록이 자료와 일치
+        if: ${{ !cancelled() }}
         run: python3 tools/gen_lecture_gap.py --check
       # 심화 도전은 **과목 접두만** 보고 문제를 뽑았다 — 회차를 아예 안 봤다.
       # 화학Ⅰ 1회를 막 통과한 학생에게 후보 54개념 중 44개(81%)가 18회까지
       # 가야 배우는 것이었다(2026-08-15). 이제 «개념이 몇 회차에 처음 나오나»
       # 표를 회차 파일에서 만들어 걸러 낸다. 손으로 적으면 반드시 어긋난다.
       - name: 심화 회차 표가 회차 파일과 일치
+        if: ${{ !cancelled() }}
         run: python3 tools/challenge_scope.py --check
       # 심화 문제은행도 손으로 박힌 상수였다 — 140개념 480문장이 전부 이미 있는
       # 문장이었고 그중 lvl3(심화)은 15%, 빈 개념이 20개였다(2026-09-11). 이제
       # 회차 파일의 lvl3 문항에서 만든다. 손으로 고르면 회차가 늘어도 아무도 안 고른다.
       - name: 심화 문제은행이 회차 파일(lvl3)과 일치
+        if: ${{ !cancelled() }}
         run: python3 tools/challenge_bank.py --check
       # 성적표의 «다음에 볼 것»은 회차 설계에서 만든 표를 읽는다. 설계가 바뀌었는데
       # 표를 다시 안 만들면 성적표가 옛 계획을 말한다(2026-10-07).
       - name: 화학Ⅰ 심화 학습 계획 표가 설계와 일치
+        if: ${{ !cancelled() }}
         run: python3 tools/plan_ch1s.py --check
       # 자료 화면 132장은 위의 목록이 지킨다. 앱 화면에는 지키는 자가 없어서
       # 주소를 아는 사람만 열 수 있는 장이 여섯 장 떠 있었다(2026-08-10).
       # 셋은 선생님이 지우기로 정했고, 셋은 index.html 에 문을 냈다.
       - name: 모든 화면에 문이 있다
+        if: ${{ !cancelled() }}
         run: python3 tools/page_doors.py --check
       # 같은 물음을 **자료**에는 아무도 안 던지고 있었다. 재어 보니 volumes/ 4권
       # 55MB 와 supplements/ 2종 2.6MB 를 **어느 화면도 안 건다.** 주소를 직접
       # 건네 쓰시는 것일 수도 있어 지우지 않는다 — 지금 상태를 박아 두고
       # **새로 생기는 것**을 잡는다(⚖ A7).
       - name: 모든 자료에 문이 있다
+        if: ${{ !cancelled() }}
         timeout-minutes: 5
         run: python3 tools/asset_doors.py --check
       # "좀 흐린가?" 로는 아무것도 안 고쳐진다. 148장을 매번 기계가 잰다 —
@@ -103,21 +128,25 @@ jobs:
       #   얹어 잼), 아무도 안 보고 있었으니 고쳐지지도 않았다.
       #   재는 것과 막는 것은 다르다. 재면 막는다.
       - name: 화면 전수 검수 (대비 · 글씨 · viewport)
+        if: ${{ !cancelled() }}
         run: python3 tools/audit_pages.py --check
       # 그 자가 다시 거짓말하지 않는지 참·거짓 예시로 본다. 자를 넓히다 보면
       # 눈먼 자가 되기 쉽다 — 넓힌 뒤에도 진짜를 잡는지 여기서 걸린다.
       - name: 자가 참·거짓 예시를 맞힌다
+        if: ${{ !cancelled() }}
         run: python3 tools/lie_check.py --check
       # 성적표가 아이를 어디에 세우는 말을 할 때는 **다음 걸음을 같이** 말해야
       # 한다. 아래 두 칸에는 붙어 있었는데 위 세 칸은 비교로 시작해 비교로
       # 끝났다 — "좋은 소식만 보여 주면 못 믿게 된다" 의 거울상이다.
       - name: 석차 문구가 다음 걸음을 같이 말한다
+        if: ${{ !cancelled() }}
         run: python3 tools/report_msg.py --check
       # report_msg 는 석차 문구 한 갈래만 본다. 화면이 사람에게 하는 말은
       # 18,742개이고 그중 55개가 평가 문장, 3개가 약속 문장이다. 어느 것도
       # 여태 세어진 적이 없었다. 고치지 않고 **줄어드는 것만** 막는다 —
       # 문장이 조용히 사라지면 학생이 읽던 말이 없어진 것이다.
       - name: 사람에게 하는 말이 조용히 사라지지 않았다
+        if: ${{ !cancelled() }}
         run: python3 tools/msg_ledger.py --check --quiet
       # 네 앱이 다 GitHub Pages 로 나가는데 **거기에 한도가 있다는 것을 아무도
       # 안 재고 있었다**(사이트 1GB · 파일 하나 100MB). 이 한도는 벽에 닿아야
@@ -125,26 +154,31 @@ jobs:
       # 그래서 벽이 아니라 **문턱(700MB)** 에서 켠다. 급하면 지우면 안 될 것을
       # 지우게 되므로, 고를 시간이 남아 있을 때 알린다.
       - name: 배포 한도에 여유가 있다
+        if: ${{ !cancelled() }}
         run: python3 tools/pages_budget.py --check
       # 네 앱이 같은 학생을 다루는데 이름을 맞춰 보는 방식이 갈려 있다.
       # 정하기 전까지 세기만 하고 조용하다.
       - name: 학생 이름을 맞춰 보는 규칙이 정한 대로다
+        if: ${{ !cancelled() }}
         run: python3 tools/name_key.py --check
       # 이 앱은 '브라우저를 비워도 아무것도 안 잃는다' 는 성질 위에 서 있다 —
       # 성적·명단은 시트에 있고 여기엔 취향만 남는다. 그 성질은 적어 두지
       # 않으면 조용히 깨진다. 통합 셸이 다섯 칸을 적어 두고 지키는 것과 같다.
       - name: 이 브라우저에 남기는 칸이 적어 둔 것뿐이다
+        if: ${{ !cancelled() }}
         run: python3 tools/store_ledger.py --check
       # 낭독기는 이름 없는 입력칸을 그냥 '편집' 이라고 읽는다 — 열 칸이
       # 나란히 있으면 열 번 다 '편집' 이다. 눈에 보이는 <label> 이 이미
       # 있는데 이어지지 않은 자리는 사람 판단 없이 이어 줄 수 있다.
       - name: 입력칸에 이름이 붙어 있다
+        if: ${{ !cancelled() }}
         run: python3 tools/input_labels.py --check
       # kmchc/분석_v2.html 은 표 머리에 `scope="col"` 을 붙이던 손질이 큰따옴표로
       # 묶인 글자열 **안쪽**에 큰따옴표를 넣는 바람에, 화면을 열면 자바스크립트가
       # 첫 줄에서 죽어 통째로 아무 일도 안 했다. 파일만 보면 멀쩡했고 검사도 다
       # 통과했다 — 아무도 그 화면을 안 열어 봤기 때문이다. 이제 기계가 연다.
       - name: 화면 안 자바스크립트가 안 깨졌다
+        if: ${{ !cancelled() }}
         run: python3 tools/js_syntax.py --check
       # 성적표(report.html)·응시(exam.html)는 chemengine.js 를 <script src> 로 (chemistreal_app.html 은 2026-12-10 에 넘김 장이 됐다)
       # 부르지 않고 베껴 넣어 둔다(한 파일로 열려야 해서). 2026-09-11 까지 사본은 옛 판이었고,
@@ -154,28 +188,33 @@ jobs:
       # 전역이 생기는지 (3) 호출부 이름이 api 에 있는지 (4) 서버(apps-script.gs)의 오개념 대표 이름
       # 표가 같고 세 곳이 다 그 표로 집계하는지 본다. 엔진은 chemengine.js 에서만 고치고 --write 로 넣는다.
       - name: 화면 안 엔진 사본(성적표·응시)이 chemengine.js 와 같고, 서버와 같은 규칙으로 센다
+        if: ${{ !cancelled() }}
         run: python3 tools/engine_sync.py --check --quiet
       # 「반복해서 막히는 곳」(고질)은 2026-09-28 부터 «물은 회차 3회 이상 · 그중 절반 이상 틀림» 이다
       # (선생님 결정). «물었다» 를 세는 표(ROUND_MIS)는 회차 파일에서 만들어 chemengine.js 와 서버
       # apps-script.gs 에 넣어 둔다 — 서버에는 회차 파일이 없다. 회차 파일이 바뀌었는데 표가 그대로면
       # 분모가 틀려 고질이 조용히 늘거나 준다. 두 파일의 문턱 두 수가 같은지도 본다.
       - name: 고질 분모 표(ROUND_MIS)가 회차 파일과 같다
+        if: ${{ !cancelled() }}
         run: python3 tools/gen_round_mis.py --check
       # 화학1 심화반 정시 10회(courses/ch1s/). 칸마다 설계표(design.json)의 개념·난이도·정답과
       # 같아야 하고, 복습 재출제 칸은 원래 회차 문장과 글자까지 같아야 한다. 한쪽만 고치면
       # 채점과 복습 설계가 조용히 갈라진다.
       - name: 화학1 심화 회차 파일이 설계표와 맞다
+        if: ${{ !cancelled() }}
         run: python3 courses/ch1s/build_rounds.py --check
       # 화학Ⅱ 은행 CH2-179 «반응물 결합 에너지 합이 생성물보다 크면 발열» 이 O 로 들어 있었다(반대가 맞다).
       # 같은 문장이 재시 묶음에서는 X, 종이 재시 답 키(versions/)에서는 O 였고, «…크면 흡열» 도 O 였다(2026-12-10 점검).
       # 같은 문장은 어디서나 같은 답 · 반의어만 바꾼 두 문장이 둘 다 O 가 아님을 본다. 한 시험지 안 «답만 반대인
       # 닮은 짝» 과 «한 회차 한 오개념 13문항 이상» 은 지금 수를 박아 두고 늘어날 때만 막는다.
       - name: 문장 자료가 스스로 모순되지 않는다
+        if: ${{ !cancelled() }}
         run: python3 tools/stmt_lint.py --check
       # 누적 시험의 복습 칸이 개념이 아니라 **같은 문장**을 다시 묻는다(PV=nRT 문장이 화학Ⅱ 18회 중 17회).
       # 아직 안 친 회차의 «앞에서 두 번 넘게 나온 문장» 칸 수를 박아 두고 늘 때만 막는다. 바꿀 짝 후보는
       # docs/재출제-후보.md(--write) — 선생님이 고른 짝만 회차 파일에 싣는다(2026-12-10 점검 dt-content-3 · dt-data-8).
       - name: 아직 안 친 회차에 «같은 문장 세 번째» 칸이 늘지 않는다
+        if: ${{ !cancelled() }}
         run: python3 tools/repeat_pick.py --check
       # 이 저장소는 공개이고 Pages 로 그대로 열린다. 그런데 roster.html 의
       # 「기본 명단」과 apps-script.gs 의 초기화 함수에 실제 학생 여든한 명의
@@ -184,6 +223,7 @@ jobs:
       # 자료는 아무도 다시 안 본다 — 그래서 기계가 본다.
       # 이름은 해시로만 적혀 있어 검사 도구 자체가 유출이 되지 않는다.
       - name: 공개 저장소에 학생 실명이 없다
+        if: ${{ !cancelled() }}
         run: python3 tools/name_guard.py --check
       # 팔레트가 24장에 따로 적혀 있었고 값이 갈라져 있었다(--line 8가지 ·
       # --ink 7가지 · --brass 5가지). 한 곳에서 찍어 넣고 어긋난 장을 막는다.
@@ -191,16 +231,19 @@ jobs:
       #   밝은 화면용 먹색을 씌우자 1.14:1(아무것도 안 보임)이 됐다. 밝기가
       #   크게 다른 이름표는 그 화면 것을 그대로 둔다.
       - name: 모든 화면이 같은 옷을 입고 있다
+        if: ${{ !cancelled() }}
         run: python3 tools/theme.py --check
       # 오답 개념 클리닉의 「강의 보기」가 가리키는 곳. 강의는 다른 저장소(exam)에
       # 있어 파일을 여기서 확인할 수 없다 — 베껴 둔 목록과 대조하고, 회차 자료의
       # 오개념이 표에서 조용히 빠지지 않았는지 본다.
       - name: 오개념이 개념강의로 이어진다
+        if: ${{ !cancelled() }}
         run: python3 tools/lec_link.py --check || echo "::warning title=개념강의 배선 미완::오개념→강의 표(concept-lecture-dt.json)가 아직 안 채워졌습니다."
       # 「다음 단계 · 한 겹 더」 는 CORE 의 첫 문장을 잘라 낸 나머지를 보여 주고 있었다 — 같은 설명의
       # 뒷부분이지 한 겹 더가 아니다. 이제 따로 쓴 글(appdata/deep_notes.json)을 성적표에 베껴 넣는다
       # (선생님 결정 2026-09-28). json 을 고치고 --write 를 잊으면 화면은 옛 글을 말한다.
       - name: 「한 겹 더」 글이 deep_notes.json 과 같다
+        if: ${{ !cancelled() }}
         run: python3 tools/deep_notes.py --check
       # 색 이름표만 재면 겹쳐 깔린 그림을 못 본다. 화면을 찍어 화소를 읽는다.
       # 브라우저는 인쇄할 때 배경을 기본으로 안 찍는다. 그래서 어두운 띠 위의
@@ -208,6 +251,7 @@ jobs:
       # 문제지 지시문 46장('다음 물음에 답하시오' 가 통째로), 해설지 절 띠 35장.
       # 화면으로 보면 멀쩡해서 아무도 몰랐다.
       - name: 종이에서 사라지는 자리가 없다
+        if: ${{ !cancelled() }}
         run: python3 tools/print_ink.py --check
       # 브라우저는 바깥 stylesheet 를 만나면 **그리기를 멈추고 기다린다.**
       # 구글 글꼴·Pretendard 가 늦거나 안 닿으면 화면은 아무것도 없는 흰 종이다.
@@ -215,28 +259,35 @@ jobs:
       # index.html 셋 다 **첫 그림이 아예 없었다** — 60초를 기다려도.
       # 고친 뒤 0.6초 · 0.3초 · 2.3초.
       - name: 바깥 글꼴이 첫 화면을 막지 않는다
+        if: ${{ !cancelled() }}
         run: python3 tools/font_block.py --check
       # 성적표 링크는 **암호를 묻지 않는다**(선생님 결정). 그러면 남는 보호막은
       # 주소를 남이 모른다는 것 하나뿐이라, 그 주소가 검색에 잡히면 보호막이
       # 통째로 사라진다 — 아이 이름·점수·등수가 검색되는 것이다.
       # 개인 성적이 뜨는 화면만 골라 막는다(대문·자료 화면은 그대로).
       - name: 개인 성적 화면이 검색에 열려 있지 않다
+        if: ${{ !cancelled() }}
         run: python3 tools/noindex.py --check
       - name: Install playwright
+        if: ${{ !cancelled() }}
         run: npm install --prefix tests
       - name: Install chromium
+        if: ${{ !cancelled() }}
         run: npx --prefix tests playwright install --with-deps chromium
       # 앱스크립트 행동 검사. 여태 CI 에 안 걸려 있어서 기대값이 코드와 어긋난 채
       # 오래 굳어 있었다(옛 링크 형식·무토큰 조회). 만들어 놓고 안 돌리면 없는 것과 같다.
       - name: 앱스크립트 행동 (인증 · JSONP · 저장)
+        if: ${{ !cancelled() }}
         run: node tests/test_gs.js
       # 진짜 시트처럼 구는 흉내(격자 · 크기 · 잠금 · 서식)로 운영 길을 본다 — 저장 실패 기록 · 잠금 · 머리줄 ·
       # 문자발송 탭 · 병합 겹침 · 링크 별칭 · 관리 열쇠 스위치 · 미응시 속도. 끝에 «삼켜진 예외 0건» 을 본다.
       - name: 앱스크립트 운영 (실패 기록 · 잠금 · 병합 · 열쇠 · 미응시)
+        if: ${{ !cancelled() }}
         run: node tests/test_gs_ops.js
       # 성적표 서술형 연습 은행 — 화면과 같은 대조 함수(essay.js)로 핵심 낱말이 모범 답안에 있고
       # 질문에는 없는지, 형식·first_round 가 맞는지 본다. 은행 문구를 손으로 고친 뒤 대조가 조용히 망가지지 않게.
       - name: 서술형 은행 (핵심 낱말 대조 · 형식)
+        if: ${{ !cancelled() }}
         run: node tests/essay_bank.js
       # 규칙이 '있다' 는 것과 '종이에서 읽힌다' 는 것은 다르다. 실제 브라우저에
       # 인쇄 매체를 씌워 본다. 화면 매체에서는 원래대로인지도 같이 본다 —
@@ -246,18 +297,22 @@ jobs:
       #   그래서 판마다 빨간불이었다. 브라우저가 필요한 검사는 설치 뒤에 둔다.
       #   NODE_PATH 도 같이 준다 — 없으면 playwright 를 못 찾는다.
       - name: 휴대폰 폭에서 화면이 옆으로 밀리지 않는다
+        if: ${{ !cancelled() }}
         run: NODE_PATH=tests/node_modules REQUIRE_BROWSER=1 node tests/narrow.js
       # ⚠ 이 단계는 **playwright 설치보다 앞**에 있었다(2026-08-10 에 찾음).
       #   그러면 자가 '건너뜀' 으로 조용히 0 을 내고 지나간다 — 그림 위 글씨를
       #   여태 아무도 안 재고 있었다는 뜻이다. 건너뛴 것은 초록으로 세지 않는다.
       - name: 그림 위에서도 글씨가 읽힌다 (실제 브라우저)
+        if: ${{ !cancelled() }}
         run: NODE_PATH=tests/node_modules REQUIRE_BROWSER=1 node tests/theme.js
       - name: 종이에서 읽힌다 (실제 브라우저)
+        if: ${{ !cancelled() }}
         run: NODE_PATH=tests/node_modules REQUIRE_BROWSER=1 node tests/print-ink.js
       # 규칙이 '있다' 는 것과 '실제로 안 기다린다' 는 것은 다르다. 글꼴 창구가
       # 아예 대답하지 않는 망을 만들어 첫 그림을 재고, 대답하는 망에서는 글꼴이
       # 그대로 오는지도 본다 — 빠르기만 재면 '글꼴을 빼는 것' 이 만점이다.
       - name: 글꼴 창구가 죽어도 학부모 성적표가 뜬다
+        if: ${{ !cancelled() }}
         run: NODE_PATH=tests/node_modules REQUIRE_BROWSER=1 node tests/first-paint.js
       # 선생님이 정하신 것(2026-08-11) — "인쇄규칙하지말고 워드파일로
       # 다운받을수있게 exam스타일로". 학부모가 남겨 두는 것은 종이가 아니라
@@ -266,6 +321,7 @@ jobs:
       #   한 줄씩 맞춰 본다.** 이 자를 만들면서 정답률을 거꾸로 적어, 88점으로
       #   통과한 학생의 단원이 종이에서 0% 로 찍혔다 — 둘 다 그럴듯해 보였다.
       - name: 성적표 Word 가 화면과 같은 말을 한다
+        if: ${{ !cancelled() }}
         run: NODE_PATH=tests/node_modules REQUIRE_BROWSER=1 node tests/docx-report.js
       # 제출 → 리포트로 데려가는 자리(선생님 요청 2026-08-14). 여기서 재는 것은
       # «5초 뒤 넘어가나» 가 아니라 **저장이 확인되기 전에는 안 넘어가나** 다.
@@ -273,21 +329,26 @@ jobs:
       # 넘어가 버리면 학생은 리포트에서 «이번 회차가 없네?» 를 보고 시험을
       # 다시 본다. 재시인 학생에게 안내가 뜨는지도 같이 본다.
       - name: 제출하면 리포트로 데려간다 (저장이 확인된 뒤에)
+        if: ${{ !cancelled() }}
         run: NODE_PATH=tests/node_modules REQUIRE_BROWSER=1 node tests/handoff.js
       # 재시 «전부 O» 통과(2026-12-10 점검): 재시 정답의 O 가 60~70%라 아무것도 모르고 O 만 눌러도 56개 회차가 다 통과했다.
       # 반반 규칙(켜는 날 이후 첫 응시분부터)과, 재시 저장이 «다시 읽어 확인한 뒤에만 저장됨» 인지 · 다시 들어오면
       # 보내지 못한 결과를 먼저 보내는지 · 게이트가 첫 오답에 정답을 안 보여 주는지 · 새로고침 뒤 이어 풀기를 본다.
       - name: 재시는 찍어서 통과하지 못하고, 저장은 확인된 뒤에만 «저장됨»
+        if: ${{ !cancelled() }}
         run: NODE_PATH=tests/node_modules REQUIRE_BROWSER=1 node tests/retake_flow.js
       # 「화학1 돌아보기」 진단 보고서 — 판정·짝짓기·쪽 나눔·금지 낱말(상·등수)을
       #   가상 학생 넷으로 실제 브라우저에서 그려 본다.
       - name: 돌아보기 진단 보고서가 그려진다 (실제 브라우저)
+        if: ${{ !cancelled() }}
         run: NODE_PATH=tests/node_modules REQUIRE_BROWSER=1 node tests/survey_print.js
       # 돌아보기 진단 보고서 Word — 화면과 같은 숫자 · 금지 낱말 · 회차는 학생이 실제로 본 수.
       #   soffice 가 없으면 PDF 쪽 검사만 건너뛴다(만들기·숫자·낱말 검사는 돈다).
       - name: 돌아보기 진단 보고서 Word 가 화면과 같은 말을 한다
+        if: ${{ !cancelled() }}
         run: NODE_PATH=tests/node_modules REQUIRE_BROWSER=1 node tests/survey_docx.js
       - name: Run regression suite
+        if: ${{ !cancelled() }}
         run: NODE_PATH=tests/node_modules node tests/run.js
       - name: Upload failure screenshots
         if: failure()
@@ -296,3 +357,10 @@ jobs:
           name: fail-screenshots
           path: tests/fail-*.png
           if-no-files-found: ignore
+      # 판 끝 — 무엇이 몇 개 깨졌는지 실행 요약 맨 위에 적는다(판정은 안 한다 · tools/ci_steps.py).
+      - name: 결과 요약
+        if: ${{ always() }}
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/ci_steps.py --summary
