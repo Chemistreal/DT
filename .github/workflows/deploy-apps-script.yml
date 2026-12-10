@@ -1,5 +1,17 @@
 # apps-script.gs가 main에 머지되면 Google Apps Script에 자동 반영 + 같은 URL로 재배포.
 # 최초 1회 설정 방법은 저장소 루트의 AUTODEPLOY.md 참고.
+#
+# ── 2026-12-10: 배포 앞에 문을 둘 두었다(exam 저장소 2026-09-07 과 같다 · 점검 dt-server-11) ──────
+# 여태 이 워크플로는 main 에 .gs 가 올라가기만 하면 **검사도 안 보고 곧바로** 운영 서버를 갈아치웠다.
+# 그 서버는 학생 성적 시트를 읽고 쓴다. test_gs.js 가 빨간불이어도 배포는 나갔다.
+#
+#   문 하나 — 서버 검사(node tests/test_gs.js · test_gs_ops.js)가 통과해야 배포로 넘어간다.
+#   문 둘 — `environment: production`. 저장소 설정에서 그 환경에 검토자를 한 명 넣으면 배포 직전에
+#            사람이 눌러야 나간다. **안 넣으면 지금 그대로 자동으로 나간다** — 켜는 시점은 선생님이 고르신다
+#            (설정 → Environments → production → Required reviewers).
+#
+# 서버가 어느 판인지도 알 길이 없었다. 이제 배포할 때 커밋 번호를 BUILD 에 넣고, 배포 뒤 ?action=ping 으로
+# 같은 번호가 돌아오는지 본다(다르면 경고만 — 배포를 되돌리지는 않는다). 되돌리는 법은 AUTODEPLOY.md.
 name: Apps Script 자동 배포
 
 on:
@@ -9,8 +21,28 @@ on:
   workflow_dispatch:
 
 jobs:
-  deploy:
+  # 서버가 성한지부터 본다. 여기서 걸리면 배포는 아예 안 돈다.
+  # ⚠ 작업 ID 는 영문·숫자·_·- 만 된다(exam 에서 한글 ID 로 워크플로 전체가 두 달 넘게 무효였다). 한글은 name: 에만.
+  check:
+    name: 검사
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: 서버 검사 (앱스크립트 흉내)
+        run: |
+          node tests/test_gs.js
+          node tests/test_gs_ops.js
+      - name: 서버 안의 표가 회차 파일과 같다 (ROUND_MIS)
+        run: python3 tools/gen_round_mis.py --check
+
+  deploy:
+    needs: check
+    runs-on: ubuntu-latest
+    # 이 환경에 검토자를 넣기 전까지는 예전처럼 바로 나간다.
+    environment: production
     steps:
       - uses: actions/checkout@v4
 
@@ -62,6 +94,9 @@ jobs:
           clasp pull                     # 기존 매니페스트(appsscript.json) 보존
           find gas -name '*.js' -delete  # 기존 코드 파일 제거(매니페스트는 유지)
           cp apps-script.gs gas/apps-script.js
+          # 판 표시: 저장소의 BUILD 는 늘 'dev' 이고, 배포하는 사본에만 커밋 번호를 넣는다(?action=ping 이 돌려준다).
+          sed -i "s/^var BUILD = 'dev';/var BUILD = '${GITHUB_SHA::7}';/" gas/apps-script.js
+          grep -q "^var BUILD = '${GITHUB_SHA::7}';" gas/apps-script.js || echo "::warning title=판 표시 안 됨::BUILD 줄을 못 찾아 커밋 번호를 넣지 못했습니다"
           clasp push -f
 
       - name: 재배포 (같은 URL 유지)
@@ -71,3 +106,20 @@ jobs:
         run: |
           clasp deploy -i "$GAS_DEPLOYMENT_ID" -d "auto-deploy $GITHUB_SHA"
           echo "::notice::Apps Script 재배포 완료 — 웹앱 URL은 그대로 유지됩니다."
+
+      # 배포가 정말 그 판으로 바뀌었나. 학생 이름·점수는 안 오는 창구(ping)다. 다르면 경고만 남긴다.
+      - name: 배포된 판 확인 (ping)
+        if: steps.check.outputs.ready == 'true'
+        continue-on-error: true
+        env:
+          GAS_DEPLOYMENT_ID: ${{ secrets.GAS_DEPLOYMENT_ID }}
+        run: |
+          sleep 20
+          got=$(curl -sL --max-time 60 "https://script.google.com/macros/s/${GAS_DEPLOYMENT_ID}/exec?action=ping" || true)
+          echo "$got" | head -c 400; echo
+          if echo "$got" | grep -q "\"build\":\"${GITHUB_SHA::7}\""; then
+            echo "::notice::서버 판 = ${GITHUB_SHA::7}"
+            echo "### ✓ 서버 판 확인 · ${GITHUB_SHA::7}" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning title=서버 판 다름::ping 이 ${GITHUB_SHA::7} 을 돌려주지 않았습니다(첫 배포 직후 지연일 수 있음). Apps Script 편집기 › 배포 관리에서 확인하세요."
+          fi
