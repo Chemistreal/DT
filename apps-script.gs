@@ -49,15 +49,22 @@ function vals_() { return runGet_('vals', function () { return sheet_().getDataR
      · 같다                       → 아무것도 안 한다
      · 앞은 같고 뒤가 비었다      → 새 칸이 늘어난 것이다. 머리를 채운다(안전)
      · 어느 칸이든 다르다         → 열이 옮겨진 것이다. **다시 쓰지 않는다.** 저장을 멈추고 선생님께 알린다 */
+/* 앞 CORE_COLS 칸(이름 … 재시미출제)은 자료가 놓인 자리라 하나라도 다르면 멈춘다. 그 뒤 새 칸(출처 · 처음저장 ·
+   걸린시간)은 **자리가 비어 있을 때만** 쓴다 — 선생님이 W열 뒤에 메모나 수식을 두었으면 새 칸을 안 쓰고 저장은
+   예전 22칸대로 계속한다(newCols:false). 새 칸 때문에 저장이 멈추는 일은 없다. */
+var CORE_COLS = 22;
 function headerState_(sh) {
   var n = Math.max(1, Math.min(sh.getLastColumn(), HEADERS.length));
   var head = sh.getRange(1, 1, 1, n).getValues()[0], blankFrom = -1;
-  for (var i = 0; i < HEADERS.length; i++) {
-    var c = i < head.length ? String(head[i] == null ? '' : head[i]).trim() : '';
+  var cell = function (i) { return i < head.length ? String(head[i] == null ? '' : head[i]).trim() : ''; };
+  for (var i = 0; i < CORE_COLS; i++) {
+    var c = cell(i);
     if (c === '') { if (blankFrom < 0) blankFrom = i; continue; }
     if (blankFrom >= 0 || c !== HEADERS[i]) return { ok: false, at: i, got: c, want: HEADERS[i] };
   }
-  return { ok: true, extend: blankFrom >= 0 };
+  var same = true, blank = true;
+  for (var j = CORE_COLS; j < HEADERS.length; j++) { var cj = cell(j); if (cj !== HEADERS[j]) same = false; if (cj !== '') blank = false; }
+  return { ok: true, extend: blankFrom >= 0 || (blank && !same), newCols: same || blank, newBlank: blank && !same };
 }
 function ensureCols_(sh, n) {
   try { var mx = sh.getMaxColumns(); if (n > mx) sh.insertColumnsAfter(mx, n - mx); } catch (e) {}
@@ -68,10 +75,26 @@ function sheet_() {
     var sh = ss.getSheetByName(TAB) || ss.insertSheet(TAB);
     if (sh.getLastRow() === 0) { sh.appendRow(HEADERS); return sh; }
     var hs = headerState_(sh);
-    if (hs.ok && hs.extend) { ensureCols_(sh, HEADERS.length); sh.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]); }
+    if (hs.ok && hs.extend) {
+      /* 새 칸 자리는 머리만이 아니라 **아래 자료 칸까지 비어 있어야** 쓴다(예전 전체열 수식 같은 것이 남아 있으면 안 쓴다). */
+      var useNew = hs.newBlank && newColsEmpty_(sh);
+      ensureCols_(sh, useNew ? HEADERS.length : CORE_COLS);
+      var hv = HEADERS.slice(0, useNew ? HEADERS.length : CORE_COLS);
+      sh.getRange(1, 1, 1, hv.length).setValues([hv]);
+    }
     return sh;
   });
 }
+function newColsEmpty_(sh) {
+  try {
+    var last = sh.getLastRow(); if (last < 1) return true;
+    if (sh.getLastColumn() <= CORE_COLS) return true;
+    var v = sh.getRange(1, CORE_COLS + 1, last, HEADERS.length - CORE_COLS).getValues();
+    return v.every(function (r) { return r.every(function (x) { return x === '' || x == null; }); });
+  } catch (e) { return false; }
+}
+/* 이번 저장이 새 세 칸까지 쓰나(머리줄이 HEADERS 그대로일 때만). */
+function newColsOn_(sh) { return runGet_('newcols', function () { var hs = headerState_(sh); return !!(hs.ok && hs.newCols && !hs.newBlank); }); }
 /* 머리줄이 어긋났으면 오류 탭에 남기고 메일로 알린 뒤 거절 응답을 돌려준다. 맞으면 null. */
 function headerAlarm_(sh, where) {
   var hs = headerState_(sh);
@@ -920,7 +943,7 @@ function saveResult_(d) {
   var pass = DT_COURSES[C] ? Number(d.score || 0) >= PASS_SCORE - 1e-6 : !!d.pass;
   if (DT_COURSES[C] && pass !== !!d.pass) logErr_('pass', '화면이 보낸 통과(' + !!d.pass + ')가 점수 ' + d.score + '점과 맞지 않아 점수로 다시 정함', d, true);
   var now = new Date();
-  var first = old ? (old[23] || old[2] || now) : now;       // «처음 저장»(X) 은 덮어써도 그대로(옛 줄은 그 줄의 시각)
+  var first = old ? ((newColsOn_(sh) && old[23]) || old[2] || now) : now;       // «처음 저장»(X) 은 덮어써도 그대로(옛 줄은 그 줄의 시각)
   var rowVals = [
     d.name || '', linkOf_(_key), now, d.score || 0, pass ? '통과' : '미달', _key, normSchool_(d.school || ''), normGrade_(d.year || ''),
     C, R, A,
@@ -930,6 +953,7 @@ function saveResult_(d) {
     String(d.retakeCids || ''), String(d.retakeKeys || ''), String(d.retakeUnasked || ''),   // 재시 행에만 값이 있다
     srcOf_(d), first, msOf_(d)                                                               // 출처 · 처음 저장 · 걸린 시간(ms)
   ];
+  if (!newColsOn_(sh)) rowVals = rowVals.slice(0, CORE_COLS);  // 새 칸 자리에 다른 것이 있으면 예전 22칸만 쓴다
   if (existing > 0) { sh.getRange(existing, 1, 1, rowVals.length).setValues([rowVals]); } // 멱등: 덮어쓰기
   else { var lr = lastDataRow_(sh); ensureRows_(sh, lr + 1); sh.getRange(lr + 1, 1, 1, rowVals.length).setValues([rowVals]); } // 유령 행 아래가 아니라 실데이터 바로 다음에 기록
   runDrop_('vals', 'sidx');

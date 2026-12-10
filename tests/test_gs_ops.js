@@ -162,7 +162,20 @@ console.log('[머리줄] 열을 옮기면 저장을 멈추고 알린다 · 뒤�
   T('옛 22칸 머리: 뒤 세 칸을 채우고 저장', r2.ok === true && SHEETS['결과']._rows[0][22] === '출처' && SHEETS['결과']._rows[0][25] === '메모', JSON.stringify(SHEETS['결과']._rows[0].slice(20)));
   const saved = SHEETS['결과']._rows[1];
   T('출처 · 처음 저장 칸이 찬다', saved[22] === '선생님' && saved[23] instanceof Date, JSON.stringify(saved.slice(22)));
-  const t0 = saved[23];
+  /* 새 칸 자리(W~Y)에 선생님 메모가 있으면 새 칸을 안 쓰고 저장은 예전 22칸대로 계속한다(저장이 멈추면 안 된다). */
+  fresh();
+  SHEETS['결과']._rows[0] = HEAD25.slice(0, 22).concat(['메모']);
+  const r3 = post(body('가상갑', '가나중', 'ch1', 1, '첫 응시', 85));
+  T('W열 머리가 «메모» 여도 저장은 된다 · 메모 칸은 안 건드린다', r3.ok === true && SHEETS['결과']._rows[0][22] === '메모' && SHEETS['결과']._rows[1].length === 22, JSON.stringify(r3));
+  /* 머리는 비었는데 아래 칸에 값(예전 전체열 수식 같은 것)이 있으면 새 칸을 안 쓴다. */
+  fresh([row('가상을', '가나중', 'ch1', 1, '첫 응시', 85, DAY)]);
+  SHEETS['결과']._rows[0] = HEAD25.slice(0, 22); SHEETS['결과']._rows[1][23] = '=수식';
+  post(body('가상갑', '가나중', 'ch1', 1, '첫 응시', 85));
+  T('새 칸 자리 아래에 값이 있으면 새 칸을 안 쓴다', SHEETS['결과']._rows[0].length === 22 && SHEETS['결과']._rows[2].length === 22, JSON.stringify(SHEETS['결과']._rows[0].slice(20)));
+  fresh();
+  SHEETS['결과']._rows[0] = HEAD25.slice(0, 22).concat(['', '', '', '메모']);
+  post(body('가상갑', '가나중', 'ch1', 1, '첫 응시', 85));
+  const t0 = SHEETS['결과']._rows[1][23];
   post(body('가상갑', '가나중', 'ch1', 1, '첫 응시', 90, { answers: 'X'.repeat(60) }));
   T('덮어써도 «처음 저장» 은 그대로', SHEETS['결과']._rows[1][23] === t0 && SHEETS['결과']._rows[1][3] === 90);
 }
