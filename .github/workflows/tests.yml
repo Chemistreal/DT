@@ -172,6 +172,11 @@ jobs:
       # 닮은 짝» 과 «한 회차 한 오개념 13문항 이상» 은 지금 수를 박아 두고 늘어날 때만 막는다.
       - name: 문장 자료가 스스로 모순되지 않는다
         run: python3 tools/stmt_lint.py --check
+      # 누적 시험의 복습 칸이 개념이 아니라 **같은 문장**을 다시 묻는다(PV=nRT 문장이 화학Ⅱ 18회 중 17회).
+      # 아직 안 친 회차의 «앞에서 두 번 넘게 나온 문장» 칸 수를 박아 두고 늘 때만 막는다. 바꿀 짝 후보는
+      # docs/재출제-후보.md(--write) — 선생님이 고른 짝만 회차 파일에 싣는다(2026-12-10 점검 dt-content-3 · dt-data-8).
+      - name: 아직 안 친 회차에 «같은 문장 세 번째» 칸이 늘지 않는다
+        run: python3 tools/repeat_pick.py --check
       # 이 저장소는 공개이고 Pages 로 그대로 열린다. 그런데 roster.html 의
       # 「기본 명단」과 apps-script.gs 의 초기화 함수에 실제 학생 여든한 명의
       # 이름이 박혀 있었고, pending.html 의 데모 자료와 tests/ 픽스처에도
