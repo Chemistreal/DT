@@ -382,6 +382,24 @@ function grabPt(file) {
     await ctx.close();
   }
 
+  /* ── ⑧ 이미 응시한 회차는 시작 전에 알려 준다 (점검 dt-student-7 바) ── */
+  {
+    const ctx = await browser.newContext();
+    await ctx.route('**://script.google*.com/**', r => {
+      const u = r.request().url();
+      if (u.includes('student=')) return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, rows: [{ course: 'ch1', round: 1, attempt: '첫 응시', score: 70, answers: 'O'.repeat(60) }] }) });
+      return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) });
+    });
+    const p = await ctx.newPage();
+    await p.goto(`http://127.0.0.1:${port}/exam.html?c=ch1&r=1`, { waitUntil: 'load' });
+    await p.waitForSelector('#nm', { timeout: 20000 });
+    await p.fill('#nm', '가나중'); await p.fill('#sc', 'ㅇㅇ중'); await p.press('#sc', 'Tab');
+    await p.waitForFunction(() => /이미 응시 기록/.test((document.getElementById('takenNote') || {}).textContent || ''), null, { timeout: 8000 }).catch(() => {});
+    const t = await p.evaluate(() => (document.getElementById('takenNote') || {}).textContent || '');
+    chk('이미 응시한 회차는 시작 전에 알려 준다(점수는 안 보인다)', /이미 응시 기록이 있습니다/.test(t) && !/70/.test(t), t.slice(0, 40));
+    await ctx.close();
+  }
+
   await browser.close();
   srv.close();
   console.log(fail ? `\n실패 ${fail}건`

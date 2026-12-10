@@ -5024,6 +5024,11 @@ async function assertNoOverflow(page, label) {
       const v = await page.evaluate(() => [document.getElementById('nm').value, document.getElementById('sc').value, document.getElementById('gr').value].join('|'));
       assert(v === '가상을|나라고|1', '고른 학생이 칸에 안 들어갔다: ' + v);
       assert(prompts === 0, '반 코드를 묻는 창이 떴다');
+      /* 고른 뒤에는 이름·학교 칸을 잠근다 · «명단에 없어요» 를 눌러야 직접 적는다 · 학년은 고르기(점검 dt-student-7) */
+      const ro = await page.evaluate(() => [document.getElementById('nm').readOnly, document.getElementById('sc').readOnly, document.getElementById('gr').tagName]);
+      assert(ro[0] === true && ro[1] === true && ro[2] === 'SELECT', '명단에서 고른 뒤 칸이 열려 있다(또는 학년이 자유 입력): ' + ro.join(','));
+      await page.click('button:has-text("명단에 없어요")');
+      assert(await page.evaluate(() => !document.getElementById('nm').readOnly && !document.getElementById('sc').readOnly), '«명단에 없어요» 를 눌러도 칸이 안 열린다');
       const h = await page.$eval('#rps', e => e.getBoundingClientRect().height);
       assert(h >= 44, '이름 고르기 칸 높이 ' + h);
     });

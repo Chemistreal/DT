@@ -1358,7 +1358,7 @@ let M=null,R=null,A=[],cur=0,view='boot',info={name:'',school:'',grade:''},cours
    · «처음부터» 는 이름·회차를 적은 확인을 받는다(같이 쓰는 기기에서 다음 학생이 앞 학생 답안을 지우던 것)
    · 옛 한 칸(dt_exam_progress_v1)에 남은 것은 처음 열 때 회차 칸으로 옮긴다 */
 var PKEY='dt_exam_progress_v1', PKEEP_MS=14*86400000;
-var T0=null, AWAY=0;      // 응시 시작 시각 · 화면을 떠난 횟수(응시정보 — 같은 날 재시 횟수 대신 기록한다 · 선생님 결정 2026-12-10)
+var T0=null, AWAY=0, ROSTER_MARK='';      // 응시 시작 시각 · 화면을 떠난 횟수(응시정보 — 같은 날 재시 횟수 대신 기록한다 · 선생님 결정 2026-12-10)
 function pkeyOf(c,r){ return PKEY+':'+c+':'+Number(r); }
 function readP(k){
   try{ var p=JSON.parse(localStorage.getItem(k)||'null');
@@ -1494,13 +1494,44 @@ function rpClass(){
   var k=RP.classes&&RP.classes[Number(ci)];
   sl.innerHTML='<option value="">이름 선택</option>'+(((k&&k.students)||[]).map(function(s,i){return '<option value="'+i+'">'+esc(s.name)+'</option>';}).join(''));
 }
+/* 명단에서 고르면 이름(과 명단에 학교가 있으면 학교) 칸을 잠근다 — 고른 뒤 고쳐 적으면 명단이 지키려던 «한 사람» 이
+   다시 갈라진다(점검 dt-student-7). «명단에 없어요» 를 눌러야 직접 적을 수 있고, 그 제출은 응시정보에 roster:'typed' 로 남아
+   선생님이 명단 밖 입력을 가려 볼 수 있다. */
 function rpStudent(){
   var ci=document.getElementById('rpc').value, si=document.getElementById('rps').value;
   var k=RP.classes&&RP.classes[Number(ci)]; var s=k&&k.students&&k.students[Number(si)];
   if(!s) return;
   info.name=s.name||''; if(s.school) info.school=s.school; if(s.year) info.grade=s.year;
   var nm=document.getElementById('nm'), sc=document.getElementById('sc'), gr=document.getElementById('gr');
-  if(nm) nm.value=info.name; if(sc&&s.school) sc.value=s.school; if(gr&&s.year) gr.value=s.year;
+  if(nm){ nm.value=info.name; nm.readOnly=true; } if(sc&&s.school){ sc.value=s.school; sc.readOnly=true; } if(gr&&s.year) setGrade(gr,s.year);
+  RP.picked={name:info.name, school:s.school||''};
+  var fr=document.getElementById('rpfree'); if(fr) fr.style.display='';
+  checkTaken();
+}
+function rpFree(){
+  RP.picked=null;
+  ['nm','sc'].forEach(function(id){ var el=document.getElementById(id); if(el){ el.readOnly=false; } });
+  var fr=document.getElementById('rpfree'); if(fr) fr.style.display='none';
+  var nm=document.getElementById('nm'); if(nm) nm.focus();
+}
+/* 학년은 고르기(자유 입력이던 칸에 «2» · «중2» · «중2학년» 이 섞였다). 명단·옛 기록의 값이 목록에 없으면 그 값도 하나 둔다. */
+var GRADES=['초4','초5','초6','중1','중2','중3','고1','고2','고3'];
+function gradeOptions(cur){ var list=GRADES.slice(); if(cur&&list.indexOf(cur)<0) list.unshift(cur);
+  return '<option value="">학년 고르기</option>'+list.map(function(g){ return '<option'+(g===cur?' selected':'')+'>'+esc(g)+'</option>'; }).join(''); }
+function setGrade(sel,v){ v=String(v||''); if(!v) return; if(![].some.call(sel.options,function(o){ return o.value===v; })){ var o=document.createElement('option'); o.textContent=v; sel.insertBefore(o, sel.options[1]||null); } sel.value=v; }
+/* 이름·학교를 정한 직후 이 회차 응시 기록을 물어, 이미 응시했으면 시작 전에 알려 준다(예전에는 60문항을 다 풀고
+   제출한 뒤에야 «이미 응시했습니다» 를 봤다). 막지는 않는다 — 서버가 다른 답은 받지 않는다(already_taken). 점수는 안 보인다. */
+var TAKEN_Q='';
+function checkTaken(){
+  var nm=document.getElementById('nm'), sc=document.getElementById('sc'), box=document.getElementById('takenNote');
+  if(!nm||!sc||!box||!R||!SAVE_URL) return;
+  var n=nm.value.trim(), s=sc.value.trim(); if(!n||!s){ box.innerHTML=''; return; }
+  var key=ChemEngine.studentKey(n,s), q=key+'#'+R.course+'#'+R.round; if(q===TAKEN_Q) return; TAKEN_Q=q;
+  fetch(SAVE_URL+'?student='+encodeURIComponent(pubId(key))+'&peek=1&t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
+    if(TAKEN_Q!==q) return;
+    var had=(j&&j.rows||[]).some(function(r){ return String(r.course)===String(R.course)&&Number(r.round)===Number(R.round)&&ChemEngine.attemptOrder(r.attempt)===0; });
+    box.innerHTML=had?'<div class="resumebox" style="margin:10px 0 0"><b>이 회차는 이미 응시 기록이 있습니다.</b><br><span class="muted">다시 풀어도 처음 응시한 결과가 그대로 남고, 새 답안은 저장되지 않습니다. 재시는 성적표에서 이어 가세요.</span><br><a class="rlbtn" style="margin-top:8px" href="'+esc(reportBase()+'report.html?student='+pubId(key))+'">내 성적표 보기 →</a></div>':'';
+  }).catch(function(){});
 }
 
 async function boot(){
@@ -1540,6 +1571,8 @@ function startExam(){
   const nm=$('#nm'),sc=$('#sc'),gr=$('#gr');
   info.name=nm?nm.value.trim():''; info.school=sc?sc.value.trim():''; info.grade=gr?gr.value.trim():'';
   if(!info.name||!info.school){ alert('이름과 학교를 입력하세요.'); return; }
+  /* 명단을 받은 화면에서 명단 밖으로 적었으면 응시정보에 남긴다(선생님이 «명단 밖» 을 가려 본다). */
+  ROSTER_MARK=(RP.picked&&RP.picked.name===info.name)?'pick':((RP.classes&&RP.classes.length)?'typed':'');
   A=new Array(R.jeongsi.items.length).fill(''); cur=0; T0=Date.now(); AWAY=0; view='exam'; saveProgress(); render();
 }
 document.addEventListener('visibilitychange',function(){ if(document.hidden&&view==='exam'){ AWAY++; saveProgress(); } });
@@ -1548,6 +1581,7 @@ function examMeta(){
   var n=A.length,o=0,x=0; A.forEach(function(a){ if(a==='O') o++; else if(a==='X') x++; });
   var m={v:1,n:n,o:o,x:x,one:n?Math.round(100*Math.max(o,x)/n):0};
   if(T0){ m.t0=new Date(T0).toISOString(); m.secs=Math.max(0,Math.round((Date.now()-T0)/1000)); m.away=AWAY||0; }
+  if(ROSTER_MARK) m.roster=ROSTER_MARK;
   return m;
 }
 /* 반 명단 드롭다운은 이름 칸 위에 있다. 학생키(학교-이름)가 «화학고/화학고등학교», «홍길동/홍 길동» 으로
@@ -1888,9 +1922,11 @@ function idView(){
       '<div class="row2"><div><select id="rpc" onchange="rpClass()" aria-label="반"></select></div><div><select id="rps" onchange="rpStudent()" aria-label="이름"></select></div></div>'+
       '<p class="note" style="margin:6px 0 0">명단에서 고르면 이름·학교가 선생님 명단 그대로 들어갑니다(성적표가 한 사람으로 이어집니다). 명단에 없으면 아래에 직접 적으세요.</p></div>'+
     '<p class="muted" id="rprow" style="margin:0 0 6px;display:none"><button type="button" class="rpbtn" id="rpbtn" style="display:none" onclick="rosterPick(true)">반 코드 넣고 명단에서 고르기</button><span class="rpnote" id="rpnote"></span></p>'+
-    '<label for="nm">이름</label><input id="nm" value="'+esc(info.name)+'" placeholder="홍길동" autocomplete="off">'+
-    '<div class="row2"><div><label for="sc">학교</label><input id="sc" value="'+esc(info.school)+'" placeholder="OO중학교" autocomplete="off"></div>'+
-    '<div><label for="gr">학년</label><input id="gr" value="'+esc(info.grade)+'" placeholder="중2" autocomplete="off"></div></div>'+
+    '<label for="nm">이름</label><input id="nm" value="'+esc(info.name)+'" placeholder="홍길동" autocomplete="off" onchange="checkTaken()">'+
+    '<div class="row2"><div><label for="sc">학교</label><input id="sc" value="'+esc(info.school)+'" placeholder="OO중학교" autocomplete="off" onchange="checkTaken()"></div>'+
+    '<div><label for="gr">학년</label><select id="gr">'+gradeOptions(info.grade)+'</select></div></div>'+
+    '<p class="note" id="rpfree" style="display:none;margin:6px 0 0"><button type="button" class="rpbtn" onclick="rpFree()">명단에 없어요 · 직접 적기</button></p>'+
+    '<div id="takenNote"></div>'+
     '<div class="btnrow"><button onclick="startExam()">시험 시작 →</button></div>'+
     '</div>';
 }

@@ -990,7 +990,7 @@ function mapRow_(r) {
   };
 }
 /* 응시정보 칸 — 숫자·짧은 글자만, 알려진 이름만 싣는다(화면이 무엇을 보내든 칸이 부풀지 않게). */
-var META_KEYS_ = ['v', 't0', 'secs', 'away', 'n', 'o', 'x', 'one', 'gateSecs', 'gateAssist', 'bal', 'review', 'guess', 'pred'];
+var META_KEYS_ = ['v', 't0', 'secs', 'away', 'n', 'o', 'x', 'one', 'gateSecs', 'gateAssist', 'bal', 'review', 'guess', 'pred', 'roster'];   // roster: 'pick'(명단에서 고름) · 'typed'(명단 밖 직접 입력)
 function metaCell_(m) {
   if (!m || typeof m !== 'object') return '';
   var o = {}, n = 0;
