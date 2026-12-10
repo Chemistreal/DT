@@ -6,14 +6,18 @@
    ============================================================ */
 var SHEET_ID = '1WVK-m8PUVm9Hg7bvxuIrk3_VzxPqO4vym1qpatoSM7s';
 var TAB = '결과';
-/* 마지막 세 열(재시개념·재시정답·재시미출제)은 재시 행에만 값이 있다 — 재시 문항의 개념 cid 목록(',')·정답 O/X
-   문자열·이전 시도에서 틀렸는데 이번 재시에 안 실린 오개념 이름('|'). 앞 19열(r[0]~r[18])의 번호는 절대 안 옮긴다. */
-var HEADERS = ['이름','리포트링크','시각','점수','통과','학생키','학교','학년','과목','회차','시도','맞음','틀림','오개념','축','테스트','단원상세','축상세','답안','재시개념','재시정답','재시미출제'];
+/* 재시 세 열(재시개념·재시정답·재시미출제)은 재시 행에만 값이 있다 — 재시 문항의 개념 cid 목록(',')·정답 O/X
+   문자열·이전 시도에서 틀렸는데 이번 재시에 안 실린 오개념 이름('|'). 앞 19열(r[0]~r[18])의 번호는 절대 안 옮긴다.
+   마지막 세 열(2026-12-10 · 점검 dt-data-9): 출처(온라인 · 선생님 …) · 처음 저장(덮어써도 그대로) · 걸린 시간(ms, 화면이
+   보낼 때만). «시각» 은 저장할 때마다 새로 적혀서, 종이 채점 줄의 시각은 응시 시각이 아니라 채점·정정 시각이었다.
+   새 칸은 **뒤에만** 붙인다 — 머리줄이 앞은 같고 뒤만 비었으면 sheet_() 가 머리를 채운다. 백업에는 싣지 않는다. */
+var HEADERS = ['이름','리포트링크','시각','점수','통과','학생키','학교','학년','과목','회차','시도','맞음','틀림','오개념','축','테스트','단원상세','축상세','답안','재시개념','재시정답','재시미출제','출처','처음저장','걸린시간'];
 
 /* ---- 접근 제어 (프로젝트 설정 > 스크립트 속성) ----
-   ADMIN_TOKEN  : 관리자 코드. roster/pending/absentees 조회, 명단 저장, 전체 조회(all=1), exclude, 메일 발송.
-   STUDENT_CODE : 반 코드. exam/hw_grader 의 이름 드롭다운(action=names)에만 사용, 성적 조회 권한과 무관.
-   속성이 비어 있으면 해당 기능은 잠김(fail-closed). 학생 저장 POST 와 토큰 리포트 조회는 영향 없음. */
+   지금(2026-07-07~)은 «전체 공개 모드» 다 — adminOk_ 는 늘 참이고 ADMIN_TOKEN · STUDENT_CODE 는 읽기만 하고 안 쓴다.
+   DT_ADMIN_KEY : 관리 열쇠(2026-12-10 · 스위치). **넣는 순간부터** 전체 기록(all=1)과 쓰기 창구(명단 저장 · 통계 제외 ·
+                  합치기 · 발송 표시 · 미루기 · 회차 지정 · 미응시 메일), 그리고 «이미 있는 줄을 다른 답으로 고치는 저장»
+                  이 이 열쇠를 요구한다. 안 넣으면 오늘 그대로다. 자세한 것은 아래 adminKey_ 주석. */
 /* 점수는 늘 소수 둘째 자리까지(셋째 자리에서 반올림).
    그냥 붙이면 0.29999999999999716 같은 찌꺼기가 문자로 그대로 나간다. */
 function pt_(n) { if (n == null || n === '') return n; var v = Number(n); return isFinite(v) ? v.toFixed(2) : n; }
@@ -21,14 +25,117 @@ function adminToken_() { try { return (PropertiesService.getScriptProperties().g
 function adminOk_(t) { return true; }   /* 전체 공개 모드: 관리자 토큰 없이 실행. 원복하려면 아래 한 줄로 되돌리기 ->  var need = adminToken_(); return need !== '' && String(t || '').trim() === need; */
 function studentCode_() { try { return (PropertiesService.getScriptProperties().getProperty('STUDENT_CODE') || '').trim(); } catch (e) { return ''; } }
 
-function sheet_() {
-  var ss = SpreadsheetApp.openById(SHEET_ID);
-  var sh = ss.getSheetByName(TAB) || ss.insertSheet(TAB);
-  if (sh.getLastRow() === 0) { sh.appendRow(HEADERS); }
-  else if (sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].join('|') !== HEADERS.join('|')) {
-    sh.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]); // 헤더(순서/컬럼) 바뀌면 자동 갱신
+/* ── 한 실행 안에서는 한 번만 읽는다 (2026-12-10 점검) ──────────────────
+   성적표 한 번 여는 데 시트를 여덟 번 열고, 결과 탭을 두 번 통째로 읽고, 링크 소금을 학생 수만큼
+   (끝 학생이면 105번) 속성에서 읽었다. 미응시 창구는 반마다 · 기록 줄마다 결과 탭을 통째로 다시 읽어
+   통합 셸의 12초를 넘겼다(점검 «DT · absentees 응답 없음»).
+   앱스크립트는 실행마다 전역을 새로 만든다. 그래서 «실행 하나» 동안만 담아 두면 된다.
+   창구(doGet·doPost)와 시간 트리거가 들어올 때 inRun_ 으로 켜고 나갈 때 끈다.
+   ⚠ 켜지 않은 채 부른 함수(편집기에서 직접 · 검사)는 예전처럼 매번 읽는다 — 묵은 값을 볼 일이 없다.
+   ⚠ 결과 탭에 쓰고 나면 runDrop_('vals', 'sidx') 로 버린다. 안 버리면 방금 쓴 줄을 못 본다. */
+var _RUN_ = null;
+function inRun_(fn) { var outer = _RUN_; if (!outer) _RUN_ = {}; try { return fn(); } finally { if (!outer) _RUN_ = null; } }
+function runGet_(k, make) { if (!_RUN_) return make(); if (!(k in _RUN_)) _RUN_[k] = make(); return _RUN_[k]; }
+function runDrop_() { if (!_RUN_) return; for (var i = 0; i < arguments.length; i++) delete _RUN_[arguments[i]]; }
+function ss_() { return runGet_('ss', function () { return SpreadsheetApp.openById(SHEET_ID); }); }
+/* 결과 탭 전체(머리 포함). 바깥 배열은 늘 새로 준다 — 받는 쪽이 shift() 해도 담아 둔 것이 안 줄어든다. */
+function vals_() { return runGet_('vals', function () { return sheet_().getDataRange().getValues(); }).slice(); }
+
+/* ── 머리줄 ───────────────────────────────────────────────────────────
+   예전에는 머리줄이 HEADERS 와 글자 하나라도 다르면 **머리줄만** 다시 썼다. 선생님이 열을 끌어 옮기면
+   머리는 제자리로 돌아온 것처럼 보이고 자료는 옮겨진 채라, 성적표 점수가 비거나 전원이 «기록 없음» 이
+   된다(2026-07-07 실사고와 같은 꼴). V열 뒤에 메모 한 칸만 있어도 요청마다 머리줄을 다시 썼다.
+   이제 앞 HEADERS.length 칸만 견준다.
+     · 같다                       → 아무것도 안 한다
+     · 앞은 같고 뒤가 비었다      → 새 칸이 늘어난 것이다. 머리를 채운다(안전)
+     · 어느 칸이든 다르다         → 열이 옮겨진 것이다. **다시 쓰지 않는다.** 저장을 멈추고 선생님께 알린다 */
+function headerState_(sh) {
+  var n = Math.max(1, Math.min(sh.getLastColumn(), HEADERS.length));
+  var head = sh.getRange(1, 1, 1, n).getValues()[0], blankFrom = -1;
+  for (var i = 0; i < HEADERS.length; i++) {
+    var c = i < head.length ? String(head[i] == null ? '' : head[i]).trim() : '';
+    if (c === '') { if (blankFrom < 0) blankFrom = i; continue; }
+    if (blankFrom >= 0 || c !== HEADERS[i]) return { ok: false, at: i, got: c, want: HEADERS[i] };
   }
+  return { ok: true, extend: blankFrom >= 0 };
+}
+function ensureCols_(sh, n) {
+  try { var mx = sh.getMaxColumns(); if (n > mx) sh.insertColumnsAfter(mx, n - mx); } catch (e) {}
+}
+function sheet_() {
+  return runGet_('sheet', function () {
+    var ss = ss_();
+    var sh = ss.getSheetByName(TAB) || ss.insertSheet(TAB);
+    if (sh.getLastRow() === 0) { sh.appendRow(HEADERS); return sh; }
+    var hs = headerState_(sh);
+    if (hs.ok && hs.extend) { ensureCols_(sh, HEADERS.length); sh.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]); }
+    return sh;
+  });
+}
+/* 머리줄이 어긋났으면 오류 탭에 남기고 메일로 알린 뒤 거절 응답을 돌려준다. 맞으면 null. */
+function headerAlarm_(sh, where) {
+  var hs = headerState_(sh);
+  if (hs.ok) return null;
+  logErr_(where || 'header', '결과 탭의 열이 옮겨졌습니다 — ' + (hs.at + 1) + '번째 칸 머리가 «' + hs.got + '» 입니다(«'
+    + hs.want + '» 이어야 함). 저장·정리를 멈췄습니다. 시트 «버전 기록» 에서 열을 옮기기 전으로 되돌리거나 열을 제자리로 옮겨 주세요.', null);
+  return { ok: false, error: 'header', msg: '시트의 열 배치가 바뀌어 저장을 멈췄습니다. 선생님께 알렸습니다. 잠시 뒤 다시 시도해 주세요.' };
+}
+
+/* ── 저장 실패를 남기고 알린다 (2026-12-10 점검) ─────────────────────────
+   doPost 가 예외로 죽으면 학생 화면에만 {ok:false} 가 가고 서버에는 아무 흔적이 없었다. 2026-10-26~30
+   닷새 동안 한 줄도 저장되지 않았는데 아무도 몰랐다(읽기 창구는 멀쩡했다).
+   이제 「_오류」 탭에 한 줄(시각 · 창구 · 오류 글 · 과목 · 회차 · 시도 — **이름은 적지 않는다**)을 남기고,
+   같은 오류는 **한 시간에 한 번만** 선생님께 메일을 보낸다(같은 고장으로 메일이 쏟아지면 안 읽힌다).
+   여기서 또 실패해도 조용히 지나간다 — 기록 때문에 본래 일이 막히면 안 된다. */
+var ERR_TAB = '_오류';
+var ERR_HEAD = ['시각', '창구', '오류', '과목', '회차', '시도'];
+function errSheet_() {
+  var ss = ss_(), sh = ss.getSheetByName(ERR_TAB);
+  if (!sh) { sh = ss.insertSheet(ERR_TAB); sh.appendRow(ERR_HEAD); }
   return sh;
+}
+function logErr_(where, err, d, noMail) {
+  var msg = String((err && err.message) || err || '').slice(0, 400);
+  try {
+    var sh = errSheet_(), at = sh.getLastRow() + 1;
+    ensureRows_(sh, at);
+    sh.getRange(at, 1, 1, ERR_HEAD.length).setValues([[new Date(), String(where || ''), msg,
+      String((d && d.course) || ''), String((d && d.round) || ''), String((d && d.attempt) || '')]]);
+  } catch (e) {}
+  if (!noMail) errMail_(where, msg);
+}
+function errMail_(where, msg) {
+  try {
+    var props = PropertiesService.getScriptProperties(), now = Date.now();
+    var sig = String(where || '') + '|' + String(msg || '').replace(/\d+/g, '#').slice(0, 80);
+    var seen = {}; try { seen = JSON.parse(props.getProperty('ERRMAIL_AT') || '{}') || {}; } catch (e0) { seen = {}; }
+    if (seen[sig] && now - seen[sig] < 3600 * 1000) return;           // 같은 오류는 한 시간에 한 번
+    seen[sig] = now;
+    for (var k in seen) if (now - seen[k] > 86400 * 1000) delete seen[k];
+    props.setProperty('ERRMAIL_AT', JSON.stringify(seen));
+    MailApp.sendEmail(PENDING_EMAIL_TO, '[Chemistreal] ⚠ DT 서버 오류 · ' + where,
+      'DT 서버에서 오류가 났습니다.\n\n창구: ' + where + '\n오류: ' + msg
+      + '\n\n시트의 «' + ERR_TAB + '» 탭에 같은 줄이 남아 있습니다. 같은 오류는 한 시간에 한 번만 알립니다.'
+      + '\n\n- Chemistreal 자동 알림');
+  } catch (e) {}
+}
+/* 문자발송 탭 다시 짓기. 예전에는 일곱 곳이 try {…} catch {} 로 삼켜서, 검사에서도 37번 죽고 37번 초록불이었다. */
+function trySend_(where) { try { buildSendSheet(); } catch (e) { logErr_('buildSendSheet' + (where ? '·' + where : ''), e, null); } }
+
+/* ── 잠금 ─────────────────────────────────────────────────────────────
+   정시·재시 저장에만 잠금이 없었다. 두 저장이 «마지막 줄 찾기 → 다음 줄에 쓰기» 사이에 겹치면 같은 행에
+   써서 한 학생 줄이 사라지고 둘 다 ok:true 다(exam 저장소 2026-08-05 실사고: 채점 10명 중 3명 줄이 사라짐 —
+   원인이 «잠금을 못 얻으면 잠금 없이 진행»). 그래서 **못 얻으면 진행하지 않는다** — busy 를 돌려주면
+   학생 화면의 다시 보내기 단추가 받는다. */
+function withLock_(fn, where, d) {
+  if (typeof LockService === 'undefined') return fn();
+  var lock = LockService.getScriptLock();
+  try { lock.waitLock(30000); }
+  catch (eL) {
+    logErr_(where || 'lock', '잠금을 30초 안에 못 얻음(동시 저장이 몰림)', d);
+    return { ok: false, error: 'busy', msg: '저장이 몰려 잠시 기다려야 합니다. 잠시 뒤 다시 보내 주세요.' };
+  }
+  try { return fn(); } finally { try { lock.releaseLock(); } catch (eR) {} }
 }
 /* ── 응답 ────────────────────────────────────────────────────────────
    기본은 순수 JSON 이다. DT 자신의 화면들은 fetch 로 부르므로 그대로면 된다.
@@ -52,9 +159,10 @@ function json_(o) {
   }
   return ContentService.createTextOutput(s).setMimeType(ContentService.MimeType.JSON);
 }
-function metaSheet_() { var ss = SpreadsheetApp.openById(SHEET_ID); return ss.getSheetByName('_meta') || ss.insertSheet('_meta'); }
-function getExcluded_() { try { var v = metaSheet_().getRange(1, 1).getValue(); return v ? JSON.parse(v) : []; } catch (e) { return []; } }
-function setExcluded_(arr) { metaSheet_().getRange(1, 1).setValue(JSON.stringify(arr)); }
+function metaSheet_() { var ss = ss_(); return ss.getSheetByName('_meta') || ss.insertSheet('_meta'); }
+/* 통계 제외 목록. 성적표 한 번에 네 번 읽혔다(그때마다 시트를 다시 열었다) — 실행당 한 번. */
+function getExcluded_() { return runGet_('excluded', function () { try { var v = metaSheet_().getRange(1, 1).getValue(); return v ? JSON.parse(v) : []; } catch (e) { return []; } }); }
+function setExcluded_(arr) { metaSheet_().getRange(1, 1).setValue(JSON.stringify(arr)); runDrop_('excluded'); }
 function exKey_(k, c, r) { return k + '#' + c + '#' + r; }
 function parse_(s) { try { return JSON.parse(s || '{}'); } catch (e) { return {}; } }
 function parseA_(s) { try { return JSON.parse(s || '[]'); } catch (e) { return []; } }
@@ -156,7 +264,7 @@ function attDisp_(a) { var k = typeof a === 'number' ? a : attOrd_(a); return k 
 // #5 멱등성: 같은 (학생키·과목·회차·시도) 행을 찾는다(0-indexed col: 학생키3 과목6 회차7 시도8). 없으면 -1.
 function findRow_(sh, studentKey, course, round, attempt) {
   if (!studentKey) return -1;
-  var data = sh.getDataRange().getValues();
+  var data = vals_();
   for (var i = 1; i < data.length; i++) {
     var r = data[i];
     if (String(r[5]) === String(studentKey) && String(r[8]) === String(course) &&
@@ -169,7 +277,7 @@ function findRow_(sh, studentKey, course, round, attempt) {
    TEST 행과 실제 행은 서로 안 본다 — isTest 쪽만 센다. */
 function maxAttemptOrd_(sh, key, course, round, isTest) {
   if (!key) return -1;
-  var data = sh.getDataRange().getValues(), mx = -1;
+  var data = vals_(), mx = -1;
   for (var i = 1; i < data.length; i++) {
     var r = data[i];
     if (String(r[5]) === String(key) && String(r[8]) === String(course) &&
@@ -186,7 +294,7 @@ function maxAttemptOrd_(sh, key, course, round, isTest) {
    서버만 거부해 «시트에 저장되지 않았습니다» 가 떴다). */
 function hasPassed_(sh, key, course, round, isTest, exceptAttempt) {
   if (!key) return false;
-  var data = sh.getDataRange().getValues();
+  var data = vals_();
   for (var i = 1; i < data.length; i++) {
     var r = data[i];
     if (String(r[5]) === String(key) && String(r[8]) === String(course) &&
@@ -200,7 +308,7 @@ function hasPassed_(sh, key, course, round, isTest, exceptAttempt) {
    isTest 쪽만 본다(hasPassed_·maxAttemptOrd_ 와 같은 판단). 온라인 응시의 «다른 답으로 다시 풀기» 를 가른다. */
 function firstAttemptRow_(sh, key, course, round, isTest) {
   if (!key) return { row: -1, answers: '' };
-  var data = sh.getDataRange().getValues();
+  var data = vals_();
   for (var i = 1; i < data.length; i++) {
     var r = data[i];
     if (String(r[5]) === String(key) && String(r[8]) === String(course) &&
@@ -219,12 +327,14 @@ function ensureRows_(sh, lastRowNeeded) {
   var mx = sh.getMaxRows();
   if (lastRowNeeded > mx) sh.insertRowsAfter(mx, Math.max(lastRowNeeded - mx, 50));
 }
+/* A~F 가운데 한 칸이라도 값이 있으면 자료 줄로 본다. 예전에는 F(학생키)만 봐서, 손으로 붙여 넣어 학생키가
+   빈 줄이 맨 아래에 있으면 다음 저장이 그 위에 덮어썼다. */
 function lastDataRow_(sh) {
   var last = sh.getLastRow();
   if (last < 2) return 1;                                   // 헤더만 있으면 헤더 다음(2행)에 기록
-  var vals = sh.getRange(1, 6, last, 1).getValues();        // F열(학생키) 전체
+  var vals = sh.getRange(1, 1, last, 6).getValues();        // A~F 전체
   for (var i = vals.length - 1; i >= 0; i--) {
-    if (String(vals[i][0] || '').trim()) return i + 1;      // 1-indexed 실데이터 마지막 행
+    for (var j = 0; j < 6; j++) if (String(vals[i][j] == null ? '' : vals[i][j]).trim()) return i + 1;   // 1-indexed 실데이터 마지막 행
   }
   return 1;
 }
@@ -235,20 +345,43 @@ function lastDataRow_(sh) {
    - 데이터는 보존됨(정렬만 위로 당겨짐). 실행 후 색을 쓰면 applySheetColors 재실행 권장. */
 function compactResultSheet() {
   var sh = sheet_();                                        // 결과 탭
+  if (headerAlarm_(sh, 'compactResultSheet')) return;
   var last = sh.getLastRow(), lastCol = Math.max(HEADERS.length, sh.getLastColumn());
   if (last < 2) { Logger.log('데이터 없음'); return; }
   var data = sh.getRange(1, 1, last, lastCol).getValues();
-  var keep = [data[0].slice(0, HEADERS.length)];            // 헤더
-  for (var i = 1; i < data.length; i++) {
-    if (String(data[i][5] || '').trim()) keep.push(data[i].slice(0, HEADERS.length));   // F 학생키 있는 행만
-  }
-  sh.clearContents();                                       // 값·수식 제거(뒤쪽 전체열 수식 포함), 서식은 유지
-  sh.getRange(1, 1, keep.length, HEADERS.length).setValues(keep);
-  var maxRows = sh.getMaxRows();
-  if (maxRows > keep.length + 2) sh.deleteRows(keep.length + 1, maxRows - keep.length - 2);  // 여분 행 삭제
+  /* ⚠ 예전에는 clearContents() 로 표를 통째로 비운 뒤 다시 썼다 — 그 사이에 실행이 끊기면(시간 초과·할당량)
+     결과 탭이 빈 채로 남는다. 이제 지울 줄만 **아래에서부터** 지운다. 끊겨도 남은 줄은 그대로다. */
+  var gone = [];
+  for (var i = 1; i < data.length; i++) if (!String(data[i][5] || '').trim()) gone.push(i + 1);   // F 학생키 없는 행
+  deleteRowsDesc_(sh, gone, data, '빈 행(학생키 없음)');
+  if (lastCol > HEADERS.length) sh.getRange(1, HEADERS.length + 1, sh.getLastRow(), lastCol - HEADERS.length).clearContent();   // 뒤쪽 잔여 수식
+  var keepN = sh.getLastRow(), maxRows = sh.getMaxRows();
+  if (maxRows > keepN + 2) sh.deleteRows(keepN + 1, maxRows - keepN - 2);  // 여분 행 삭제
   SpreadsheetApp.flush();
-  try { buildSendSheet(); } catch (e) {}                   // 결과 정리 후 문자발송 탭도 자동 갱신
-  Logger.log('compactResultSheet: 실데이터 ' + (keep.length - 1) + '행 유지, 빈 행 제거, 시트 축소 + 문자발송 갱신');
+  runDrop_('vals', 'sidx'); markSendDirty_();
+  trySend_('compact');                                     // 결과 정리 후 문자발송 탭도 자동 갱신
+  Logger.log('compactResultSheet: 실데이터 ' + (keepN - 1) + '행 유지, 빈 행 ' + gone.length + '개 제거, 시트 축소 + 문자발송 갱신');
+}
+/* 지울 행(1부터 센 번호)을 아래에서부터 지운다. 붙어 있는 줄은 한 번에. 지우기 전 값은 「_정리기록」 탭에 남긴다 —
+   잘못 지웠으면 거기서 되살린다(시트 버전 기록보다 찾기 쉽다). */
+function deleteRowsDesc_(sh, rowsToGo, data, why) {
+  if (!rowsToGo.length) return 0;
+  try {
+    var ss = ss_(), lg = ss.getSheetByName('_정리기록');
+    if (!lg) { lg = ss.insertSheet('_정리기록'); lg.appendRow(['지운 시각', '까닭'].concat(HEADERS)); }
+    var now = new Date(), add = rowsToGo.map(function (r) {
+      var v = (data[r - 1] || []).slice(0, HEADERS.length); while (v.length < HEADERS.length) v.push('');
+      return [now, why].concat(v);
+    }).filter(function (v) { return String(v[2 + 5] || '').trim() || String(v[2] || '').trim(); });   // 아예 빈 행은 안 적는다
+    if (add.length) { var at = lg.getLastRow() + 1; ensureRows_(lg, at + add.length - 1); lg.getRange(at, 1, add.length, add[0].length).setValues(add); }
+  } catch (e) { logErr_('정리기록', e, null, true); }
+  var rs = rowsToGo.slice().sort(function (a, b) { return b - a; }), n = 0;
+  for (var i = 0; i < rs.length;) {
+    var j = i; while (j + 1 < rs.length && rs[j + 1] === rs[j] - 1) j++;   // 붙어 있는 줄 묶기
+    sh.deleteRows(rs[j], rs[i] - rs[j] + 1); n += rs[i] - rs[j] + 1;
+    i = j + 1;
+  }
+  return n;
 }
 
 /* ★ 편집기에서 1회 실행: 어떤 회차를 이미 통과했는데 그 통과 시도보다 뒤(더 높은 시도)의
@@ -260,6 +393,7 @@ function compactResultSheet() {
    - 삭제된 행은 로그에 남김. 실행 후 색을 쓰면 applySheetColors 재실행 권장. */
 function cleanupPassedRetakes() {
   var sh = sheet_();
+  if (headerAlarm_(sh, 'cleanupPassedRetakes')) return;
   var last = sh.getLastRow(), lastCol = Math.max(HEADERS.length, sh.getLastColumn());
   if (last < 2) { Logger.log('데이터 없음'); return; }
   var data = sh.getRange(1, 1, last, lastCol).getValues();
@@ -271,25 +405,22 @@ function cleanupPassedRetakes() {
       if (minPassOrd[gk] == null || o < minPassOrd[gk]) minPassOrd[gk] = o;
     }
   }
-  var keep = [data[0].slice(0, HEADERS.length)];           // 헤더
-  var removed = [];
+  var removed = [], gone = [];
   for (var i = 1; i < data.length; i++) {
     var r = data[i]; var key = String(r[5] || '').trim();
-    if (!key) continue;                                    // 빈 행 제외(정리 겸)
+    if (!key) continue;                                    // 빈 행은 여기서 건드리지 않는다(compactResultSheet 몫)
     var gk = key + '#' + r[8] + '#' + r[9], mp = minPassOrd[gk];
     if (mp != null && attOrd_(r[10]) > mp) {
       removed.push((r[0] || '') + ' / ' + r[8] + ' ' + r[9] + '회 / ' + r[10] + ' / ' + r[3] + '점 (통과 후 불필요)');
-      continue;                                            // 삭제 대상: 통과 시도보다 뒤의 재시
+      gone.push(i + 1);                                    // 삭제 대상: 통과 시도보다 뒤의 재시
     }
-    keep.push(r.slice(0, HEADERS.length));
   }
   if (!removed.length) { Logger.log('정리 대상 없음 (통과 후 남은 불필요한 재시가 없습니다)'); return; }
-  sh.clearContents();
-  sh.getRange(1, 1, keep.length, HEADERS.length).setValues(keep);
-  var maxRows = sh.getMaxRows();
-  if (maxRows > keep.length + 2) sh.deleteRows(keep.length + 1, maxRows - keep.length - 2);
+  /* ⚠ 예전에는 표를 통째로 비우고(clearContents) 다시 썼다 — 끊기면 결과 탭이 빈다. 지울 줄만 아래에서부터 지운다. */
+  deleteRowsDesc_(sh, gone, data, '통과 뒤 남은 재시');
   SpreadsheetApp.flush();
-  try { buildSendSheet(); } catch (e) {}                   // 결과 정리 후 문자발송 탭도 자동 갱신
+  runDrop_('vals', 'sidx'); markSendDirty_();
+  trySend_('cleanup');                                     // 결과 정리 후 문자발송 탭도 자동 갱신
   Logger.log('cleanupPassedRetakes: ' + removed.length + '행 삭제 + 문자발송 갱신\n' + removed.join('\n'));
 }
 
@@ -300,6 +431,7 @@ function cleanupPassedRetakes() {
    - 실행 후 문자발송 자동 갱신. */
 function untagMistaggedJeongsi() {
   var sh = sheet_();
+  if (headerAlarm_(sh, 'untagMistaggedJeongsi')) return;
   var last = sh.getLastRow(); if (last < 2) { Logger.log('데이터 없음'); return; }
   var data = sh.getRange(1, 1, last, HEADERS.length).getValues();
   var hasRealRetake = {};                                   // 그룹키 -> 비테스트 재시 존재
@@ -317,7 +449,8 @@ function untagMistaggedJeongsi() {
   }
   SpreadsheetApp.flush();
   if (!fixed.length) { Logger.log('되돌릴 정시 없음 (실제 재시가 딸린 TEST 정시가 없습니다)'); return; }
-  try { buildSendSheet(); } catch (e) {}
+  runDrop_('vals', 'sidx'); markSendDirty_();
+  trySend_('untag');
   Logger.log('untagMistaggedJeongsi: ' + fixed.length + '건 TEST 해제 + 문자발송 갱신\n' + fixed.join('\n'));
 }
 
@@ -340,18 +473,26 @@ function untagMistaggedJeongsi() {
    이미 보낸 리포트 주소는 그대로 열린다. */
 
 /* 무엇을 합칠지 **세기만 한다.** 아무것도 안 쓴다.
-   { groups:[{name, canon, from:[{key,rows}]}], schoolFix:[{from,to,rows}] } */
+   { groups:[{name, canon, canonRows, from:[{key,rows}]}]            ← 합쳐도 되는 묶음
+     review:[{name, canon, from, overlap:['ch1 8회 첫 응시', …], why}] ← 사람이 봐야 하는 묶음(합치지 않는다)
+     schoolFix:[{from,to,rows}], dups:[…], log:[…] }
+
+   ⚠ (과목·회차·시도)가 겹치는 묶음은 합치지 않는다 (2026-12-10 · 점검 dt-server-3).
+     저장할 때 서버는 «학교 표기가 비슷한 같은 이름인데 그 회차·시도가 이미 있으면» 동명이인일 수 있다고
+     보고 **일부러** 따로 저장한다. 그런데 새벽 병합이 그 둘을 다시 한 학생키로 합쳐 «같은 학생 · 같은 회차 ·
+     첫 응시» 가 두 줄이 됐다(실제 자료 4쌍). 정정 저장은 첫 줄만 고치고, 성적표는 시도 수를 2로 센다.
+     그래서 겹치는 묶음은 «사람이 봐야 함» 으로만 내놓는다. 선생님이 되돌린 묶음도 다시 합치지 않는다. */
 function mergeScan_() {
   var sh = sheet_(); var last = sh.getLastRow();
-  if (last < 2) return { groups: [], schoolFix: [] };
+  if (last < 2) return { groups: [], review: [], schoolFix: [], dups: [], log: mergeLog_(20) };
   var data = sh.getRange(1, 1, last, HEADERS.length).getValues();
-  var idx = {}, firstAt = {}, rowsOf = {}, fix = {};
+  var idx = {}, firstAt = {}, rowsOf = {}, fix = {}, slots = {};
   for (var i = 1; i < data.length; i++) {
     /* 표기 고치기는 학생키와 무관하다 — keyOf_ 가 이미 normSchool_ 을 거치므로
        G 를 정규형으로 바꿔도 열쇠는 한 글자도 안 변한다(test_gs 11.6 이 잰다). */
     var raw = String(data[i][6] || ''), ns = normSchool_(raw);
     if (raw && raw !== ns) {
-      var fk = raw + ' ' + ns;
+      var fk = raw + '\u0000' + ns;
       (fix[fk] = fix[fk] || { from: raw, to: ns, rows: 0 }).rows++;
     }
     var k = String(data[i][5] || '').trim(); if (!k) continue;
@@ -361,10 +502,12 @@ function mergeScan_() {
     rowsOf[k] = (rowsOf[k] || 0) + 1;
     var t = (data[i][2] && data[i][2].getTime) ? data[i][2].getTime() : 0;
     if (firstAt[k] == null || t < firstAt[k]) firstAt[k] = t;
+    (slots[k] || (slots[k] = [])).push(slotOf_(data[i]));
   }
+  var undone = mergeUndone_();
   var byName = {};
   for (var k in idx) { var nm = idx[k].name; if (nm) (byName[nm] = byName[nm] || []).push(k); }
-  var groups = [];
+  var groups = [], review = [];
   for (var nm in byName) {
     var keys = byName[nm]; if (keys.length < 2) continue;
     var schools = []; keys.forEach(function (kk) { idx[kk].schools.forEach(function (s) { if (schools.indexOf(s) < 0) schools.push(s); }); });
@@ -376,49 +519,214 @@ function mergeScan_() {
       || cluster.slice().sort(function (a, b) { return (firstAt[a] || 0) - (firstAt[b] || 0); })[0];
     var from = cluster.filter(function (kk) { return kk !== canon; })
       .map(function (kk) { return { key: kk, rows: rowsOf[kk] || 0 }; });
-    if (from.length) groups.push({ name: nm, canon: canon, canonRows: rowsOf[canon] || 0, from: from });
+    if (!from.length) continue;
+    /* 겹치는 (과목·회차·시도) — 합치면 같은 칸이 두 줄이 된다. */
+    var seen = {}, overlap = [];
+    cluster.forEach(function (kk) {
+      var mine = {};
+      (slots[kk] || []).forEach(function (sl) {
+        if (mine[sl.id]) return; mine[sl.id] = 1;
+        if (seen[sl.id] && overlap.indexOf(sl.label) < 0) overlap.push(sl.label);
+        seen[sl.id] = 1;
+      });
+    });
+    var back = from.filter(function (f) { return undone[f.key + '>' + canon]; }).length > 0;
+    var g = { name: nm, canon: canon, canonRows: rowsOf[canon] || 0, from: from };
+    if (overlap.length || back) {
+      g.overlap = overlap;
+      g.why = back ? '선생님이 되돌린 묶음' : '같은 회차·시도가 두 학생키에 다 있음 — 동명이인일 수 있다';
+      review.push(g);
+    } else groups.push(g);
   }
   var schoolFix = []; for (var f in fix) schoolFix.push(fix[f]);
   schoolFix.sort(function (a, b) { return b.rows - a.rows; });
-  return { groups: groups, schoolFix: schoolFix };
+  return { groups: groups, review: review, schoolFix: schoolFix, dups: dupScan_(data), log: mergeLog_(20) };
+}
+/* 한 줄이 차지하는 칸: (과목·회차·시도 순서·테스트). 라벨이 «정시» 든 «첫 응시» 든 시도 순서로 본다. */
+function slotOf_(r) {
+  var o = attOrd_(r[10]), t = r[15] === 'TEST';
+  return { id: String(r[8]) + '#' + String(r[9]) + '#' + o + '#' + (t ? 'T' : ''),
+           label: courseKo_(String(r[8])) + ' ' + r[9] + '회 ' + attDisp_(o) + (t ? '(TEST)' : '') };
+}
+/* 이미 생긴 겹침: 한 학생키에 같은 (과목·회차·시도)가 두 줄 이상. 사람이 어느 줄이 진짜인지 정해야 한다. */
+function dupScan_(data) {
+  data = data || vals_();
+  var by = {}, out = [];
+  for (var i = 1; i < data.length; i++) {
+    var r = data[i], k = String(r[5] || '').trim(); if (!k || String(r[8] || '') === SV_COURSE) continue;
+    var sl = slotOf_(r), id = k + '#' + sl.id;
+    (by[id] || (by[id] = { key: k, name: String(r[0] || ''), label: sl.label, rows: [] })).rows
+      .push({ row: i + 1, score: r[3], pass: r[4] === '통과', at: dayStr_(r[2]) });
+  }
+  for (var id in by) if (by[id].rows.length > 1) out.push(by[id]);
+  return out;
 }
 
 /* 잰 것을 그대로 쓴다. 세는 자와 쓰는 자를 갈라 둔 이유는 하나다 —
    화면이 «무엇을 합칠지» 먼저 보여 준 뒤에 손이 가야 하기 때문이다.
-   학생키(F)와 리포트링크(B)를 다시 쓰는 일이라 조용히 하면 안 된다. */
-function applyMergeScan_() {
+   학생키(F)와 리포트링크(B)를 다시 쓰는 일이라 조용히 하면 안 된다.
+   그래서 합친 내역을 「_병합기록」 탭에 남긴다(어느 키 → 어느 키 · 옮긴 줄) — 잘못 합친 것을 되돌릴 근거다.
+   옛 학생키의 성적표 코드는 「_링크별칭」 탭에 적어 이미 보낸 링크가 계속 열리게 한다.
+   only(정규 키)를 주면 그 묶음 하나만 합친다(화면의 묶음별 단추). */
+function applyMergeScan_(only) {
+  var hb = headerAlarm_(sheet_(), 'merge'); if (hb) return hb;
   var scan = mergeScan_();
   var sh = sheet_(); var last = sh.getLastRow();
-  if (last < 2) return { ok: true, merged: 0, keys: 0, schoolFixed: 0, log: [] };
-  var remap = {}, log = [];
-  scan.groups.forEach(function (g) {
-    g.from.forEach(function (f) { remap[f.key] = g.canon; log.push(f.key + '  =>  ' + g.canon); });
+  if (last < 2) return { ok: true, merged: 0, keys: 0, schoolFixed: 0, log: [], review: [] };
+  var remap = {}, log = [], moved = {}, gid = {};
+  var stamp = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMddHHmmss');
+  var todo = scan.groups.filter(function (g) { return !only || g.canon === only; });
+  todo.forEach(function (g, gi) {
+    g.from.forEach(function (f) { remap[f.key] = g.canon; gid[f.key] = 'M' + stamp + '-' + (gi + 1); log.push(f.key + '  =>  ' + g.canon); });
   });
   var data = sh.getRange(1, 1, last, HEADERS.length).getValues();
   var link = {}, keys = 0, fixed = 0;
   for (var i = 1; i < data.length; i++) {
     var raw = String(data[i][6] || ''), ns = normSchool_(raw);
-    if (raw && raw !== ns) { sh.getRange(i + 1, 7).setValue(ns); fixed++; }   // G 학교 표기 통일
+    if (!only && raw && raw !== ns) { sh.getRange(i + 1, 7).setValue(ns); fixed++; }   // G 학교 표기 통일(묶음 하나만 합칠 때는 안 건드린다)
     var k = String(data[i][5] || '').trim(); var c = remap[k]; if (!c) continue;
     sh.getRange(i + 1, 6).setValue(c);                       // F 학생키 = 정규키
     var lk = c + '#' + (String(data[i][8] || '') === SV_COURSE ? 'sv' : '');
     if (link[lk] == null) link[lk] = rowLinkOf_(c, data[i][8]);
     sh.getRange(i + 1, 2).setValue(link[lk]);                // B 리포트링크 = 정규 코드(설문 줄은 돌아보기)
+    (moved[k] || (moved[k] = [])).push([String(data[i][8]), String(data[i][9]), String(data[i][10]), data[i][15] === 'TEST' ? 'T' : '']);
     keys++;
   }
+  Object.keys(moved).forEach(function (k) {
+    aliasAdd_(k, remap[k], '병합');
+    mergeLogAdd_([new Date(), gid[k], k, remap[k], moved[k].length, '합침', '', JSON.stringify(moved[k])]);
+  });
+  /* 건너뛴 묶음도 한 번은 적어 둔다(같은 내용을 밤마다 다시 적지는 않는다). */
+  if (!only) scan.review.forEach(function (g) {
+    g.from.forEach(function (f) { mergeLogOnce_(f.key, g.canon, (g.overlap || []).join(', ') || g.why); });
+  });
   if (keys || fixed) {
     SpreadsheetApp.flush();
-    try { buildSendSheet(); } catch (e) {}
+    runDrop_('vals', 'sidx');
+    markSendDirty_();
+    trySend_('merge');
   }
-  return { ok: true, merged: scan.groups.length, keys: keys, schoolFixed: fixed, log: log };
+  return { ok: true, merged: todo.length, keys: keys, schoolFixed: fixed, log: log, review: scan.review };
 }
 
-/* 편집기에서 부르던 이름은 그대로 둔다 — 선생님 손에 익은 문이다. */
+/* 편집기에서 부르던 이름은 그대로 둔다 — 선생님 손에 익은 문이다. 새벽 청소(dailyMaintenance)도 이것을 부른다. */
 function mergeSplitStudents() {
   var r = applyMergeScan_();
-  if (!r.keys && !r.schoolFixed) { Logger.log('합칠 것도 고칠 표기도 없음'); return; }
+  if (r && r.ok === false) throw new Error(r.msg || r.error);
+  if (!r.keys && !r.schoolFixed) { Logger.log('합칠 것도 고칠 표기도 없음' + (r.review && r.review.length ? ' · 사람이 봐야 함 ' + r.review.length + '묶음' : '')); return; }
   Logger.log('mergeSplitStudents: 학생 ' + r.merged + '명 통합(행 ' + r.keys + ') · 학교 표기 '
     + r.schoolFixed + '칸 정리 + 문자발송 갱신\n' + r.log.join('\n'));
+}
+
+/* ── 병합 기록 「_병합기록」 ─────────────────────────────────────────── */
+var MLOG_TAB = '_병합기록';
+var MLOG_HEAD = ['시각', '묶음', '옛 학생키', '새 학생키', '줄', '상태', '겹친 칸', '옮긴 줄'];
+function mergeLogSheet_() {
+  var ss = ss_(), sh = ss.getSheetByName(MLOG_TAB);
+  if (!sh) { sh = ss.insertSheet(MLOG_TAB); sh.appendRow(MLOG_HEAD); }
+  return sh;
+}
+function mergeLogRows_() {
+  return runGet_('mlog', function () {
+    try { var sh = ss_().getSheetByName(MLOG_TAB); if (!sh || sh.getLastRow() < 2) return [];
+      return sh.getRange(2, 1, sh.getLastRow() - 1, MLOG_HEAD.length).getValues(); } catch (e) { return []; }
+  });
+}
+function mergeLogAdd_(row) {
+  var sh = mergeLogSheet_(), at = sh.getLastRow() + 1;
+  ensureRows_(sh, at);
+  sh.getRange(at, 1, 1, MLOG_HEAD.length).setValues([row]);
+  runDrop_('mlog');
+}
+function mergeLogOnce_(from, to, why) {
+  var dup = mergeLogRows_().some(function (r) { return String(r[2]) === from && String(r[3]) === to && /건너뜀/.test(String(r[5])) && String(r[6]) === why; });
+  if (!dup) mergeLogAdd_([new Date(), '', from, to, '', '건너뜀 · 사람이 봐야 함', why, '']);
+}
+/* 되돌린 묶음(옛 키 > 새 키). 새벽 병합이 다시 합치지 않게 한다. */
+function mergeUndone_() {
+  var out = {};
+  mergeLogRows_().forEach(function (r) { if (String(r[5]) === '되돌림') out[String(r[2]) + '>' + String(r[3])] = 1; });
+  return out;
+}
+function mergeLog_(n) {
+  return mergeLogRows_().slice(-(n || 20)).reverse().map(function (r) {
+    return { at: r[0] ? Utilities.formatDate(new Date(r[0]), 'Asia/Seoul', 'M/d HH:mm') : '', id: String(r[1] || ''),
+             from: String(r[2] || ''), to: String(r[3] || ''), rows: Number(r[4]) || 0, state: String(r[5] || ''), why: String(r[6] || '') };
+  });
+}
+/* 합친 묶음 하나를 되돌린다 — 기록에 적어 둔 (과목·회차·시도·테스트) 줄만 옛 학생키로 돌려놓는다. */
+function undoMerge_(id) {
+  id = String(id || '').trim(); if (!id) return { ok: false, error: 'bad', msg: '되돌릴 묶음이 없습니다.' };
+  var hb = headerAlarm_(sheet_(), 'unmerge'); if (hb) return hb;
+  var lsh = mergeLogSheet_(), L = mergeLogRows_(), back = 0, done = [];
+  var sh = sheet_(), data = vals_();
+  L.forEach(function (lr, li) {
+    if (String(lr[1]) !== id || String(lr[5]) !== '합침') return;
+    var from = String(lr[2]), to = String(lr[3]), list = [];
+    try { list = JSON.parse(String(lr[7] || '[]')); } catch (e) { list = []; }
+    var want = {}; list.forEach(function (x) { want[x.join('#')] = (want[x.join('#')] || 0) + 1; });
+    for (var i = 1; i < data.length; i++) {
+      var r = data[i]; if (String(r[5] || '').trim() !== to) continue;
+      var sig = [String(r[8]), String(r[9]), String(r[10]), r[15] === 'TEST' ? 'T' : ''].join('#');
+      if (!want[sig]) continue;
+      want[sig]--;
+      sh.getRange(i + 1, 6).setValue(from);
+      sh.getRange(i + 1, 2).setValue(rowLinkOf_(from, r[8]));
+      back++;
+    }
+    lsh.getRange(li + 2, 6).setValue('되돌림');
+    done.push(from + ' <= ' + to);
+  });
+  runDrop_('vals', 'sidx', 'mlog');
+  if (back) { SpreadsheetApp.flush(); markSendDirty_(); trySend_('unmerge'); }
+  return { ok: true, rows: back, log: done };
+}
+
+/* ── 링크 별칭 「_링크별칭」 (2026-12-10 · 점검 dt-server-5) ───────────────────
+   시트에서 이름·학교를 고치면 onEditSync 가 그 학생 줄의 학생키·링크를 새 값으로 바꾼다. 성적표 코드는 학생키에서
+   만들어지므로, 문자로 이미 나간 옛 링크는 어떤 줄과도 맞지 않아 «기록 없음» 이 됐다(온라인 응시에서 이름을 잘못
+   적어 선생님이 고쳐 주는 평범한 일이 학부모 링크를 끊었다). 병합 때는 옛 링크가 살아남게 해 두었는데 편집 경로만
+   빠져 있었다. 이제 키가 바뀔 때마다 옛 코드 → 지금 학생키 를 한 줄 적고, 못 찾은 코드는 이 표를 본다. */
+var ALIAS_TAB = '_링크별칭';
+var ALIAS_HEAD = ['옛 코드', '학생키', '옛 학생키', '시각', '까닭'];
+function aliasRows_() {
+  return runGet_('alias', function () {
+    try { var sh = ss_().getSheetByName(ALIAS_TAB); if (!sh || sh.getLastRow() < 2) return [];
+      return sh.getRange(2, 1, sh.getLastRow() - 1, ALIAS_HEAD.length).getValues(); } catch (e) { return []; }
+  });
+}
+function aliasAdd_(oldKey, newKey, why) {
+  oldKey = String(oldKey || '').trim(); newKey = String(newKey || '').trim();
+  if (!oldKey || !newKey || oldKey === newKey) return;
+  try {
+    var ss = ss_(), sh = ss.getSheetByName(ALIAS_TAB);
+    if (!sh) { sh = ss.insertSheet(ALIAS_TAB); sh.appendRow(ALIAS_HEAD); }
+    var rows = aliasRows_(), have = {};
+    /* 옛 키를 가리키던 별칭은 새 키로 다시 잇는다(이름을 두 번 고쳐도 첫 링크가 산다). */
+    rows.forEach(function (r, i) {
+      have[String(r[0])] = 1;
+      if (String(r[1]) === oldKey) sh.getRange(i + 2, 2).setValue(newKey);
+    });
+    var add = [];
+    saltList_().forEach(function (salt) {
+      var code = pubIdS_(oldKey, salt);
+      if (!have[code]) { have[code] = 1; add.push([code, newKey, oldKey, new Date(), why || '']); }
+    });
+    if (add.length) { var at = sh.getLastRow() + 1; ensureRows_(sh, at + add.length - 1); sh.getRange(at, 1, add.length, ALIAS_HEAD.length).setValues(add); }
+    runDrop_('alias');
+  } catch (e) { logErr_('alias', e, null, true); }
+}
+/* 코드 → 학생키 (없으면 null). */
+function aliasOfCode_(code) {
+  var rows = aliasRows_();
+  for (var i = rows.length - 1; i >= 0; i--) if (String(rows[i][0]) === code) return String(rows[i][1] || '') || null;
+  return null;
+}
+/* 옛 학생키 → 지금 학생키 (토큰 링크 «학교-이름-토큰» 용). 없으면 null. */
+function aliasOfKey_(key) {
+  var rows = aliasRows_();
+  for (var i = rows.length - 1; i >= 0; i--) if (String(rows[i][2]) === key) return String(rows[i][1] || '') || null;
+  return null;
 }
 
 /* 결과 탭 B열(리포트링크)을 전부 현재(불투명 코드) 형식으로 다시 쓴다.
@@ -427,6 +735,7 @@ function mergeSplitStudents() {
    (기존 옛 링크도 서버가 계속 해석하므로 이미 발송한 링크는 그대로 열린다.) */
 function refreshReportLinks() {
   var sh = sheet_(); var last = sh.getLastRow(); if (last < 2) { Logger.log('데이터 없음'); return; }
+  if (headerAlarm_(sh, 'refreshReportLinks')) return;
   var keys = sh.getRange(2, 6, last - 1, 4).getValues();        // F 학생키 … I 과목
   var cache = {}, n = 0;
   var links = keys.map(function (r) {
@@ -440,93 +749,192 @@ function refreshReportLinks() {
   Logger.log('refreshReportLinks: ' + n + '개 행의 링크를 불투명 코드로 갱신');
 }
 
-function doPost(e) {
+/* ── 관리 열쇠 (2026-12-10 · 「속성을 넣는 순간부터 잠긴다 · 안 넣으면 오늘 그대로」) ──────────
+   adminOk_ 는 2026-07-07 부터 늘 참이다(전체 공개 모드). 그래서 «전체 기록»(all=1 — 모든 학생의
+   이름·점수·답안·성적표 링크)과 쓰기 창구(명단 통째 저장 · 통계 제외 · 학생 합치기 · 발송 표시 ·
+   미루기 · 미응시 메일)가 서버 주소만 알면 열렸다. 서버 주소는 학생이 여는 exam.html 에 적혀 있다.
+
+   잠그는 스위치를 둔다 — exam 서버의 ADMIN_TOKEN 과 같은 방식이다.
+     · 스크립트 속성 **DT_ADMIN_KEY** 를 넣는 순간부터 위 창구들이 그 열쇠를 요구한다.
+     · 안 넣으면 오늘과 똑같이 돈다.
+   ⚠ 예전 속성 이름(ADMIN_TOKEN)을 다시 쓰지 않는다. 그 속성은 7/7 전 설정이 남아 있을 수 있어서,
+     그 이름을 쓰면 배포하는 순간 열쇠 넣는 창이 없는 선생님 화면이 잠긴다.
+   ⚠ 잠그지 **않는** 것: 성적표(?student=코드) · 설문 성적표 · 익명 집계(cohortmis) · 학생 답안 저장 ·
+     명단 이름 고르기(names — 학생 시험 화면이 쓴다) · 통합 셸이 읽는 창구(pending·absentees 등 — 셸이
+     아직 열쇠를 싣지 못한다). 이미 보낸 학부모 링크와 학생 시험은 하나도 안 죽는다.
+   선생님 화면은 거절 응답(needToken)을 받으면 열쇠를 한 번 묻고 그 기기에 기억한다(dt_admtok). */
+function adminKey_() { return runGet_('admkey', function () { try { return (PropertiesService.getScriptProperties().getProperty('DT_ADMIN_KEY') || '').trim(); } catch (e) { return ''; } }); }
+function lockOk_(t) { var need = adminKey_(); return !need || String(t || '').trim() === need; }
+function denied_() { return { ok: false, error: 'auth', needToken: true, msg: '관리 열쇠가 필요합니다. 선생님 화면에서 한 번 넣으면 그 기기는 기억합니다.' }; }
+
+var WRITE_ACTIONS = { exclude: 1, roster: 1, absentee_email: 1, marksent: 1, merge: 1, unmerge: 1, snooze: 1, setround: 1 };
+/* 선생님 화면만 쓰는 쓰기 창구. 해당 없으면 null. */
+function writeAction_(d) {
+  if (!WRITE_ACTIONS[d.action]) return null;
+  if (!lockOk_(d.token)) return denied_();
+  if (d.action === 'exclude') return withLock_(function () {
+    var key = exKey_(d.studentKey || '', d.course || '', d.round || '');
+    var ex = getExcluded_().slice(), i = ex.indexOf(key);
+    if (d.off) { if (i >= 0) ex.splice(i, 1); } else { if (i < 0) ex.push(key); }
+    setExcluded_(ex);
+    return { ok: true, excluded: ex };
+  }, 'exclude');
+  if (d.action === 'roster') return withLock_(function () {
+    var classes = d.classes || d.roster || [];
+    var g = rosterGuard_(classes, d); if (g) return g;
+    setRoster_(classes);
+    return { ok: true, classes: getRoster_(), fp: rosterFp_(getRoster_()) };
+  }, 'roster');
+  if (d.action === 'absentee_email') { weeklyAbsenteeEmail(); return { ok: true, sent: true }; }
+  /* 어떤 안내를 누구에게 보냈나. 통합 셸이 이 창구를 **직접** 부르지는 않는다 —
+     셸은 아무것도 쓰지 않기로 되어 있어서, DT 의 pending.html 이 대신 부른다
+     (문구를 빌리는 것과 같은 길이다). */
+  if (d.action === 'marksent') return withLock_(function () { return { ok: true, log: markSent_(d) }; }, 'marksent');
+  /* 갈라진 같은 학생을 하나로. 무엇을 합칠지는 화면이 mergeplan 으로 먼저
+     보여 준 뒤라야 여기까지 온다 — 학생키와 이미 보낸 리포트 주소가 걸린 일이다.
+     only 를 주면 그 묶음(정규 키) 하나만 합친다. */
+  if (d.action === 'merge') return withLock_(function () { return applyMergeScan_(d.only || null); }, 'merge');
+  if (d.action === 'unmerge') return withLock_(function () { return undoMerge_(d.id); }, 'unmerge');
+  /* 미루기도 같은 길이다 — 셸은 쓰지 않고 DT 의 pending.html 이 대신 부른다. */
+  if (d.action === 'snooze') return withLock_(function () { return { ok: true, log: snooze_(d) }; }, 'snooze');
+  /* 반 하나의 «이번 주 회차» 를 손으로 정한다(날짜를 같이 적어 6일 뒤 저절로 풀린다). round 가 비면 자동으로. */
+  if (d.action === 'setround') return withLock_(function () { return setClassRound_(d.label, d.round); }, 'setround');
+  return null;
+}
+
+function doPost(e) { return inRun_(function () { return doPost_(e); }); }
+function doPost_(e) {
   _CB_ = '';                      // 쓰기는 JSONP 로 부르지 않는다
+  var d = {};
   try {
-    var d = JSON.parse(e.postData.contents);
-    if (d.action === 'exclude') {
-      if (!adminOk_(d.token)) return json_({ ok: false, error: 'auth' });
-      var key = exKey_(d.studentKey || '', d.course || '', d.round || '');
-      var ex = getExcluded_(); var i = ex.indexOf(key);
-      if (d.off) { if (i >= 0) ex.splice(i, 1); } else { if (i < 0) ex.push(key); }
-      setExcluded_(ex);
-      return json_({ ok: true, excluded: ex });
-    }
-    if (d.action === 'roster') {
-      if (!adminOk_(d.token)) return json_({ ok: false, error: 'auth' });
-      setRoster_(d.classes || d.roster || []);
-      return json_({ ok: true, classes: getRoster_() });
-    }
-    if (d.action === 'absentee_email') { if (!adminOk_(d.token)) return json_({ ok: false, error: 'auth' }); weeklyAbsenteeEmail(); return json_({ ok: true, sent: true }); }
-    /* 어떤 안내를 누구에게 보냈나. 통합 셸이 이 창구를 **직접** 부르지는 않는다 —
-       셸은 아무것도 쓰지 않기로 되어 있어서, DT 의 pending.html 이 대신 부른다
-       (문구를 빌리는 것과 같은 길이다). */
-    if (d.action === 'marksent') {
-      if (!adminOk_(d.token)) return json_({ ok: false, error: 'auth' });
-      return json_({ ok: true, log: markSent_(d) });
-    }
-    /* 갈라진 같은 학생을 하나로. 무엇을 합칠지는 화면이 mergeplan 으로 먼저
-       보여 준 뒤라야 여기까지 온다 — 학생키와 이미 보낸 리포트 주소가 걸린 일이다. */
-    if (d.action === 'merge') {
-      if (!adminOk_(d.token)) return json_({ ok: false, error: 'auth' });
-      return json_(applyMergeScan_());
-    }
-    /* 미루기도 같은 길이다 — 셸은 쓰지 않고 DT 의 pending.html 이 대신 부른다. */
-    if (d.action === 'snooze') {
-      if (!adminOk_(d.token)) return json_({ ok: false, error: 'auth' });
-      return json_({ ok: true, log: snooze_(d) });
-    }
+    d = JSON.parse(e.postData.contents) || {};
+    var w = writeAction_(d);
+    if (w) return json_(w);
     /* 심화 도전 한 판(challenge.html). 결과 탭이 아니라 「심화기록」 탭에 — 아래 정시·재시 저장과 섞지 않는다. */
     if (d.kind === 'challenge') return json_(saveChallenge_(d));
     /* 설문 「화학1 돌아보기」 — 「설문」 탭에. 같은 학생·같은 설문은 마지막 제출로 덮어쓴다. */
     if (d.kind === 'survey') return json_(saveSurvey_(d));
-    var sh = sheet_();
-    var _selfKey = keyOf_(d.name || '', d.school || '');
-    var _key = canonicalKey_(d.name || '', d.school || '');   // 같은 학생이 학교명을 다르게 적어도 기존 키로 자동 연결
-    // ★오병합 안전장치: 추정 연결(정확 일치가 아닌 학교명 포함관계)로 다른 키에 붙였는데
-    //   그 (과목·회차·시도)가 이미 존재하면, 동명이인의 같은 시험을 덮어쓸 위험이 있다.
-    //   이때는 연결하지 않고 자기 키로 별도 저장한다(같은 회차 자동연결만 보류, 다른 회차 연결은 정상).
-    if (_key !== _selfKey && findRow_(sh, _key, d.course || '', d.round || '', d.attempt || '') > 0) {
-      _key = _selfKey;
-    }
-    // 이미 통과한 회차엔 재시(재 포함) 저장 거부 - 통과 학생은 재시 볼 필요 없음.
-    // 단 **같은 라벨의 재전송**(통과로 저장된 그 재시를 네트워크 재시도로 다시 보냄)은 멱등 — 그 행 자신 때문에 거부하지 않는다.
-    if (attOrd_(d.attempt || '') >= 1 && !d.isTest && hasPassed_(sh, _key, d.course || '', d.round || '', !!d.isTest, d.attempt || '')) {
-      return json_({ ok: false, error: 'already_passed', msg: '이미 통과한 회차라 재시가 저장되지 않았습니다.', reportLink: linkOf_(_key) });
-    }
-    /* 더 나중 시도가 이미 있으면 낮은 시도는 안 받는다. 재시 링크로 다시 들어온 학생이 «재시» 부터
-       다시 시작해 이전 재시 행을 덮어쓰던 일을 막는다. 같은 라벨의 재저장(네트워크 재시도)은 그대로
-       멱등(덮어쓰기). TEST 행과 실제 행은 서로 안 본다. */
-    if (maxAttemptOrd_(sh, _key, d.course || '', d.round || '', !!d.isTest) > attOrd_(d.attempt || '')) {
-      return json_({ ok: false, error: 'attempt_regress', msg: '이미 더 나중 시도가 저장돼 있어 이 시도는 저장하지 않았습니다.', reportLink: linkOf_(_key) });
-    }
-    /* 온라인 응시(exam.html · src:'online')로 같은 회차를 **다른 답으로** 다시 푼 것은 첫 응시를 덮어쓰지 않는다.
-       예전에는 멱등 덮어쓰기가 이것까지 받아 줘서, 두 번째로 푼 점수가 조용히 첫 응시가 됐다.
-       · 같은 답의 재전송(네트워크 재시도) → 그대로 멱등 ok
-       · 선생님 채점 앱(index.html OMR 입력 · OX_grader 등, src 표지 없음) → 지금처럼 덮어쓴다(종이 채점 정정)
-       라벨이 '정시' 로 저장된 첫 응시도 같은 첫 응시로 본다. */
-    var _online1 = String(d.src || '') === 'online' && attOrd_(d.attempt || '') === 0;
-    var _fa = _online1 ? firstAttemptRow_(sh, _key, d.course || '', d.round || '', !!d.isTest) : null;
-    if (_fa && _fa.row > 0 && _fa.answers !== String(d.answers || '')) {
-      return json_({ ok: false, error: 'already_taken', msg: '이 회차는 이미 응시 기록이 있어 다시 푼 답안은 저장하지 않았습니다. 처음 응시한 결과가 성적표에 그대로 남아 있습니다.', reportLink: linkOf_(_key) });
-    }
-    var rowVals = [
-      d.name || '', linkOf_(_key), new Date(), d.score || 0, d.pass ? '통과' : '미달', _key, normSchool_(d.school || ''), normGrade_(d.year || ''),
-      d.course || '', d.round || '', d.attempt || '',
-      d.correctCount || 0, d.wrongCount || 0, (d.wrongMis || []).join(' / '),
-      JSON.stringify(d.wrongAxes || {}), d.isTest ? 'TEST' : '',
-      JSON.stringify(d.units || []), JSON.stringify(d.axes || []), d.answers || '',
-      String(d.retakeCids || ''), String(d.retakeKeys || ''), String(d.retakeUnasked || '')   // 재시 행에만 값이 있다
-    ];
-    var existing = findRow_(sh, _key, d.course || '', d.round || '', d.attempt || '');
-    if (existing < 0 && _fa && _fa.row > 0) existing = _fa.row;   // 온라인 첫 응시 재전송: 라벨이 달라도('정시') 같은 행을 다시 쓴다(같은 답)
-    if (existing > 0) { sh.getRange(existing, 1, 1, rowVals.length).setValues([rowVals]); } // 멱등: 덮어쓰기
-    else { var lr = lastDataRow_(sh); ensureRows_(sh, lr + 1); sh.getRange(lr + 1, 1, 1, rowVals.length).setValues([rowVals]); } // 유령 행 아래가 아니라 실데이터 바로 다음에 기록
-    try { buildSendSheet(); } catch (errS) {}               // 실시간: 채점 저장 즉시 문자발송 탭 자동 갱신
-    return json_({ ok: true, updated: existing > 0, reportLink: linkOf_(_key) });
+    var res = withLock_(function () { return saveResult_(d); }, 'doPost', d);
+    /* 문자발송 탭은 **잠금 밖에서** 다시 짓는다 — 잠금을 쥔 채 오래 돌면 뒤의 저장이 줄을 선다. */
+    if (res && res.ok) trySend_('doPost');
+    return json_(res);
   } catch (err) {
+    logErr_('doPost', err, d);
     return json_({ ok: false, error: String(err) });
   }
+}
+
+/* 시험 과목(정시·재시 통과선 80). 56개 회차 파일의 scoring.pass 가 모두 80 이다(2026-12-10 확인).
+   숙제(jm1) 같은 다른 과목은 화면이 정한 통과를 그대로 적는다. */
+var DT_COURSES = { ch1: 1, ch1s: 1, ch2: 1, gc: 1 };
+var PASS_SCORE = 80;
+/* 학교 칸 끝의 학년 표기(«가나초4» · «가나중1» · «가나중2학년»)를 뗀다. **다시 풀기 막기에서만** 쓴다 —
+   학생키(keyOf_)에 넣으면 화면이 만드는 성적표 코드와 어긋난다. */
+function schoolNoGrade_(s) { return normSchool_(s).replace(/(\d+학년|\d+)$/, ''); }
+/* 같은 이름 · 학교에서 학년 숫자만 다른 다른 학생키가 이 (과목·회차)의 첫 응시를 이미 갖고 있나.
+   학년 칸이 둘 다 있고 서로 다르면 다른 학생으로 본다. 없으면 null. */
+function gradeTwinFirst_(d, key) {
+  var nm = cleanName_(d.name || ''), sc = schoolNoGrade_(d.school || ''), yr = normGrade_(d.year || '');
+  if (!nm || !sc) return null;
+  var data = vals_();
+  for (var i = 1; i < data.length; i++) {
+    var r = data[i], k = String(r[5] || '').trim();
+    if (!k || k === key || attOrd_(r[10]) !== 0) continue;
+    if (String(r[8]) !== String(d.course || '') || String(r[9]) !== String(d.round || '')) continue;
+    if ((r[15] === 'TEST') !== !!d.isTest) continue;
+    if (cleanName_(String(r[0] || '')) !== nm || schoolNoGrade_(String(r[6] || '')) !== sc) continue;
+    var ry = normGrade_(r[7]);
+    if (yr && ry && yr !== ry) continue;
+    return { row: i + 1, key: k, answers: String(r[18] == null ? '' : r[18]) };
+  }
+  return null;
+}
+function srcOf_(d) { var s = String(d.src || '').trim(); return s === 'online' ? '온라인' : (s ? s.slice(0, 20) : '선생님'); }
+function msOf_(d) { var v = Math.round(Number(d.ms)); return isFinite(v) && v > 0 ? Math.min(v, 24 * 3600 * 1000) : ''; }
+
+/* 정시·재시 한 건 저장. **잠금 안에서** 부른다(doPost_). */
+function saveResult_(d) {
+  runDrop_('vals', 'sidx');                                 // 잠금을 얻은 **뒤의** 시트를 읽는다
+  var sh = sheet_();
+  var bad = headerAlarm_(sh, 'doPost'); if (bad) return bad;
+  var C = d.course || '', R = d.round || '', A = d.attempt || '';
+  var _selfKey = keyOf_(d.name || '', d.school || '');
+  var _key = canonicalKey_(d.name || '', d.school || '');   // 같은 학생이 학교명을 다르게 적어도 기존 키로 자동 연결
+  // ★오병합 안전장치: 추정 연결(정확 일치가 아닌 학교명 포함관계)로 다른 키에 붙였는데
+  //   그 (과목·회차·시도)가 이미 존재하면, 동명이인의 같은 시험을 덮어쓸 위험이 있다.
+  //   이때는 연결하지 않고 자기 키로 별도 저장한다(같은 회차 자동연결만 보류, 다른 회차 연결은 정상).
+  if (_key !== _selfKey && findRow_(sh, _key, C, R, A) > 0) {
+    _key = _selfKey;
+  }
+  // 이미 통과한 회차엔 재시(재 포함) 저장 거부 - 통과 학생은 재시 볼 필요 없음.
+  // 단 **같은 라벨의 재전송**(통과로 저장된 그 재시를 네트워크 재시도로 다시 보냄)은 멱등 — 그 행 자신 때문에 거부하지 않는다.
+  if (attOrd_(A) >= 1 && !d.isTest && hasPassed_(sh, _key, C, R, !!d.isTest, A)) {
+    return { ok: false, error: 'already_passed', msg: '이미 통과한 회차라 재시가 저장되지 않았습니다.', reportLink: linkOf_(_key) };
+  }
+  /* 더 나중 시도가 이미 있으면 낮은 시도는 안 받는다. 재시 링크로 다시 들어온 학생이 «재시» 부터
+     다시 시작해 이전 재시 행을 덮어쓰던 일을 막는다. 같은 라벨의 재저장(네트워크 재시도)은 그대로
+     멱등(덮어쓰기). TEST 행과 실제 행은 서로 안 본다. */
+  if (maxAttemptOrd_(sh, _key, C, R, !!d.isTest) > attOrd_(A)) {
+    return { ok: false, error: 'attempt_regress', msg: '이미 더 나중 시도가 저장돼 있어 이 시도는 저장하지 않았습니다.', reportLink: linkOf_(_key) };
+  }
+  /* 온라인 응시(exam.html · src:'online')로 같은 회차를 **다른 답으로** 다시 푼 것은 첫 응시를 덮어쓰지 않는다.
+     예전에는 멱등 덮어쓰기가 이것까지 받아 줘서, 두 번째로 푼 점수가 조용히 첫 응시가 됐다.
+     · 같은 답의 재전송(네트워크 재시도) → 그대로 멱등 ok
+     · 선생님 채점 앱(index.html OMR 입력 · OX_grader 등, src 표지 없음) → 지금처럼 덮어쓴다(종이 채점 정정)
+     라벨이 '정시' 로 저장된 첫 응시도 같은 첫 응시로 본다. */
+  var _online1 = String(d.src || '') === 'online' && attOrd_(A) === 0;
+  var _fa = _online1 ? firstAttemptRow_(sh, _key, C, R, !!d.isTest) : null;
+  var takenMsg = '이 회차는 이미 응시 기록이 있어 다시 푼 답안은 저장하지 않았습니다. 처음 응시한 결과가 성적표에 그대로 남아 있습니다.';
+  if (_fa && _fa.row > 0 && _fa.answers !== String(d.answers || '')) {
+    return { ok: false, error: 'already_taken', msg: takenMsg, reportLink: linkOf_(_key) };
+  }
+  /* 학교 끝 학년 숫자(«가나초4» ↔ «가나초»)만 다르게 적으면 위 검사가 비껴갔다 — 서버가 «동명이인일 수
+     있다» 며 다른 학생키로 따로 저장했고, 새벽 병합이 둘을 합쳐 «첫 응시» 가 두 줄이 됐다(2026-11-13~15 실제
+     2쌍 · 한 학생은 미달 73.3 이 31시간 뒤 83.3 으로 재시 없이 통과). 학년 숫자만 뗀 학교가 같고 학년 칸이
+     어긋나지 않으면 같은 학생으로 본다: 다른 답이면 already_taken, 같은 답이면 그 줄에 멱등. */
+  if (_online1 && !(_fa && _fa.row > 0)) {
+    var tw = gradeTwinFirst_(d, _key);
+    if (tw && tw.answers !== String(d.answers || '')) return { ok: false, error: 'already_taken', msg: takenMsg, reportLink: linkOf_(tw.key) };
+    if (tw) { _key = tw.key; _fa = { row: tw.row, answers: tw.answers }; }
+  }
+  /* 학생 재시(index.html?retake= · src:'online')도 같다 — 같은 라벨(재시·재재시 …)을 **다른 답**으로 다시 보내면 받지 않는다.
+     두 기기·두 탭에서 같은 재시지를 열어 두면 나중 것이 앞 것(통과한 행 포함)을 조용히 덮어썼다(점검 dt-student-1).
+     같은 답의 재전송은 멱등 ok. 선생님 재시 수기 입력(retake_entry · src 없음)의 정정은 지금처럼 덮어쓴다. */
+  if (String(d.src || '') === 'online' && attOrd_(A) >= 1) {
+    var _rr = findRow_(sh, _key, C, R, A);
+    if (_rr > 0 && String(vals_()[_rr - 1][18] || '') !== String(d.answers || '')) {
+      return { ok: false, error: 'already_taken', msg: '이 재시는 이미 다른 답안으로 저장돼 있어 이번 답안은 저장하지 않았습니다. 저장된 결과는 성적표에서 확인하세요.', reportLink: linkOf_(_key) };
+    }
+  }
+  var existing = findRow_(sh, _key, C, R, A);
+  if (existing < 0 && _fa && _fa.row > 0) existing = _fa.row;   // 온라인 첫 응시 재전송: 라벨이 달라도('정시') 같은 행을 다시 쓴다(같은 답)
+  var old = existing > 0 ? vals_()[existing - 1] : null;
+  /* 열쇠(DT_ADMIN_KEY)를 정했으면 **이미 있는 줄을 다른 답으로 고치는 것**은 열쇠를 실은 선생님 화면만 한다.
+     열쇠 없는 저장은 새 줄과 같은 답의 재전송만 받는다(점검 security-3 · 남의 점수를 덮어쓰는 길을 막는다).
+     열쇠를 안 정했으면 오늘 그대로다. */
+  if (old && adminKey_() && !lockOk_(d.token) && String(old[18] == null ? '' : old[18]) !== String(d.answers || '')) {
+    return { ok: false, error: 'locked', msg: '이미 저장된 기록을 고치는 것은 선생님 화면에서만 할 수 있습니다.', reportLink: linkOf_(_key) };
+  }
+  /* 통과는 서버가 점수로 다시 정한다 — 화면이 보낸 통과를 그대로 믿으면 «재시 통과» 를 적어 보낼 수 있다.
+     어긋나면 「_오류」 탭에 메일 없이 남긴다(화면 쪽 고장을 찾는 단서). */
+  var pass = DT_COURSES[C] ? Number(d.score || 0) >= PASS_SCORE - 1e-6 : !!d.pass;
+  if (DT_COURSES[C] && pass !== !!d.pass) logErr_('pass', '화면이 보낸 통과(' + !!d.pass + ')가 점수 ' + d.score + '점과 맞지 않아 점수로 다시 정함', d, true);
+  var now = new Date();
+  var first = old ? (old[23] || old[2] || now) : now;       // «처음 저장»(X) 은 덮어써도 그대로(옛 줄은 그 줄의 시각)
+  var rowVals = [
+    d.name || '', linkOf_(_key), now, d.score || 0, pass ? '통과' : '미달', _key, normSchool_(d.school || ''), normGrade_(d.year || ''),
+    C, R, A,
+    d.correctCount || 0, d.wrongCount || 0, (d.wrongMis || []).join(' / '),
+    JSON.stringify(d.wrongAxes || {}), d.isTest ? 'TEST' : '',
+    JSON.stringify(d.units || []), JSON.stringify(d.axes || []), d.answers || '',
+    String(d.retakeCids || ''), String(d.retakeKeys || ''), String(d.retakeUnasked || ''),   // 재시 행에만 값이 있다
+    srcOf_(d), first, msOf_(d)                                                               // 출처 · 처음 저장 · 걸린 시간(ms)
+  ];
+  if (existing > 0) { sh.getRange(existing, 1, 1, rowVals.length).setValues([rowVals]); } // 멱등: 덮어쓰기
+  else { var lr = lastDataRow_(sh); ensureRows_(sh, lr + 1); sh.getRange(lr + 1, 1, 1, rowVals.length).setValues([rowVals]); } // 유령 행 아래가 아니라 실데이터 바로 다음에 기록
+  runDrop_('vals', 'sidx');
+  markSendDirty_();
+  return { ok: true, updated: existing > 0, reportLink: linkOf_(_key) };
 }
 
 /* 살아있는 리포트 데이터 (GET ?student=학교-이름 → 누적 JSON) ---------- */
@@ -540,7 +948,8 @@ function mapRow_(r) {
     wrongMis: String(r[13] || '').split(' / ').filter(String),
     wrongAxes: parse_(r[14]), isTest: r[15] === 'TEST',
     units: parseA_(r[16]), axes: parseA_(r[17]), answers: r[18] || '',
-    retakeCids: rk.cids, retakeKeys: rk.keys, retakeUnasked: rk.unasked
+    retakeCids: rk.cids, retakeKeys: rk.keys, retakeUnasked: rk.unasked,
+    src: String(r[22] || ''), firstAt: r[23] || '', ms: Number(r[24]) || 0    // 2026-12-10 뒤 저장분만 값이 있다
   };
 }
 /* 재시 세 칸(T·U·V)은 재시 행에만, 앱이 적은 꼴(개념 cid ',' 목록 · O/X 문자열)로만 읽는다.
@@ -565,7 +974,8 @@ function readOne_(action, e, token) {
   if (action === 'pending') { if (!adminOk_(token)) return deny;
     return { ok: true, pending: computePending_(14) }; }
   if (action === 'roster') { if (!adminOk_(token)) return deny;
-    return { ok: true, classes: getRoster_() }; }
+    var rc = getRoster_();
+    return { ok: true, classes: rc, fp: rosterFp_(rc) }; }
   if (action === 'absentees') { if (!adminOk_(token)) return deny;
     var ov = {}; try { ov = JSON.parse(e.parameter.ov || '{}') || {}; } catch (e2) {}
     return { ok: true, absentees: computeAbsentees_(8, ov) }; }
@@ -596,6 +1006,8 @@ function readOne_(action, e, token) {
     return { ok: true, views: viewsList_() }; }
   /* 수입은 명단·점수와 다른 종류다. 이 창구만은 **진짜 토큰**을 받는다
      (adminOk_ 는 지금 전체 공개라 아무나 통과한다). 속성이 비어 있으면 아예 닫는다. */
+  /* 서버가 지금 어느 판인지 · 저장이 살아 있는지(개인정보 없음). 배포 워크플로와 매일 점검이 읽는다. */
+  if (action === 'ping') { return pingData_(); }
   if (action === 'income') {
     var need = incomeToken_();
     if (!need) return { ok: false, error: 'no_token', msg: '스크립트 속성 INCOME_TOKEN 을 정하세요.' };
@@ -624,6 +1036,7 @@ function readOne_(action, e, token) {
      화면 전체가 빈다.
    ⚠ 셸은 이 창구가 아직 없는 배포에서도 살아야 한다(묶음이 실패하면 하나씩
      다시 묻는다). 그래서 여기서 아는 이름만 답하고 모르는 것은 조용히 뺀다. */
+var BUNDLE_BUDGET_MS = 8000;
 function bundleRead_(e, token) {
   var want = String(e.parameter.want || '').split(',')
     .map(function (s) { return s.trim(); })
@@ -631,10 +1044,13 @@ function bundleRead_(e, token) {
   /* 한 요청에 담는 수를 막아 둔다. 창구 이름을 백 개 적어 보내면 한 실행이
      시간 제한에 걸려 통째로 실패한다 — 그러면 낱개보다 나쁘다. */
   if (want.length > 12) want = want.slice(0, 12);
-  var parts = {}, n = 0;
+  var parts = {}, n = 0, t0 = Date.now();
   for (var i = 0; i < want.length; i++) {
     var nm = want[i];
     if (parts[nm]) continue;                  // 같은 이름을 두 번 적어도 한 번만 돈다
+    /* 시간 예산: 통합 셸은 12초를 기다린다. 8초를 넘겼으면 남은 자리는 돌지 않고 'slow' 로 비워 보낸다 —
+       한 자리가 느려서 묶음 전체가 시간 초과로 버려지면, 이미 다 만든 자리까지 잃는다. 셸은 빈 자리만 낱개로 다시 묻는다. */
+    if (Date.now() - t0 > BUNDLE_BUDGET_MS) { parts[nm] = { ok: false, error: 'slow', msg: '시간 예산을 넘겨 이번 묶음에서는 건너뜀' }; continue; }
     try {
       var r = readOne_(nm, e, token);
       if (r) { parts[nm] = r; n++; }
@@ -645,7 +1061,8 @@ function bundleRead_(e, token) {
   return { ok: true, bundle: true, parts: parts, n: n };
 }
 
-function doGet(e) {
+function doGet(e) { return inRun_(function () { return doGet_(e); }); }
+function doGet_(e) {
   var action = (e.parameter.action || '').trim();
   var token = (e.parameter.token || '').trim();
   /* JSONP 로 부르는 쪽(통합 셸)이 있다. 이 요청의 콜백 이름을 json_ 에 넘긴다. */
@@ -664,24 +1081,32 @@ function doGet(e) {
   /* 학부모가 성적표를 열었는지를 여기서 센다. 따로 창구를 만들지 않는다 —
      학부모 링크는 report.html?student=<코드> 이고 그 화면이 이미 이 창구를
      부른다. 코드 모양(영숫자만)으로 들어온 것만 세므로, '학교-이름-토큰' 으로
-     부르는 선생님 화면은 저절로 빠진다. report.html 은 한 줄도 안 고친다. */
-  if (valid && /^[0-9a-z]+$/i.test(raw)) logView_(key);
+     부르는 선생님 화면은 저절로 빠진다. report.html 은 한 줄도 안 고친다.
+     ⚠ peek=1 은 세지 않는다(2026-12-10 · 점검 dt-server-9). 온라인 응시 화면은 저장 직후 «정말 저장됐나» 를
+       서버가 준 코드로 확인하는데, 그것까지 세면 학생이 제출하는 순간 «학부모가 열어 봄» 이 됐다(아침 요약의
+       «안 열어 본 학생» 에서 빠짐). 저장 확인 · 재시 화면 · 선생님 화면의 조회는 peek=1 을 붙인다. */
+  if (valid && /^[0-9a-z]+$/i.test(raw) && String(e.parameter.peek || '') !== '1') logView_(key);
   if (!raw) {
-    // 개인정보 보호: 키 없는 전체 조회는 관리자 토큰이 있을 때만(관리 콘솔 전용)
-    if (e.parameter.all === '1' && adminOk_(token)) {
-      var dataA = dtRaw_(sheet_().getDataRange().getValues()); dataA.shift();
+    /* 키 없는 전체 조회(모든 학생의 이름·점수·답안·성적표 링크). 관리 열쇠(DT_ADMIN_KEY)를 정했으면 열쇠가 있어야 준다.
+       안 정했으면 오늘 그대로다. */
+    if (e.parameter.all === '1') {
+      if (!lockOk_(token)) return json_(denied_());
+      var dataA = dtRaw_(vals_()); dataA.shift();
       return json_({ ok: true, rows: dataA.map(mapRow_), excluded: getExcluded_() });
     }
     return json_({ ok: false, error: 'student key required' });
   }
-  var data = dtRaw_(sheet_().getDataRange().getValues());
+  var data = dtRaw_(vals_());
   data.shift(); // 헤더 제거
   var all = data.map(mapRow_);
   var rows = valid ? all.filter(function (r) { return r.studentKey === key; }) : [];
   /* 여러 과목을 듣는 학생은 성적표가 과목 하나를 골라 본다(?c= · 없으면 가장 최근 과목 · focusCourse_).
      누적·석차·반 응답이 같은 과목을 말해야 해서 셋에 같은 값을 넘긴다. 과목이 하나인 학생은 c 를 안 본다. */
   var want = String((e.parameter && e.parameter.c) || '').trim();
-  return json_({ ok: true, student: key, rows: rows, excluded: getExcluded_(),
+  /* ⚠ excluded(통계 제외 목록 — 다른 학생의 «학교-이름#과목#회차»)는 여기 싣지 않는다(점검 security-7).
+     성적표는 이 목록을 읽지 않는다 — 석차·또래 집계는 서버가 이미 제외를 반영해 계산한다. 쓰는 곳은 관리 화면
+     (admin.html)뿐이고, 그 화면은 전체 기록(all=1) 응답에서 받는다. */
+  return json_({ ok: true, student: key, rows: rows,
     cumulative: valid ? cumulative_(rows, want) : null,
     rank: valid ? rank_(all, key, getExcluded_(), want) : null,
     ranks: valid ? ranksAll_(all, key, getExcluded_()) : [],
@@ -725,7 +1150,7 @@ function studentOfCode_(raw) {
 var CH_TAB = '심화기록';
 var CH_HEADERS = ['시각','학생키','과목','회차','문항수','맞음','약점문항수','약점맞음','연결문항수','연결맞음','개념','테스트'];
 function challengeSheet_() {
-  var ss = SpreadsheetApp.openById(SHEET_ID);
+  var ss = ss_();
   var sh = ss.getSheetByName(CH_TAB) || ss.insertSheet(CH_TAB);
   var head = sh.getLastRow() > 0 ? String(sh.getRange(1, 1).getValue() || '') : '';
   if (head === '' || head === CH_HEADERS[0]) sh.getRange(1, 1, 1, CH_HEADERS.length).setValues([CH_HEADERS]);
@@ -750,8 +1175,12 @@ function saveChallenge_(d) {
     .filter(function (c) { return /^[A-Za-z0-9]+-\d+(\+[A-Za-z0-9]+-\d+)?$/.test(c); }).slice(0, 50).join(',');
   var test = d.isTest ? 'TEST' : '';
   var row = [new Date(), key, course, round, n, ok, weakN, weakOk, linkN, linkOk, cs, test];
+  /* 잠금을 못 얻으면 **잠금 없이 진행하지 않는다**(예전에는 lock=null 로 그냥 진행했다 — exam 8/5 사고의 원인). */
   var lock = null;
-  try { if (typeof LockService !== 'undefined') { lock = LockService.getScriptLock(); lock.waitLock(10000); } } catch (eL) { lock = null; }
+  if (typeof LockService !== 'undefined') {
+    lock = LockService.getScriptLock();
+    try { lock.waitLock(10000); } catch (eL) { logErr_('challenge', '잠금을 못 얻음', d); return { ok: false, error: 'busy', msg: '저장이 몰려 잠시 뒤 다시 보내 주세요.' }; }
+  }
   try {
     var sh = challengeSheet_(), last = sh.getLastRow();
     /* 같은 판을 다시 보낸 것(네트워크 재시도·두 번 누름)은 한 줄로. 10분 안 · 같은 학생 · 칸이 모두 같으면. */
@@ -772,7 +1201,7 @@ function saveChallenge_(d) {
    읽기만 한다(탭이 없으면 만들지 않는다). */
 function challengesOf_(key) {
   try {
-    var sh = SpreadsheetApp.openById(SHEET_ID).getSheetByName(CH_TAB);
+    var sh = ss_().getSheetByName(CH_TAB);
     if (!sh || sh.getLastRow() < 2) return [];
     var rows = sh.getDataRange().getValues().slice(1).filter(function (r) { return String(r[1] || '').trim() === key; });
     var hasReal = rows.some(function (r) { return r[11] !== 'TEST'; });
@@ -856,7 +1285,7 @@ function svFindRow_(data, key, sid, isTest) {
    옮긴 뒤 설문 탭의 자료 줄은 지운다(머리는 남김). 저장 때마다 불리지만 남은 줄이 없으면 아무것도 안 한다. */
 function svMigrate_(sh) {
   var old = null;
-  try { old = SpreadsheetApp.openById(SHEET_ID).getSheetByName(SV_TAB); } catch (e) { old = null; }
+  try { old = ss_().getSheetByName(SV_TAB); } catch (e) { old = null; }
   if (!old || old.getLastRow() < 2) return 0;
   var rows = old.getDataRange().getValues().slice(1).filter(function (r) { return String(r[1] || '').trim() && String(r[5] || ''); });
   var data = sh.getDataRange().getValues(), add = [];
@@ -872,7 +1301,7 @@ function svMigrate_(sh) {
   return add.length;
 }
 /* 편집기에서 한 번 눌러도 된다(저장 때 저절로도 옮겨진다). */
-function migrateSurveyTab() { var n = svMigrate_(sheet_()); try { buildSendSheet(); } catch (e) {} Logger.log('설문 탭 → 결과 탭: ' + n + '줄 옮김'); }
+function migrateSurveyTab() { var n = svMigrate_(sheet_()); trySend_('migrateSurvey'); Logger.log('설문 탭 → 결과 탭: ' + n + '줄 옮김'); }
 function saveSurvey_(d) {
   var name = cleanName_(d.name || ''), school = String(d.school || '').trim();
   if (!name || !school) return { ok: false, error: 'bad', msg: '이름과 학교가 필요합니다.' };
@@ -885,9 +1314,13 @@ function saveSurvey_(d) {
   var test = d.isTest ? 'TEST' : '';
   var src = d.src === 'paper' ? 'paper' : 'web';            // 종이 설문을 선생님이 옮겨 적은 것은 paper
   var lock = null;
-  try { if (typeof LockService !== 'undefined') { lock = LockService.getScriptLock(); lock.waitLock(10000); } } catch (eL) { lock = null; }
+  if (typeof LockService !== 'undefined') {
+    lock = LockService.getScriptLock();
+    try { lock.waitLock(10000); } catch (eL) { logErr_('survey', '잠금을 못 얻음', null); return { ok: false, error: 'busy', msg: '저장이 몰려 잠시 뒤 다시 보내 주세요.' }; }
+  }
   var at = 0;
   try {
+    runDrop_('vals', 'sidx');
     var sh = sheet_();
     try { svMigrate_(sh); } catch (eM) {}
     try { svFixLinks_(sh); } catch (eF) {}
@@ -896,8 +1329,10 @@ function saveSurvey_(d) {
     at = svFindRow_(cur, key, sid, !!d.isTest);
     if (at > 0) sh.getRange(at, 1, 1, row.length).setValues([row]);
     else { var lr = lastDataRow_(sh); ensureRows_(sh, lr + 1); sh.getRange(lr + 1, 1, 1, row.length).setValues([row]); }
+    runDrop_('vals', 'sidx');
   } finally { if (lock) { try { lock.releaseLock(); } catch (eR) {} } }
-  try { buildSendSheet(); } catch (eS) {}                   // DT 회차 저장과 같이 — 문자발송 탭에 바로
+  markSendDirty_();
+  trySend_('survey');                                      // DT 회차 저장과 같이 — 문자발송 탭에 바로
   return { ok: true, updated: at > 0, code: pubId_(key), reportLink: svLinkOf_(key) };
 }
 function svRowOf_(r) {
@@ -915,13 +1350,13 @@ function surveyRowOf_(r) {
 function surveyRows_() {
   var out = [], seen = {};
   try {
-    sheet_().getDataRange().getValues().slice(1).filter(isSvRaw_).map(svRowOf_).forEach(function (x) {
+    vals_().slice(1).filter(isSvRaw_).map(svRowOf_).forEach(function (x) {
       if (!x.studentKey || !x.survey) return;
       seen[x.studentKey + '#' + x.survey + '#' + x.isTest] = 1; out.push(x);
     });
   } catch (e) {}
   try {
-    var sh = SpreadsheetApp.openById(SHEET_ID).getSheetByName(SV_TAB);
+    var sh = ss_().getSheetByName(SV_TAB);
     if (sh && sh.getLastRow() >= 2) sh.getDataRange().getValues().slice(1).map(surveyRowOf_).forEach(function (x) {
       if (!x.studentKey || !x.survey || seen[x.studentKey + '#' + x.survey + '#' + x.isTest]) return;
       out.push(x);
@@ -952,7 +1387,7 @@ function surveyOne_(code, sid) {
      그 길은 «성적표 열람» 으로 세어진다(logView_). 점수·통과는 싣지 않는다. */
   var ch1 = [];
   try {
-    var data = sheet_().getDataRange().getValues(); data.shift();
+    var data = vals_(); data.shift();
     ch1 = data.map(mapRow_).filter(function (r) { return r.studentKey === key && String(r.course) === 'ch1'; })
       .map(function (r) { return { course: 'ch1', round: r.round, attempt: r.attempt, answers: r.answers, retakeCids: r.retakeCids, retakeKeys: r.retakeKeys, isTest: r.isTest }; });
   } catch (e) { ch1 = []; }
@@ -972,7 +1407,7 @@ function namesData_(code) {
     return { ok: false, error: (need === '' ? 'STUDENT_CODE not set' : 'auth') };
   }
   var classes = getRoster_();
-  var data = sheet_().getDataRange().getValues(); data.shift();
+  var data = vals_(); data.shift();
   var latest = {};
   data.forEach(function (r) {
     var nm = cleanName_(String(r[0] || '')); if (!nm) return;
@@ -998,7 +1433,7 @@ function namesData_(code) {
 /* index.html 반 패널용 익명 투영(이름/학교/키/링크 미포함, 학생키는 s1,s2..로 치환).
    클라이언트 집계 로직은 그대로 두고 데이터 원천만 익명화한다. */
 function cohortMis_() {
-  var data = dtRaw_(sheet_().getDataRange().getValues()); data.shift();
+  var data = dtRaw_(vals_()); data.shift();
   var all = data.map(mapRow_);
   var idx = {}, n = 0, out = [];
   all.forEach(function (r) {
@@ -1238,7 +1673,7 @@ function courseKo_(c) { return c === 'ch1' ? '화학Ⅰ' : c === 'ch1s' ? '화�
 
 function computePending_(activeDays) {
   activeDays = activeDays || 14;
-  var data = dtRaw_(sheet_().getDataRange().getValues()); data.shift();
+  var data = dtRaw_(vals_()); data.shift();
   var all = data.map(mapRow_).filter(function (r) { return !r.isTest && r.studentKey; });
   var excluded = getExcluded_();
   var groups = {};
@@ -1268,7 +1703,8 @@ function computePending_(activeDays) {
     (passedByName[nk] || (passedByName[nk] = [])).push(r);
   });
 
-  var now = new Date(), pend = [];
+  var now = new Date(), pend = [], roster = [];
+  try { roster = getRoster_() || []; } catch (eR) { roster = []; }
   Object.keys(groups).forEach(function (k) {
     var rows = groups[k];
     if (rows.some(function (r) { return r.pass; })) return;           // 통과했으면 제외
@@ -1287,12 +1723,19 @@ function computePending_(activeDays) {
     /* 학생이 이름 칸에 '홍길동 두레중' 이라고 적고 냈을 수 있다. 창구에서
        갈라 내보낸다 — 안 그러면 그 값이 그대로 문자에 실린다. */
     var _p = splitSchool_(lastRow.name);
+    var _sch = lastRow.school || _p.school;
     pend.push({
       studentKey: lastRow.studentKey, name: _p.name,
-      school: lastRow.school || _p.school, year: lastRow.year,
+      school: _sch, year: lastRow.year,
       course: lastRow.course, round: lastRow.round, lastAttempt: lastRow.attempt, nextNeeded: next,
       score: lastRow.score, reportLink: lastRow.reportLink || '',
       lastDate: Utilities.formatDate(d, 'Asia/Seoul', 'M/d'), days: days, active: days < activeDays,
+      /* 명단에 지금 있는 학생인가 — 2주가 지나도 «이탈 추정» 으로 접지 않는다(아래 backlog). */
+      inRoster: inRosterOf_(roster, _p.name, _sch, lastRow.course),
+      /* 사람이 손을 내밀어야 할 신호(점검 pedagogy-5 · 선생님 결정 2026-12-10: 횟수 제한 대신 기록해 보여 준다).
+         무한 재시는 그대로다 — 딱지만 붙인다. */
+      flags: retakeFlags_(rows),
+      tookMin: lastRow.ms ? Math.round(lastRow.ms / 6000) / 10 : null,
       /* 이 묶음에 무엇이 있었나. «정시 73.3» 만 있으면 재시 기록이 아예 없다는
          뜻이고, 그것만 알아도 선생님이 다음에 무엇을 볼지 정할 수 있다. */
       seen: rows.map(function (r) { return r.attempt + ' ' + pt_(r.score); }),
@@ -1308,11 +1751,46 @@ function computePending_(activeDays) {
     });
   });
   pend.sort(function (a, b) { if (a.active !== b.active) return a.active ? -1 : 1; return b.days - a.days; });
+  var stale = pend.filter(function (p) { return !p.active; });
   return {
     active: pend.filter(function (p) { return p.active; }),
-    stale: pend.filter(function (p) { return !p.active; }),
+    /* stale 은 예전 그대로(2주 넘은 전부 — 통합 셸이 읽는다). backlog 는 그 가운데 **명단에 지금 있는 학생** 몫이다.
+       «통과할 때까지 재시» 가 원칙인데 2주만 지나면 접힌 칸으로 사라졌다(점검 dt-teacher-8). */
+    stale: stale,
+    backlog: stale.filter(function (p) { return p.inRoster; }),
     activeDays: activeDays, generatedAt: Utilities.formatDate(now, 'Asia/Seoul', 'yyyy-MM-dd HH:mm')
   };
+}
+/* 명단(DT 반)에 이 학생이 있나. 같은 과목 반을 먼저 보고, 명단에 학교가 적혀 있으면 학교도 맞춰 본다. */
+function inRosterOf_(roster, name, school, course) {
+  var n = norm_(name), sc = normSchool_(school || '');
+  if (!n) return false;
+  return (roster || []).some(function (k) {
+    if (kindOf_(k) !== 'dt') return false;
+    var kc = k.course || courseOf_(k.label);
+    if (kc && course && kc !== course) return false;
+    return (k.students || []).some(function (x) {
+      if (norm_(stuName_(x)) !== n) return false;
+      var s2 = normSchool_(stuSchool_(x));
+      return !s2 || !sc || schoolAkin_(s2, sc);
+    });
+  });
+}
+/* 재시 묶음(한 학생 · 한 회차 · 아직 미통과)의 신호.
+   · 찍기 구간 두 번: 최근 두 시도가 모두 61.7점 이하(OX 60문항을 찍었을 때 95% 가 들어가는 구간)
+   · 연달아 응시: 이어진 두 시도의 간격이 15분 안
+   · 한쪽 답 90%: 마지막 시도의 O/X 답이 90% 넘게 한쪽(전부 O 로 내는 꼴)
+   · 빨리 냄: 마지막 시도의 걸린 시간이 5분 안(화면이 시간을 보낸 저장분만) */
+function retakeFlags_(rows) {
+  var out = [], rs = rows.slice().sort(function (a, b) { return attOrd_(a.attempt) - attOrd_(b.attempt) || rowMs_(a) - rowMs_(b); });
+  var n = rs.length, last = rs[n - 1];
+  if (n >= 2 && rs[n - 1].score <= 61.7 && rs[n - 2].score <= 61.7) out.push('찍기 구간 두 번');
+  for (var i = 1; i < n; i++) { var g = rowMs_(rs[i]) - rowMs_(rs[i - 1]); if (rowMs_(rs[i - 1]) && g >= 0 && g < 15 * 60000) { out.push('연달아 응시(15분 안)'); break; } }
+  var ans = String((last && last.answers) || '').toUpperCase(), o = 0, x = 0;
+  for (var j = 0; j < ans.length; j++) { var ch = ans.charAt(j); if (ch === 'O') o++; else if (ch === 'X') x++; }
+  if (o + x >= 20 && Math.max(o, x) / (o + x) >= 0.9) out.push('한쪽 답 ' + Math.round(100 * Math.max(o, x) / (o + x)) + '%');
+  if (last && last.ms && last.ms < 5 * 60000) out.push('빨리 냄(' + Math.round(last.ms / 60000 * 10) / 10 + '분)');
+  return out;
 }
 
 /* ============================================================
@@ -1329,7 +1807,7 @@ function computePending_(activeDays) {
    ============================================================ */
 function computePassed_(days) {
   days = days || 14;
-  var data = dtRaw_(sheet_().getDataRange().getValues()); data.shift();
+  var data = dtRaw_(vals_()); data.shift();
   var all = data.map(mapRow_).filter(function (r) { return !r.isTest && r.studentKey; });
   var excluded = getExcluded_();
   var groups = {};
@@ -1366,14 +1844,18 @@ function computePassed_(days) {
 
 /* 매주 수요일 18시(KST) 자동 발송 · setupWeeklyTrigger() 를 한 번 실행해 트리거 등록 */
 var PENDING_EMAIL_TO = 'whwnsah11@naver.com';
-function weeklyPendingEmail() {
-  var P = computePending_(14), active = P.active, staleN = P.stale.length;
+function weeklyPendingEmail() { return inRun_(weeklyPendingEmail_); }
+function weeklyPendingEmail_() {
+  var P = computePending_(14), active = P.active, backlog = P.backlog || [], staleN = P.stale.length - backlog.length;
   var today = Utilities.formatDate(new Date(), 'Asia/Seoul', 'M/d');
   var subj = '[Chemistreal] 재시 미응시 ' + active.length + '명 · ' + today;
-  var exNote = staleN ? ' (2주 이상 미응시 ' + staleN + '명은 이탈 추정으로 제외)' : '';
+  var exNote = staleN ? ' (2주 이상 미응시 가운데 명단에 없는 ' + staleN + '명은 이탈 추정으로 제외)' : '';
+  /* 명단에 지금 있는 학생의 2주 넘은 재시는 빼지 않는다(점검 dt-teacher-8) — 아래에 따로 적는다. */
+  var blNote = backlog.length ? '\n\n재원생 · 밀린 재시 ' + backlog.length + '건 (2주 넘음)\n' + backlog.map(function (p) {
+    return '· ' + p.name + ' · ' + courseKo_(p.course) + ' ' + p.round + '회 · ' + attDisp_(p.lastAttempt) + ' ' + pt_(p.score) + '점 (' + p.days + '일 경과)'; }).join('\n') : '';
   var body;
   if (!active.length) {
-    body = '이번 주 재시 미응시(2주 이내) 학생이 없습니다.' + exNote
+    body = '이번 주 재시 미응시(2주 이내) 학생이 없습니다.' + exNote + blNote
       + '\n\n- Chemistreal 자동 알림 (매주 수요일 18시)';
   } else {
     var lines = active.map(function (p) {
@@ -1384,7 +1866,7 @@ function weeklyPendingEmail() {
     });
     body = '재시 미응시 학생 ' + active.length + '명입니다.' + exNote
       + '\n[독촉] = 1주 이상 경과 (오래된 순)\n\n'
-      + lines.join('\n')
+      + lines.join('\n') + blNote
       + '\n\n자세히: 앱 첫 화면 > 재시 미응시 현황 보기'
       + '\n\n- Chemistreal 자동 알림 (매주 수요일 18시 · ' + P.generatedAt + ')';
   }
@@ -1410,7 +1892,7 @@ function setupWeeklyTrigger() {
    - 그 회차에 (이름 일치) 제출 기록이 없는 명단 학생 = 미응시.
    ============================================================ */
 var ROSTER_TAB = '_roster';
-function rosterMeta_() { var ss = SpreadsheetApp.openById(SHEET_ID); return ss.getSheetByName(ROSTER_TAB) || ss.insertSheet(ROSTER_TAB); }
+function rosterMeta_() { var ss = ss_(); return ss.getSheetByName(ROSTER_TAB) || ss.insertSheet(ROSTER_TAB); }
 function courseOf_(label) {
   var s = String(label || '');
   if (s.indexOf('일반화학') >= 0) return 'gc';
@@ -1422,8 +1904,10 @@ function courseOf_(label) {
   return '';
 }
 function getRoster_() {
-  try { var v = rosterMeta_().getRange(1, 1).getValue(); var o = v ? JSON.parse(v) : null; return (o && o.classes) ? o.classes.map(fixCourse_) : []; }
-  catch (e) { return []; }
+  return runGet_('roster', function () {
+    try { var v = rosterMeta_().getRange(1, 1).getValue(); var o = v ? JSON.parse(v) : null; return (o && o.classes) ? o.classes.map(fixCourse_) : []; }
+    catch (e) { return []; }
+  });
 }
 /* 옛 규칙(courseOf_ 가 '화학1 심화' 를 ch1 로 읽던 때 · 2026-10-03 전)으로 저장된 반은 명단에 course:'ch1' 이 박혀
    있다. roster.html 은 course 를 보내지 않아 다시 저장하기 전까지 그대로 남으므로, 읽을 때 이름으로 바로잡는다. */
@@ -1445,8 +1929,14 @@ function kindOf_(k) {
 }
 
 function setRoster_(classes) {
+  var prev = {}; try { (getRoster_() || []).forEach(function (k) { prev[k.label] = k; }); } catch (e) {}
   var clean = (classes || []).map(function (k) {
     var kind = kindOf_(k);
+    var rd = kind === 'exam' ? null : ((k && (k.round === 0 || k.round)) ? Number(k.round) : null);
+    var was = prev[String((k && k.label) || '').trim()];
+    /* 손으로 정한 회차에는 날짜를 같이 둔다(6일 뒤 저절로 풀린다 — manualRound_). 화면이 날짜를 보내면 그것을,
+       안 보내면 회차가 바뀐 때만 오늘로 적는다(그대로 다시 저장해도 날짜가 밀리지 않게). */
+    var rat = rd == null ? '' : (dayStr_(k.roundAt) || ((was && Number(was.round) === rd && was.roundAt) ? dayStr_(was.roundAt) : todayStr_()));
     return {
       label: String((k && k.label) || '').trim(),
       kind: kind,
@@ -1462,12 +1952,53 @@ function setRoster_(classes) {
       }).filter(Boolean),
       /* 파이널 반에는 DT 회차가 없다. 남겨 두면 저쪽에서 그 회차로 미응시를
          세려다 만다 — 화면에서 지워도 서버에 남으면 소용이 없다. */
-      round: kind === 'exam' ? null
-           : ((k && (k.round === 0 || k.round)) ? Number(k.round) : null)
+      round: rd,
+      roundAt: rat,
+      /* 쉬는 기간(~까지). 이 날까지는 아침 요약의 «마지막 저장 N일 전» 경고를 접는다. */
+      pauseUntil: kind === 'exam' ? '' : (dayStr_(k && k.pauseUntil) || '')
     };
   }).filter(function (k) { return k.label; });
   rosterMeta_().getRange(1, 1).setValue(JSON.stringify({ classes: clean }));
+  runDrop_('roster');
   return clean;
+}
+/* 명단 지문 — 화면이 불러올 때 받은 지문을 저장 때 같이 보내면, 그 사이 다른 기기에서 바뀐 명단을 덮어쓰지 않는다. */
+function rosterFp_(classes) {
+  var s = JSON.stringify(classes || []), a = 2166136261;
+  for (var i = 0; i < s.length; i++) { a ^= s.charCodeAt(i); a = (a * 16777619) >>> 0; }
+  return a.toString(36) + '-' + s.length;
+}
+/* 명단 저장 안전띠(점검 dt-teacher-6 · dt-teacher-7 · security-3). 명단 저장은 **통째 덮어쓰기**다.
+   · 불러올 때 받은 지문(base)이 지금 명단과 다르면 거절 — 오래 띄워 둔 화면이 다른 기기의 고침을 지우지 않게
+   · 반이 0개가 되거나, 반·학생 수가 절반 아래로 줄면 거절 — force 를 실어 다시 보내야 저장된다 */
+function rosterGuard_(classes, d) {
+  var old = getRoster_() || [];
+  var fp = rosterFp_(old);
+  var cnt = function (cl) { return (cl || []).reduce(function (t, k) { return t + (((k && k.students) || []).length); }, 0); };
+  var nc = (classes || []).filter(function (k) { return k && String(k.label || '').trim(); }).length;
+  var oc = old.length, os = cnt(old), ns = cnt(classes);
+  if (d && d.force) return null;
+  if (d && d.base && d.base !== fp)
+    return { ok: false, error: 'stale', msg: '이 화면을 연 뒤 다른 곳에서 명단이 바뀌었습니다. 새로 불러와 다시 고쳐 주세요(지금 저장하면 그 고침이 지워집니다).', classes: old, fp: fp };
+  if (oc && (nc === 0 || nc * 2 < oc || ns * 2 < os))
+    return { ok: false, error: 'shrink', msg: '반 ' + oc + '→' + nc + '개 · 학생 ' + os + '→' + ns + '명으로 절반 넘게 줄어 저장하지 않았습니다. 정말 그렇게 바꾸려면 «그래도 저장» 을 누르세요.', classes: old, fp: fp };
+  return null;
+}
+/* 반 하나의 «이번 주 회차» 만 바꾼다(미응시 화면의 회차 고르개). 명단 전체를 다시 보내지 않는다. */
+function setClassRound_(label, round) {
+  label = String(label || '').trim();
+  var cls = getRoster_() || [], hit = false;
+  cls = cls.map(function (k) {
+    if (k.label !== label) return k;
+    hit = true;
+    var c = JSON.parse(JSON.stringify(k));
+    if (round === '' || round == null) { c.round = null; c.roundAt = ''; }
+    else { c.round = Number(round); c.roundAt = todayStr_(); }
+    return c;
+  });
+  if (!hit) return { ok: false, error: 'bad', msg: '그 반을 명단에서 찾지 못했습니다.' };
+  var saved = setRoster_(cls);
+  return { ok: true, classes: saved, fp: rosterFp_(saved) };
 }
 /* ── 명단 한 칸 ──────────────────────────────────────────────────────
    여태 명단은 **이름 글자열의 배열**이었다. 그러다 화학1 일6-10 반에
@@ -1522,28 +2053,48 @@ function dupeNames_(students) {
 }
 function norm_(s) { return String(s || '').replace(/\s+/g, ''); }
 function studentName_(key) { var s = String(key || ''); var i = s.lastIndexOf('-'); return i >= 0 ? s.slice(i + 1) : s; }
+/* ── «이번 주 회차» (2026-12-10 · 점검 dt-teacher-2) ─────────────────────────
+   예전 규칙은 «최근 8일 안에 그 반 학생 기록이 가장 많은 회차» 였다. 재시 줄까지 세고, 지난주 시험이 7일 전이라
+   창 안에 남아서, 이번 주 응시자가 지난주 기록 수를 넘기 전까지는 지난 회차가 잡혔다(백업으로 지난 7주를 재생:
+   월 18시 메일 10번 중 4번이 지난 회차). 그래서 선생님이 손으로 회차를 골랐는데 그 값은 날짜 없이 남아
+   다음 주에도 그대로였다.
+   이제:
+     · 첫 응시만, 줄 수가 아니라 **학생 수**로 센다(TEST 줄은 뺀다)
+     · 그 반 학생 2명(반이 한 명이면 1명)이 첫 응시를 한 회차 가운데 **가장 최근에 그 문턱을 넘은 회차**를 고른다
+       (지난주 회차를 늦게 본 학생 한 명 때문에 지난 회차로 돌아가지 않는다)
+     · 문턱을 넘은 회차가 없으면 예전처럼 학생 수가 가장 많은 회차(같으면 최근) */
 function currentRoundForClass_(all, course, students, withinDays) {
   var now = Date.now(), lim = withinDays * 86400000;
   var set = {};
   (students || []).forEach(function (x) { set[norm_(stuName_(x))] = 1; });
-  var cnt = {}, latest = {};                              // 회차 -> 응시 인원 수 / 마지막 응시일
+  var need = Math.min(2, Math.max(1, (students || []).length));
+  var who = {};                                           // 회차 -> { 학생: 첫 응시 시각 }
   all.forEach(function (r) {
-    if (r.course !== course || r.isTest) return;
+    if (r.course !== course || r.isTest || attOrd_(r.attempt) !== 0) return;
     var t = r.date ? new Date(r.date).getTime() : 0;
     if (now - t > lim) return;
-    if (!(set[norm_(r.name)] || set[norm_(studentName_(r.studentKey))])) return;  // 이 반 학생 응시만
-    cnt[r.round] = (cnt[r.round] || 0) + 1;
-    if (!latest[r.round] || t > latest[r.round]) latest[r.round] = t;
+    var nm = norm_(r.name);
+    if (!(set[nm] || set[norm_(studentName_(r.studentKey))])) return;  // 이 반 학생 응시만
+    var w = who[r.round] || (who[r.round] = {}), sk = r.studentKey || nm;
+    if (!w[sk] || t < w[sk]) w[sk] = t;
   });
-  // 가장 높은 회차(max)가 아니라, '이번 주 반이 실제로 가장 많이 본 회차'를 고른다.
-  // (반 학생 한 명이 더 높은 회차 기록을 갖고 있어도 그것 때문에 회차가 잘못 잡히지 않게)
-  var best = null;
-  Object.keys(cnt).forEach(function (rd) {
-    rd = Number(rd);
-    if (best == null) { best = rd; return; }
-    if (cnt[rd] > cnt[best] || (cnt[rd] === cnt[best] && latest[rd] > latest[best])) best = rd;  // 최빈, 동률이면 최근
+  var best = null, bestAt = -1, most = null, mostN = 0, mostAt = 0;
+  Object.keys(who).forEach(function (rd) {
+    var ts = Object.keys(who[rd]).map(function (k) { return who[rd][k]; }).sort(function (a, b) { return a - b; });
+    var at = ts.length >= need ? ts[need - 1] : -1;      // 문턱(need 명째)을 넘은 시각
+    if (at >= 0 && (at > bestAt || (at === bestAt && Number(rd) > best))) { best = Number(rd); bestAt = at; }
+    var lastT = ts[ts.length - 1];
+    if (ts.length > mostN || (ts.length === mostN && lastT > mostAt)) { most = Number(rd); mostN = ts.length; mostAt = lastT; }
   });
-  return best;
+  return best != null ? best : most;
+}
+/* 명단에 손으로 정한 회차. 정한 날(roundAt)부터 6일 동안만 산다 — 다음 주에는 저절로 자동으로 돌아간다.
+   날짜 없이 남은 옛 값은 언제 정했는지 몰라 쓰지 않는다(카드에 «풀렸다» 고 적는다). */
+function manualRound_(k) {
+  if (!k || !(k.round === 0 || k.round)) return null;
+  var at = dayStr_(k.roundAt), live = false;
+  if (at) { var t = new Date(at + 'T00:00:00+09:00').getTime(); live = isFinite(t) && Date.now() - t <= 7 * 86400000 - 1; }
+  return { round: Number(k.round), at: at, live: live };
 }
 function currentRoundFor_(all, course, withinDays) {
   var now = Date.now(), lim = withinDays * 86400000, best = null;
@@ -1557,24 +2108,31 @@ function currentRoundFor_(all, course, withinDays) {
 }
 function computeAbsentees_(withinDays, overrides) {
   withinDays = withinDays || 8;
-  overrides = overrides || {};                              // { 반라벨: 회차 } — pending.html 수동 지정
-  var data = dtRaw_(sheet_().getDataRange().getValues()); data.shift();
+  overrides = overrides || {};                              // { 반라벨: 회차 } — 옛 화면이 보내는 값(지금 화면은 명단에 날짜와 함께 적는다)
+  var raw = dtRaw_(vals_());
+  /* 학생 색인은 **한 번만** 만든다. 예전에는 반마다 · 기록 줄마다 canonicalKey_ 가 결과 탭을 통째로 다시 읽어
+     (반 넷이면 80번 안팎) 이 창구가 25초를 넘겼다 — 통합 셸의 첫 칸(시험 미응시)이 매일 비고, 묶음째 12초에 걸려
+     DT 숫자 전부가 늦었다(점검 exam-hub-1 · ops-6). */
+  var sidx = studentIndex_(raw);
+  var data = raw.slice(1);
   var all = data.map(mapRow_).filter(function (r) { return r.studentKey; });
-  var classes = getRoster_(), roundCache = {}, out = [];
+  var classes = getRoster_(), out = [];
   classes.forEach(function (k) {
     /* 파이널 반은 DT 시험을 안 본다. 여기 끼우면 반 전체가 미응시로 잡히고,
        선생님한테 '보내야 할 사람' 으로 뜬다 — 보낼 일이 없는 문자다. */
     if (kindOf_(k) === 'exam') return;
     var course = k.course || courseOf_(k.label), total = (k.students || []).length;
     if (!course) { out.push({ label: k.label, course: '', round: null, absent: [], present: 0, total: total, note: '과목 미인식' }); return; }
-    var round, ov = overrides[k.label];
-    if (ov != null && ov !== '') round = Number(ov);        // 1순위: 화면에서 직접 지정한 회차
-    else if (k.round === 0 || k.round) round = Number(k.round);  // 2순위: 명단(roster) 고정 회차
-    else round = currentRoundForClass_(all, course, k.students, withinDays);  // 3순위: 자동(최빈 회차)
-    if (round == null) { out.push({ label: k.label, course: course, round: null, absent: [], present: 0, total: total, noExam: true }); return; }
+    var round, ov = overrides[k.label], man = manualRound_(k), by = 'auto';
+    if (ov != null && ov !== '') { round = Number(ov); by = 'screen'; }        // 1순위: 화면이 보낸 회차(옛 화면)
+    else if (man && man.live) { round = man.round; by = 'manual'; }             // 2순위: 명단에 손으로 정한 회차(6일 동안)
+    else round = currentRoundForClass_(all, course, k.students, withinDays);  // 3순위: 자동
+    var meta = { roundBy: by, manual: man, lastSeen: lastSeenOf_(all, course, k.students) };
+    if (round == null) { out.push(Object.assign({ label: k.label, course: course, round: null, absent: [], present: 0, total: total, noExam: true }, meta)); return; }
     var took = {}, tookKey = {}, tookSch = {}, tookK = {};
     all.forEach(function (r) {
-      if (r.course !== course || r.round !== round) return;
+      /* TEST 줄은 응시로 세지 않는다 — 재시 목록·통계와 같은 판단(점검 dt-teacher-2 곁가지). */
+      if (r.course !== course || r.round !== round || r.isTest) return;
       took[norm_(r.name)] = 1;
       took[norm_(studentName_(r.studentKey))] = 1;
       /* 이름마다 본 학생의 학교를 모은다 — 다른 반·옛 반의 동명이인이 같은 회차를 봤다고
@@ -1582,7 +2140,7 @@ function computeAbsentees_(withinDays, overrides) {
       var tn = norm_(r.name); (tookSch[tn] || (tookSch[tn] = [])).push(normSchool_(String(r.school || '')));
       (tookK[tn] || (tookK[tn] = [])).push(r.studentKey);
       /* 학교까지 아는 기록은 학교까지 담아 둔다 — 동명이인을 가르는 열쇠다. */
-      if (r.school) tookKey[canonicalKey_(String(r.name || ''), String(r.school))] = 1;
+      if (r.school) tookKey[canonicalKey_(String(r.name || ''), String(r.school), sidx)] = 1;
     });
     /* 같은 반에 이름이 겹치는 학생이 있으면 **이름만으로는 누가 봤는지 알 수
        없다.** 한 명이 보면 둘 다 본 것으로 세어 미응시 문자가 안 나갔다.
@@ -1590,7 +2148,7 @@ function computeAbsentees_(withinDays, overrides) {
     var dupe = dupeNames_(k.students);
     var absentWho = (k.students || []).filter(function (x) {
       var nm = stuName_(x), sc = stuSchool_(x);
-      if (dupe[norm_(nm)] > 1 && sc) return !tookKey[canonicalKey_(nm, sc)];
+      if (dupe[norm_(nm)] > 1 && sc) return !tookKey[canonicalKey_(nm, sc, sidx)];
       if (!took[norm_(nm)]) return true;
       /* 명단에 학교가 있으면 학교가 맞는 기록이 있어야 봤다고 센다(학교를 안 적은 기록은 그대로 믿는다). */
       var ss = tookSch[norm_(nm)];
@@ -1604,10 +2162,33 @@ function computeAbsentees_(withinDays, overrides) {
        이름으로 읽는다 — 객체를 넣으면 문자가 '[object Object] 학생' 이 된다.
        학교가 필요한 새 코드는 옆에 붙인 `absentWho` 를 읽는다. */
     var absent = absentWho.map(function (w) { return w.name; });
+    /* 기록이 한 줄도 없는 명단 학생 — 진짜 미응시일 수도 있고, 명단 표기(학교 등)가 기록과 달라 안 이어진 것일
+       수도 있다(점검 dt-data-6: 심화반 2명이 8주째 «기록 0»). 화면이 «명단 표기 확인» 으로 따로 보여 준다. */
+    var noRecord = absentWho.filter(function (w) { return !hasAnyRecord_(all, w.name, w.school); }).map(function (w) { return w.name; });
     out.push({ label: k.label, course: course, round: round, absent: absent,
-               absentWho: absentWho, present: total - absent.length, total: total });
+               absentWho: absentWho, present: total - absent.length, total: total,
+               roundBy: by, manual: man, lastSeen: meta.lastSeen, noRecord: noRecord });
   });
   return { classes: out, generatedAt: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm') };
+}
+/* 이 반 학생이 이 과목을 마지막으로 첫 응시한 날(M/d). 월요일 메일의 «시험이 없습니다» 줄에 붙인다. */
+function lastSeenOf_(all, course, students) {
+  var set = {}, mx = 0;
+  (students || []).forEach(function (x) { set[norm_(stuName_(x))] = 1; });
+  all.forEach(function (r) {
+    if (r.course !== course || r.isTest || attOrd_(r.attempt) !== 0 || !set[norm_(r.name)]) return;
+    var t = rowMs_(r); if (t > mx) mx = t;
+  });
+  return mx ? Utilities.formatDate(new Date(mx), 'Asia/Seoul', 'M/d') : '';
+}
+/* 이 이름(·학교)으로 된 기록이 하나라도 있나(과목 무관 · TEST 제외). */
+function hasAnyRecord_(all, name, school) {
+  var n = norm_(name), sc = normSchool_(school || '');
+  return all.some(function (r) {
+    if (r.isTest || norm_(r.name) !== n) return false;
+    var rs = normSchool_(String(r.school || ''));
+    return !sc || !rs || schoolAkin_(sc, rs);
+  });
 }
 /* 같은 이름의 학생키가 둘 이상일 때, 가장 최근 기록에서 60일 안에 기록이 있는 키들. 하나뿐이면 null. */
 function activeKeys_(all, nm) {
@@ -1624,22 +2205,30 @@ function activeKeys_(all, nm) {
   for (var k in last) if (last[k] >= mx - 60 * 86400000) out[k] = 1;
   return out;
 }
-function weeklyAbsenteeEmail() {
+function weeklyAbsenteeEmail() { return inRun_(weeklyAbsenteeEmail_); }
+function weeklyAbsenteeEmail_() {
   var A = computeAbsentees_(8);
   var today = Utilities.formatDate(new Date(), 'Asia/Seoul', 'M/d');
   var withExam = A.classes.filter(function (c) { return c.round != null; });
   var totalAbsent = withExam.reduce(function (a, c) { return a + c.absent.length; }, 0);
   var subj = '[Chemistreal] 주말시험 미응시 ' + totalAbsent + '명 · ' + today;
   var body;
+  /* «없습니다» 한 줄로는 휴강인지 저장 고장인지 가를 수 없었다(11/16~ 25일 동안 이 줄만 왔다). 마지막 저장과
+     반마다 마지막 응시일을 붙인다. */
+  var H = {}; try { H = health_(); } catch (eH) {}
+  var noEx = A.classes.filter(function (c) { return c.round == null; }).map(function (c) {
+    return '  · [' + c.label + '] 마지막 첫 응시 ' + (c.lastSeen || '기록 없음') + (c.note ? ' (' + c.note + ')' : ''); });
+  var tail = '\n\n마지막 저장: ' + (H.lastSave || '없음') + (H.lastSaveDays != null ? ' (' + H.lastSaveDays + '일 전)' : '')
+    + (noEx.length ? '\n이번 주 회차를 못 잡은 반:\n' + noEx.join('\n') : '');
   if (!withExam.length) {
-    body = '최근 8일 내 채점된 주말 시험이 없습니다.\n\n- Chemistreal 자동 알림 (매주 월요일 18시)';
+    body = '최근 8일 내 채점된 주말 시험이 없습니다.' + tail + '\n\n- Chemistreal 자동 알림 (매주 월요일 18시)';
   } else {
     var blocks = withExam.map(function (c) {
       var head = '[' + c.label + '] ' + courseKo_(c.course) + ' ' + c.round + '회 · 미응시 ' + c.absent.length + '/' + c.total + '명';
       var list = c.absent.length ? c.absent.map(function (n) { return '  · ' + n; }).join('\n') : '  (전원 응시 완료)';
       return head + '\n' + list;
     });
-    body = '주말 시험 미응시 현황 (반별)\n\n' + blocks.join('\n\n')
+    body = '주말 시험 미응시 현황 (반별)\n\n' + blocks.join('\n\n') + tail
       + '\n\n- Chemistreal 자동 알림 (매주 월요일 18시 · ' + A.generatedAt + ')';
   }
   MailApp.sendEmail(PENDING_EMAIL_TO, subj, body);
@@ -1683,7 +2272,7 @@ function seedRosterFromProperty() {
 
 /** 1회성: 화학2 1회/2회 기록 스위칭 (결과 탭 G=course, H=round). 편집기에서 1번만 실행. 재배포 불필요. */
 function swapCh2Round12() {
-  var sh = SpreadsheetApp.openById(SHEET_ID).getSheetByName(TAB);
+  var sh = ss_().getSheetByName(TAB);
   var rng = sh.getDataRange().getValues();
   var n = 0;
   for (var i = 1; i < rng.length; i++) {
@@ -1724,8 +2313,9 @@ function schoolAkin_(a, b) {
   return false;
 }
 /* 이미 저장된 학생들 { 학생키 -> { name(정리), schools:[정규학교...] } } */
-function studentIndex_() {
-  var data = sheet_().getDataRange().getValues(), idx = {};
+function studentIndex_(data) {
+  if (!data) return runGet_('sidx', function () { return studentIndex_(vals_()); });
+  var idx = {};
   for (var i = 1; i < data.length; i++) {
     var k = String(data[i][5] || '').trim(); if (!k) continue;
     var e = idx[k] || (idx[k] = { name: cleanName_(String(data[i][0] || '')), schools: [] });
@@ -1738,10 +2328,10 @@ function studentIndex_() {
 /* 같은 학생 자동 연결 + 오병합 방지.
    - 이름이 같고 학교명이 포함관계인 기존 학생이 정확히 1명 => 그 학생키로 통합
    - 없으면 신규(자기 키), 2명 이상 모호하면 연결하지 않고 자기 키 유지(다른 동명이인 보호) */
-function canonicalKey_(name, school) {
+function canonicalKey_(name, school, idx) {
   var self = keyOf_(name, school), cn = cleanName_(name), ns = normSchool_(school);
   if (!cn) return self;
-  var idx = studentIndex_();
+  idx = idx || studentIndex_();
   if (idx[self]) return self;                       // 완전 동일 학교 => 그대로
   var hits = [];
   for (var k in idx) {
@@ -1757,8 +2347,10 @@ function canonicalKey_(name, school) {
    속성이 비어 있으면 리포트 링크 토큰이 전부 무효가 되어 어떤 리포트도 열리지 않는다. */
 var LINK_SALT_FALLBACK = '';
 function linkSalt_() {
-  try { var v = (PropertiesService.getScriptProperties().getProperty('LINK_SALT') || '').trim(); if (v) return v; } catch (e) {}
-  return LINK_SALT_FALLBACK;
+  return runGet_('salt', function () {          // 학생 한 명을 견줄 때마다 속성을 읽던 것을 실행당 한 번으로
+    try { var v = (PropertiesService.getScriptProperties().getProperty('LINK_SALT') || '').trim(); if (v) return v; } catch (e) {}
+    return LINK_SALT_FALLBACK;
+  });
 }
 /* 편집기에서 실행해 속성 설정 상태를 확인 */
 function checkLinkSalt() {
@@ -1776,32 +2368,64 @@ function linkOf_(key) { return REPORT_BASE_URL + 'report.html?student=' + pubId_
 function saltList_() { var p = linkSalt_(), out = [p]; if (out.indexOf('') < 0) out.push(''); return out; }
 function pubIdS_(key, salt){ var s=String(key||'')+'|#pub|'+salt,a=2166136261,b=5381,d=52711,i,c; for(i=0;i<s.length;i++){c=s.charCodeAt(i);a^=c;a=(a*16777619)>>>0;b=((b*33)^c)>>>0;d=(((d<<5)+d)^c)>>>0;} return ('00000'+a.toString(36)).slice(-6)+('000'+b.toString(36)).slice(-4)+('000'+d.toString(36)).slice(-4); }
 function tokenForS_(base, salt){ var s=String(base||'')+'|'+salt,a=2166136261,b=5381,i,c; for(i=0;i<s.length;i++){c=s.charCodeAt(i);a^=c;a=(a*16777619)>>>0;b=((b*33)^c)>>>0;} return ((a.toString(36)+'00000').slice(0,5))+((b.toString(36)+'000').slice(0,3)); }
-function pubMatch_(key, code){ var ss=saltList_(); for(var i=0;i<ss.length;i++){ if(pubIdS_(key,ss[i])===code) return true; } return false; }
-function tokenOk_(base, mt){ var ss=saltList_(); for(var i=0;i<ss.length;i++){ if(tokenForS_(base,ss[i])===mt) return true; } return false; }
+function pubMatch_(key, code){ var ss=saltList_(); for(var i=0;i<ss.length;i++){ if(pubIdS_(key,ss[i])===code){ if(i>0) emptySaltHit_('code'); return true; } } return false; }
+function tokenOk_(base, mt){ var ss=saltList_(); for(var i=0;i<ss.length;i++){ if(tokenForS_(base,ss[i])===mt){ if(i>0) emptySaltHit_('token'); return true; } } return false; }
+/* ── 빈 씨앗으로 열린 링크를 센다 (2026-12-10 · 점검 security-4) ─────────────────
+   링크 코드는 «학교-이름 + 씨앗» 의 해시다. 서버는 속성 씨앗(LINK_SALT) 말고 **빈 씨앗** 으로 만든 코드·토큰도
+   받는다(속성이 비어 있던 때 보낸 링크를 살리려고). 그래서 이름과 학교만 알면 빈 씨앗 코드를 만들어 남의 성적표를
+   열 수 있다 — 속성을 바꿔도 이 길은 안 닫힌다. 바로 끊으면 이미 보낸 옛 링크가 죽으므로(선생님 결정: 먼저 센다),
+   **빈 씨앗으로 열린 횟수**를 날마다 「_옛링크」 탭에 센다. 몇 주 동안 0 이면 saltList_ 에서 '' 를 빼도 된다.
+   속성 씨앗이 비어 있으면(모두가 빈 씨앗) 세지 않는다. 한 실행에서 한 번만 적는다. */
+var OLDLINK_TAB = '_옛링크';
+function emptySaltHit_(kind) {
+  if (!linkSalt_()) return;
+  if (_RUN_) { if (_RUN_.esalt) return; _RUN_.esalt = 1; }
+  try {
+    var ss = ss_(), sh = ss.getSheetByName(OLDLINK_TAB);
+    if (!sh) { sh = ss.insertSheet(OLDLINK_TAB); sh.appendRow(['날짜', '종류', '횟수']); }
+    var day = todayStr_(), last = sh.getLastRow();
+    var rows = last > 1 ? sh.getRange(Math.max(2, last - 20), 1, Math.min(last - 1, 21), 3).getValues() : [];
+    var base = Math.max(2, last - 20);
+    for (var i = rows.length - 1; i >= 0; i--) {
+      if (dayStr_(rows[i][0]) === day && String(rows[i][1]) === kind) { sh.getRange(base + i, 3).setValue((Number(rows[i][2]) || 0) + 1); return; }
+    }
+    ensureRows_(sh, last + 1);
+    sh.getRange(last + 1, 1, 1, 3).setValues([[day, kind, 1]]);
+  } catch (e) {}
+}
+/* 최근 n일 동안 빈 씨앗으로 열린 횟수(아침 요약 · ping). */
+function emptySaltCount_(days) {
+  try {
+    var sh = ss_().getSheetByName(OLDLINK_TAB); if (!sh || sh.getLastRow() < 2) return 0;
+    var cut = Utilities.formatDate(new Date(Date.now() - (days || 7) * 864e5), 'Asia/Seoul', 'yyyy-MM-dd'), n = 0;
+    sh.getRange(2, 1, sh.getLastRow() - 1, 3).getValues().forEach(function (r) { if (dayStr_(r[0]) >= cut) n += Number(r[2]) || 0; });
+    return n;
+  } catch (e) { return 0; }
+}
 /* 불투명 코드로 학생키를 역조회.
    저장된 학생키뿐 아니라, 각 행의 원본(이름,학교)로 만든 키의 코드도 함께 확인한다.
    => 통합(canonicalKey_)으로 학생키가 바뀐 뒤에도, 통합 전 학교명으로 이미 발송한 링크가 계속 열린다. */
 function findKeyByPubId_(code){
-  var data=sheet_().getDataRange().getValues(), seenK={}, seenR={};
+  var data=vals_(), seenK={}, seenR={};
   for(var i=1;i<data.length;i++){
     var k=String(data[i][5]||'').trim(); if(!k) continue;
     if(!seenK[k]){ seenK[k]=1; if(pubMatch_(k,code)) return k; }
     var rk=keyOf_(String(data[i][0]||''), String(data[i][6]||''));
     if(rk && rk!==k && !seenR[rk]){ seenR[rk]=1; if(pubMatch_(rk,code)) return k; }  // 통합 전 코드 -> 현재 저장 키
   }
-  return null;
+  return aliasOfCode_(code);                       // 이름·학교를 고치기 전 코드 -> 지금 학생키(「_링크별칭」)
 }
 /* 토큰 링크의 원본 키(학교-이름)를 현재 저장(정규) 키로 해석.
    변형 학교명으로 만든 옛 토큰 링크도 통합된 정규 키로 이어져, 리포트가 흩어지지 않고 한 학생으로 모인다. */
 function canonKeyOfRaw_(rawKey){
   rawKey = String(rawKey || ''); if(!rawKey) return null;
-  var data=sheet_().getDataRange().getValues();
+  var data=vals_();
   for(var i=1;i<data.length;i++){
     var st=String(data[i][5]||'').trim(); if(!st) continue;
     if(st===rawKey) return st;                                            // 이미 그 키로 저장됨
     if(keyOf_(String(data[i][0]||''), String(data[i][6]||''))===rawKey) return st;  // 변형 학교 -> 저장 키
   }
-  return rawKey;                                                          // 아직 기록 없는 키는 그대로(빈 리포트)
+  return aliasOfKey_(rawKey) || rawKey;                                   // 고치기 전 키 -> 지금 키 · 아직 기록 없는 키는 그대로(빈 리포트)
 }
 function setKeyLink_(sh, row, key, link) {
   sh.getRange(row, 6).setValue(key);   // F 학생키
@@ -1814,47 +2438,57 @@ function onEditSync(e) {
     if (!e || !e.range) return;
     var sh = e.range.getSheet();
     if (sh.getName() !== TAB) return;                 // 결과 탭만
-    var row = e.range.getRow(), col = e.range.getColumn();
-    if (row < 2) return;                              // 헤더 제외
-    if (col === 8) {                                  // 학년(H): 숫자만 남기고 종료
-      var rawG = sh.getRange(row, 8).getValue();
-      var g = normGrade_(rawG);
-      if (String(rawG) !== g) sh.getRange(row, 8).setValue(g);
-      return;
-    }
-    if (col !== 1 && col !== 7) return;               // 이름(A) 또는 학교(G)만
-    var name = String(sh.getRange(row, 1).getValue() || '');
-    var rawSchool = String(sh.getRange(row, 7).getValue() || '');
-    var school = normSchool_(rawSchool);              // 학교 정규화
-    if (col === 7 && school !== rawSchool) sh.getRange(row, 7).setValue(school);  // '휘문중학교'->'휘문중' 저장
-    var oldName = name, oldSchool = school;
-    if (col === 1 && e.oldValue != null) oldName = String(e.oldValue);
-    if (col === 7 && e.oldValue != null) oldSchool = normSchool_(String(e.oldValue));
-    var oldKey = keyOf_(oldName, oldSchool);
-    var newKey = keyOf_(name, school);
-    var newLink = linkOf_(newKey);
-    setKeyLink_(sh, row, newKey, rowLinkOf_(newKey, sh.getRange(row, 9).getValue()));   // 편집한 행(설문 줄은 돌아보기 링크)
-    if (oldKey && oldKey !== newKey) {                // 같은 학생의 다른 행도 통일
-      var last = sh.getLastRow();
-      if (last >= 2) {
-        var vals = sh.getRange(2, 1, last - 1, 9).getValues();   // A..I
-        for (var i = 0; i < vals.length; i++) {
-          var rr = i + 2;
-          if (rr === row) continue;
-          if (String(vals[i][5]) === oldKey) {        // F == 이전 학생키
-            sh.getRange(rr, 1).setValue(name);        // 이름 통일
-            sh.getRange(rr, 7).setValue(school);      // 학교 통일
-            setKeyLink_(sh, rr, newKey, String(vals[i][8] || '') === SV_COURSE ? svLinkOf_(newKey) : newLink);
-          }
-        }
-      }
-    }
-  } catch (err) { Logger.log('onEditSync: ' + err); }
+    markSendDirty_();                                 // 손으로 고친 것도 10분 트리거가 문자발송 탭에 반영한다
+    var row0 = e.range.getRow(), col0 = e.range.getColumn();
+    var nRows = e.range.getNumRows ? e.range.getNumRows() : 1, nCols = e.range.getNumColumns ? e.range.getNumColumns() : 1;
+    var colN = col0 + nCols - 1;
+    /* 머리줄이 어긋난 시트(열을 옮김)에서는 열 번호로 쓰면 자료를 더 망친다 — 아무것도 안 하고 알린다. */
+    if (!headerState_(sh).ok) { headerAlarm_(sh, 'onEditSync'); return; }
+    /* 여러 줄을 붙여 넣으면 예전에는 첫 칸만 봐서 나머지 줄의 학생키가 비었다(점검 dt-server-10). 줄마다 본다. */
+    for (var row = Math.max(2, row0); row < row0 + nRows; row++) onEditRow_(sh, row, col0, colN, nRows === 1 && nCols === 1 ? e.oldValue : null);
+  } catch (err) { logErr_('onEditSync', err, null, true); }
+}
+/* 한 줄. 학년(H)만 고쳤으면 숫자만 남긴다. 이름(A)·학교(G)를 고쳤으면 학생키·링크를 다시 만들고,
+   같은 학생(같은 옛 학생키)의 다른 줄도 맞춘다. 옛 학생키는 그 줄의 F 칸(지금 저장된 키)이다. */
+function onEditRow_(sh, row, colA, colB, oldValue) {
+  if (colA <= 8 && 8 <= colB) {                       // 학년(H): 숫자만
+    var rawG = sh.getRange(row, 8).getValue(), g = normGrade_(rawG);
+    if (String(rawG) !== g) sh.getRange(row, 8).setValue(g);
+  }
+  if (!((colA <= 1 && 1 <= colB) || (colA <= 7 && 7 <= colB))) return;   // 이름(A) 또는 학교(G)
+  var name = String(sh.getRange(row, 1).getValue() || '');
+  var rawSchool = String(sh.getRange(row, 7).getValue() || '');
+  if (!cleanName_(name)) return;
+  var school = normSchool_(rawSchool);                // 학교 정규화
+  if (school !== rawSchool) sh.getRange(row, 7).setValue(school);   // '휘문중학교'->'휘문중' 저장
+  var oldKey = String(sh.getRange(row, 6).getValue() || '').trim();
+  if (!oldKey && oldValue != null) {                  // F 가 비어 있던 줄: 예전처럼 옛 값으로 짐작
+    oldKey = colA === 1 ? keyOf_(String(oldValue), school) : keyOf_(name, normSchool_(String(oldValue)));
+  }
+  var newKey = keyOf_(name, school);
+  setKeyLink_(sh, row, newKey, rowLinkOf_(newKey, sh.getRange(row, 9).getValue()));   // 편집한 행(설문 줄은 돌아보기 링크)
+  if (!oldKey || oldKey === newKey) return;
+  var last = sh.getLastRow(); if (last < 2) return;
+  var vals = sh.getRange(2, 1, last - 1, 16).getValues();   // A..P
+  var have = {}, clash = [];
+  vals.forEach(function (v, i) { if (i + 2 !== row && String(v[5]) === newKey) have[slotOf_(v).id] = 1; });
+  for (var i = 0; i < vals.length; i++) {
+    var rr = i + 2;
+    if (rr === row || String(vals[i][5]) !== oldKey) continue;   // F == 이전 학생키
+    var sl = slotOf_(vals[i]);
+    if (have[sl.id]) clash.push(sl.label);
+    sh.getRange(rr, 1).setValue(name);                // 이름 통일
+    sh.getRange(rr, 7).setValue(school);              // 학교 통일
+    setKeyLink_(sh, rr, newKey, String(vals[i][8] || '') === SV_COURSE ? svLinkOf_(newKey) : linkOf_(newKey));
+  }
+  aliasAdd_(oldKey, newKey, '시트에서 이름·학교 고침');   // 옛 링크가 계속 열리게
+  /* 새 키에 같은 (과목·회차·시도)가 이미 있었다 — 두 줄이 됐다. 선생님이 고친 것이라 되돌리지는 않고, 기록에 남긴다. */
+  if (clash.length) mergeLogAdd_([new Date(), '', oldKey, newKey, '', '겹침 · 사람이 봐야 함(시트에서 고침)', clash.join(', '), '']);
 }
 
 /** 1회 실행: 편집 자동 동기화 트리거 설치(중복 설치 방지). 표준/컨테이너 스크립트 모두 동작. */
 function setupEditTrigger() {
-  var ss = SpreadsheetApp.openById(SHEET_ID);
+  var ss = ss_();
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (t.getHandlerFunction() === 'onEditSync') ScriptApp.deleteTrigger(t);
   });
@@ -1868,21 +2502,25 @@ function setupEditTrigger() {
  *     학교명 표기 차이를 합쳐 둔 학생이 다시 갈라집니다. 자동 연결을 쓰는 지금은 되도록 실행하지 마세요.
  *     링크만 새로 쓰려면 refreshReportLinks() 를 쓰세요(학생키 F는 그대로 두고 B만 갱신). */
 function resyncAllKeysLinks() {
-  var sh = SpreadsheetApp.openById(SHEET_ID).getSheetByName(TAB);
+  var sh = ss_().getSheetByName(TAB);
   var last = sh.getLastRow();
   if (last < 2) { Logger.log('데이터 없음'); return; }
+  if (!headerState_(sh).ok) { headerAlarm_(sh, 'resyncAllKeysLinks'); return; }
   var rng = sh.getRange(2, 1, last - 1, 9);             // A..I (이름,링크,시각,점수,통과,키,학교,학년,과목)
-  var v = rng.getValues();
+  var v = rng.getValues(), moved = {};
   for (var i = 0; i < v.length; i++) {
     var school = normSchool_(v[i][6]);                  // G 학교
     var grade = normGrade_(v[i][7]);                    // H 학년
     var key = keyOf_(v[i][0], school);                  // A 이름 + 정규화 학교
+    var was = String(v[i][5] || '').trim();
+    if (was && was !== key) moved[was] = key;           // 바뀐 키는 옛 링크가 살도록 별칭에 적는다
     v[i][1] = rowLinkOf_(key, v[i][8]);                 // B 링크(설문 줄은 돌아보기)
     v[i][5] = key;                                      // F 학생키
     v[i][6] = school;                                   // G 학교(정규화)
     v[i][7] = grade;                                    // H 학년(숫자)
   }
   rng.setValues(v);
+  Object.keys(moved).forEach(function (k) { aliasAdd_(k, moved[k], 'resyncAllKeysLinks'); });
   Logger.log('resyncAllKeysLinks: ' + v.length + '행 갱신(학교/학년/키/링크)');
 }
 
@@ -1942,7 +2580,7 @@ function setResultCondFormat_(sh) {
 
 /** 실행: 결과 시트 전체에 색 적용(조건부서식 + 반별 이름색). 언제든 재실행 가능. */
 function applySheetColors() {
-  var sh = SpreadsheetApp.openById(SHEET_ID).getSheetByName(TAB);
+  var sh = ss_().getSheetByName(TAB);
   if (!sh) { Logger.log('결과 탭 없음'); return; }
   setResultCondFormat_(sh);
   var last = sh.getLastRow();
@@ -1983,7 +2621,7 @@ function reorderColumnsToNew() {
        V2  : 과목=K(10), 학생키=H(7)  ... 이름,링크,시각,회차,시도,점수,통과,학생키,학교,학년,과목,...
        V1  : 과목=G(6),  학생키=D(3)  ... 이름,링크,시각,학생키,학교,학년,과목,회차,시도,점수,통과,...
      이미 NEW 인 행은 건드리지 않는다. 몇 번을 실행해도 결과가 같다(멱등). */
-  var sh = SpreadsheetApp.openById(SHEET_ID).getSheetByName(TAB);
+  var sh = ss_().getSheetByName(TAB);
   var lastRow = sh.getLastRow(), lastCol = sh.getLastColumn();
   var LEGACY_COLS = 19;                                        // 옛 배열(V1·V2)의 열 수 — 마이그레이션 대상의 최소 폭. HEADERS 가 늘어도 여기는 옛 폭이다.
   if (lastRow < 1 || lastCol < LEGACY_COLS) { Logger.log('열 수 부족: ' + lastCol); return; }
@@ -2033,12 +2671,14 @@ function sendIsFirst_(a) { return attOrd_(a) === 0; }
 function sendPassMsg_(name, courseKo, round, jeongsi, passScore, passAttempt, link) {
   // jeongsi: 실제 정시(첫 응시) 기록 객체(없으면 null). passAttempt: 통과한 시도 라벨.
   var lines;
+  /* 낱말은 pending.html(통합 셸이 빌려 쓰는 문구)과 같게 «첫 응시» 로 쓴다(점검 dt-teacher-4 — 서버는 «정시»,
+     pending 은 «첫 응시» 로 갈려 있었다). 재시 횟수는 일부러 드러내지 않는다(아래 머리말 주석 · 그대로). */
   if (attOrd_(passAttempt) === 0) {
-    lines = '\u00b7 정시 ' + pt_(passScore) + '점 통과';                                  // 정시에 바로 통과
+    lines = '\u00b7 첫 응시 ' + pt_(passScore) + '점 통과';                               // 첫 응시에 바로 통과
   } else if (jeongsi && !jeongsi.pass) {
-    lines = '\u00b7 정시 ' + pt_(jeongsi.score) + '점 (미통과)\n\u00b7 재시 ' + pt_(passScore) + '점 통과'; // 정시 미통과 -> 재시 통과
+    lines = '\u00b7 첫 응시 ' + pt_(jeongsi.score) + '점 (미통과)\n\u00b7 재시 ' + pt_(passScore) + '점 통과'; // 첫 응시 미통과 -> 재시 통과
   } else {
-    lines = '\u00b7 재시 ' + pt_(passScore) + '점 통과';                                  // 정시 기록 없이 재시부터 통과
+    lines = '\u00b7 재시 ' + pt_(passScore) + '점 통과';                                  // 첫 응시 기록 없이 재시부터 통과
   }
   return '[다원교육 영재관 · 화학 조준모]\n'
     + name + ' 학생 ' + courseKo + ' ' + round + '회 성적표입니다.\n'
@@ -2046,11 +2686,15 @@ function sendPassMsg_(name, courseKo, round, jeongsi, passScore, passAttempt, li
     + '아래 링크에서 자세한 결과와 취약 개념을 확인하세요.\n'
     + link;
 }
+/* 문구가 사실과 맞아야 한다(점검 dt-teacher-4).
+   · «조금 못 미쳤습니다» 는 통과선과 7점 안일 때만. 첫 응시 미달의 37%가 70점 미만이었다.
+   · 재시는 «틀린 개념만» 이 아니라 **틀린 개념을 중심으로 60문항**이다(엔진이 늘 60문항을 낸다). */
+function shortOf_(score) { var g = PASS_SCORE - Number(score); return isFinite(g) && g <= 7 ? '조금 못 미쳤습니다' : '못 미쳤습니다'; }
 function sendRetakeMsg_(name, courseKo, round, firstScore, link) {
   return '[다원교육 영재관 · 화학] ' + name + ' 학생 재시 안내\n\n'
     + '안녕하세요, 화학 조준모입니다.\n\n'
-    + name + ' 학생이 ' + courseKo + ' ' + round + '회 정시에서 ' + pt_(firstScore) + '점으로 통과선(80점)에 조금 못 미쳤습니다. 저희 반은 틀린 개념을 다시 잡아 통과까지 마무리하는 재시 과정을 둡니다.\n\n'
-    + '아래 링크에서 취약 개념만 강의록으로 보강한 뒤 재시를 보면 됩니다. 재시는 틀린 개념만 골라 개별 출제되며, 처음 본 문항과 겹치지 않습니다.\n\n'
+    + name + ' 학생이 ' + courseKo + ' ' + round + '회 첫 응시에서 ' + pt_(firstScore) + '점으로 통과선(' + PASS_SCORE + '점)에 ' + shortOf_(firstScore) + ' 저희 반은 틀린 개념을 다시 잡아 통과까지 마무리하는 재시 과정을 둡니다.\n\n'
+    + '아래 링크에서 취약 개념을 강의록으로 보강한 뒤 재시를 보면 됩니다. 재시는 틀린 개념을 중심으로 60문항을 새로 내며, 처음 본 문항과 겹치지 않습니다.\n\n'
     + '▶ ' + link + '\n\n'
     + '이번 주 안에 마무리하면 다음 회차를 편하게 이어갈 수 있습니다. 감사합니다.\n\n조준모 드림';
 }
@@ -2061,7 +2705,8 @@ function sendSummary_(rowsOfSC) {
   var jeongsi = att.filter(function (r) { return sendIsFirst_(r.attempt); }).sort(function (a, b) { return a.t - b.t; })[0] || null; // 실제 정시 기록(없으면 null)
   var passAtt = att.filter(function (r) { return r.pass; }).sort(function (a, b) { var oa = attOrd_(a.attempt), ob = attOrd_(b.attempt); return oa - ob || a.t - b.t; })[0]; // 가장 이른 시도의 통과
   var latest = rowsOfSC.slice().sort(function (a, b) { return b.t - a.t; })[0];
-  var name = latest.name, ck = SEND_COURSE_KO[latest.course] || latest.course, round = latest.round, link = latest.link;
+  /* 이름 칸에 학교를 붙여 낸 학생('홍길동 두레중')도 문자에는 이름까지만(pending 의 justName 과 같다). */
+  var name = splitSchool_(latest.name).name, ck = SEND_COURSE_KO[latest.course] || latest.course, round = latest.round, link = latest.link;
   if (passAtt) return { status: '통과', msg: sendPassMsg_(name, ck, round, jeongsi, passAtt.score, passAtt.attempt, link) };
   var baseScore = jeongsi ? jeongsi.score : att[0].score;   // 정시 없으면 가장 이른 기록 점수
   return { status: '재시 안내', msg: sendRetakeMsg_(name, ck, round, baseScore, link) };
@@ -2105,9 +2750,25 @@ function buildRowMessages_(data) {
   });
 }
 
-/* 실행용: '결과'를 읽어 '문자발송' 탭을 만든다(결과 시트와 같은 행 순서, 맨 아래가 최신) */
-function buildSendSheet() {
-  var ss = SpreadsheetApp.openById(SHEET_ID);
+/* ── 문자발송 탭을 다시 지어야 하나 ──────────────────────────────────
+   10분 트리거가 하루 144번 이 탭을 통째로 다시 썼다 — 저장이 한 건도 없는 날에도. 이제 결과 탭이 바뀐 때
+   (저장 · 병합 · 정리 · 손 편집)만 «바뀌었음» 표시를 남기고, 트리거는 표시가 있을 때만 다시 짓는다.
+   표시를 잊은 길이 있어도 6시간에 한 번은 다시 짓는다(안전띠). 직접 부르면(저장 직후 · 편집기) 늘 짓는다. */
+function markSendDirty_() { try { PropertiesService.getScriptProperties().setProperty('SEND_DIRTY', '1'); } catch (e) {} }
+function sendNeeded_() {
+  try {
+    var p = PropertiesService.getScriptProperties();
+    if (p.getProperty('SEND_DIRTY') === '1') return true;
+    return Date.now() - Number(p.getProperty('SEND_BUILT_AT') || 0) > 6 * 3600 * 1000;
+  } catch (e) { return true; }
+}
+/* 실행용: '결과'를 읽어 '문자발송' 탭을 만든다(결과 시트와 같은 행 순서, 맨 아래가 최신).
+   ⚠ 예전에는 탭을 clear() 로 비운 **다음** 썼다. 탭은 처음 만든 크기(새 탭 기본 1,000행) 그대로라 결과가 1,000줄에
+     닿으면 비운 뒤 쓰기가 예외로 죽어 **빈 탭**이 남았을 것이다(2026-10-26 사고와 같은 종류). 이제
+     ① 쓰기 전에 행을 늘리고(ensureRows_) ② 새 내용을 먼저 쓴 뒤 ③ 남는 아랫줄만 지운다 — 중간에 죽어도 옛 문자가 남는다. */
+function buildSendSheet(e) {
+  if (e && e.triggerUid && !sendNeeded_()) return;               // 시간 트리거: 바뀐 것이 없으면 건너뛴다
+  var ss = ss_();
   var src = ss.getSheetByName(TAB);                              // '결과'
   var last = src.getLastRow();
   if (last < 2) { Logger.log('데이터 없음'); return; }
@@ -2115,10 +2776,12 @@ function buildSendSheet() {
   var data = src.getRange(2, 1, last - 1, cols).getValues();
   var rowsOut = buildRowMessages_(data).filter(function (o) { return o; });
   var sh = ss.getSheetByName('문자발송') || ss.insertSheet('문자발송');
-  sh.clear();                                                    // 값 + 서식 초기화(재생성마다 깨끗이)
   var body = [['이름', '학교', '회차', '시도', '제출시각', '상태', '성적표 문자']];
   rowsOut.forEach(function (o) { body.push([o.name, o.school, o.label, o.att, o.tRaw || '', o.status, o.msg]); });
+  var oldLast = sh.getLastRow();
+  ensureRows_(sh, body.length);
   sh.getRange(1, 1, body.length, 7).setValues(body);
+  if (oldLast > body.length) sh.getRange(body.length + 1, 1, oldLast - body.length, 7).clear();   // 남는 아랫줄만 지운다
   // 색 자동 적용: 이름(A)=반별 파스텔(결과 시트와 동일 팔레트), 상태(F)=통과/재시
   if (rowsOut.length) {
     var cmap = classColorMap_();
@@ -2137,8 +2800,9 @@ function buildSendSheet() {
     sh.getRange(1, 1, 1, 7).setFontWeight('bold'); sh.setFrozenRows(1);
     sh.setColumnWidth(1, 80); sh.setColumnWidth(2, 92); sh.setColumnWidth(3, 92); sh.setColumnWidth(4, 66);
     sh.setColumnWidth(5, 124); sh.setColumnWidth(6, 82); sh.setColumnWidth(7, 540);
-  } catch (e) {}
+  } catch (eF) {}
   SpreadsheetApp.flush();
+  try { var pp = PropertiesService.getScriptProperties(); pp.setProperty('SEND_DIRTY', ''); pp.setProperty('SEND_BUILT_AT', String(Date.now())); } catch (eP) {}
   Logger.log('문자발송(행 정렬): ' + rowsOut.length + '행');
 }
 
@@ -2162,19 +2826,30 @@ function setupSendTrigger() {
    triggerStatus    : 현재 설치된 트리거 목록 확인(로그)
    ============================================================ */
 function dailyMaintenance() {
-  var steps = [
-    ['mergeSplitStudents',    mergeSplitStudents],     // 학교명 표기차로 갈라진 학생 병합
-    ['cleanupPassedRetakes',  cleanupPassedRetakes],   // 통과했는데 남은 재시·재재시 행 제거
-    ['untagMistaggedJeongsi', untagMistaggedJeongsi],  // 정시 오태깅 정정
-    ['refreshReportLinks',    refreshReportLinks],     // 병합 반영해 성적표 링크 재생성
-    ['buildSendSheet',        buildSendSheet]          // 문자발송 탭 최신화
-  ];
-  var report = [];
-  steps.forEach(function (s) {
-    try { s[1](); report.push(s[0] + ' OK'); }
-    catch (err) { report.push(s[0] + ' 실패: ' + err); }
+  return inRun_(function () {
+    /* 머리줄이 어긋난 시트(열이 옮겨짐)에서 열 번호로 지우고 고치면 자료를 더 망친다 — 아무것도 안 하고 알린다. */
+    if (headerAlarm_(sheet_(), 'dailyMaintenance')) return;
+    var steps = [
+      ['textCols',              protectTextCols_],       // 답안·재시 정답 칸을 글자 서식으로(숫자로 뭉개지지 않게)
+      ['mergeSplitStudents',    mergeSplitStudents],     // 학교명 표기차로 갈라진 학생 병합(겹치는 묶음은 건너뜀)
+      ['cleanupPassedRetakes',  cleanupPassedRetakes],   // 통과했는데 남은 재시·재재시 행 제거
+      ['untagMistaggedJeongsi', untagMistaggedJeongsi],  // 정시 오태깅 정정
+      ['refreshReportLinks',    refreshReportLinks],     // 병합 반영해 성적표 링크 재생성
+      ['buildSendSheet',        buildSendSheet]          // 문자발송 탭 최신화
+    ];
+    var report = [];
+    steps.forEach(function (s) {
+      try { s[1](); report.push(s[0] + ' OK'); runDrop_('vals', 'sidx'); }
+      catch (err) { report.push(s[0] + ' 실패: ' + err); logErr_('dailyMaintenance·' + s[0], err, null); }   // 예전에는 Logger 에만 남았다
+    });
+    Logger.log('dailyMaintenance · ' + report.join(' / '));
   });
-  Logger.log('dailyMaintenance · ' + report.join(' / '));
+}
+/* 답안(S)·재시개념(T)·재시정답(U) 칸을 글자 서식(@)으로 둔다. 설문 답(1~5 숫자 100자)은 저장할 때 ' 를 붙여 글자로
+   넣는데, 정리 함수가 다시 쓰면 ' 가 빠진 값이 들어가 시트가 1.2345e+99 같은 수로 읽을 수 있다(점검 dt-server-8). */
+function protectTextCols_() {
+  var sh = sheet_(), n = sh.getMaxRows();
+  if (n > 1) sh.getRange(2, 19, n - 1, 3).setNumberFormat('@');
 }
 
 function setupMaintenanceTrigger() {
@@ -2258,10 +2933,12 @@ function _ghPut_(path, text, message) {
 /* 소금은 이 프로젝트에만 있다. 한 번 만들면 바꾸지 않는다 — 바꾸면 예전
    백업의 코드와 이어지지 않는다. */
 function _codeSalt_() {
-  var p = PropertiesService.getScriptProperties();
-  var s = p.getProperty('CODE_SALT');
-  if (!s) { s = Utilities.getUuid(); p.setProperty('CODE_SALT', s); }
-  return s;
+  return runGet_('codesalt', function () {      // 백업 한 번에 줄마다(590번) 속성을 읽던 것을 실행당 한 번으로
+    var p = PropertiesService.getScriptProperties();
+    var s = p.getProperty('CODE_SALT');
+    if (!s) { s = Utilities.getUuid(); p.setProperty('CODE_SALT', s); }
+    return s;
+  });
 }
 function _codeOf_(studentKey) {
   var k = String(studentKey || '').trim();
@@ -2287,8 +2964,11 @@ function _rememberCode_(ss, map) {
 
 /* ── ① 응시·재시 기록 일일 백업 ─────────────────────────────────────── */
 function dailyBackup() {
+  return inRun_(function () { try { return dailyBackup_(); } catch (e) { logErr_('dailyBackup', e, null); throw e; } });
+}
+function dailyBackup_() {
   if (!_ghToken_()) { Logger.log('[백업] GITHUB_TOKEN 없음 — 건너뜀'); return; }
-  var ss = SpreadsheetApp.openById(SHEET_ID);
+  var ss = ss_();
   var sh = ss.getSheetByName(TAB);
   if (!sh || sh.getLastRow() < 2) { Logger.log('[백업] 기록 없음'); return; }
   var rows = sh.getRange(2, 1, sh.getLastRow() - 1, HEADERS.length).getValues();
@@ -2315,6 +2995,8 @@ function dailyBackup() {
       note: '이름은 코드로 바꿔 저장. 이름↔코드 표는 시트의 ' + CODE_TAB + ' 탭에만 있다.',
       rows: out }, null, 1),
     '자동 백업 ' + day + ' · ' + out.length + '건');
+  /* 백업에 싣는 것은 그대로다. 아침 요약의 «마지막 백업» 한 줄만을 위해 날짜를 적어 둔다. */
+  try { PropertiesService.getScriptProperties().setProperty('LAST_BACKUP', day); } catch (eP) {}
   Logger.log('[백업] ' + day + ' · ' + out.length + '건');
 }
 
@@ -2323,7 +3005,7 @@ function dailyBackup() {
    반 이름·과목·인원만 싣고 **학생 이름은 코드로** 바꾼다. */
 function rosterSnapshot() {
   if (!_ghToken_()) return;
-  var ss = SpreadsheetApp.openById(SHEET_ID);
+  var ss = ss_();
   var classes = getRoster_() || [];
   if (!classes.length) { Logger.log('[명단] 비어 있음'); return; }
   var map = {};
@@ -2394,7 +3076,7 @@ function checkBackupSetup() {
     if (!repo['private']) L.push('  ※ 공개 저장소입니다 — 그래서 이름 대신 코드를 싣습니다');
   }
 
-  var ss = SpreadsheetApp.openById(SHEET_ID), sh = ss.getSheetByName(TAB);
+  var ss = ss_(), sh = ss.getSheetByName(TAB);
   if (!sh || sh.getLastRow() < 2) { L.push('✗ 기록 탭(' + TAB + ')이 비어 있습니다'); bad++; }
   else {
     L.push('✓ 기록 ' + (sh.getLastRow() - 1) + '줄 읽힘');
@@ -2439,7 +3121,7 @@ function checkBackupSetup() {
    ══════════════════════════════════════════════════════════════════ */
 var VIEW_TAB = '_열람';
 function viewSheet_() {
-  var ss = SpreadsheetApp.openById(SHEET_ID);
+  var ss = ss_();
   var sh = ss.getSheetByName(VIEW_TAB);
   if (!sh) { sh = ss.insertSheet(VIEW_TAB); sh.appendRow(['학생키', '마지막열람', '횟수']); }
   return sh;
@@ -2492,13 +3174,86 @@ function viewsList_() {
   return out;
 }
 
+/* ── 저장이 살아 있나 (2026-12-10 · 점검 dt-server-1 · ops-7 · dt-data-1) ─────────────
+   매일 점검은 읽기 창구만 봤고, 아침 요약에는 건강 정보가 없었고, 조용한 날에는 아예 안 왔다. 그래서
+   10월 닷새 동안 저장이 멈춘 것도, 11/16 부터 기록이 한 줄도 늘지 않은 것(휴강인지 고장인지)도 시스템이
+   가르지 못했다. 이 함수가 한 줄로 모은다: 어제 저장 · 실패 · 마지막 저장 · 마지막 백업 · 트리거 · 머리줄.
+   ⚠ 이름은 안 싣는다 — ping 창구(주소만 알면 누구나)가 그대로 내보낸다. */
+var BUILD = 'dev';   // 배포 워크플로가 이 줄을 커밋 번호로 바꿔 넣는다(저장소의 이 줄은 늘 'dev')
+function health_() {
+  var h = { build: BUILD, warn: [] };
+  var now = Date.now(), yday = Utilities.formatDate(new Date(now - 864e5), 'Asia/Seoul', 'yyyy-MM-dd');
+  try {
+    var sh = sheet_(), data = vals_();
+    var hs = headerState_(sh);
+    h.header = hs.ok ? '정상' : ((hs.at + 1) + '번째 칸 «' + hs.got + '»');
+    if (!hs.ok) h.warn.push('결과 탭의 열이 옮겨져 저장을 멈춘 상태입니다');
+    var mx = 0, yN = 0, n = 0;
+    for (var i = 1; i < data.length; i++) {
+      var r = data[i]; if (!String(r[5] || '').trim()) continue; n++;
+      var t = (r[2] && r[2].getTime) ? r[2].getTime() : new Date(r[2] || 0).getTime();
+      if (isFinite(t) && t > mx) mx = t;
+      if (dayStr_(r[2]) === yday) yN++;
+    }
+    h.rows = n; h.savedYesterday = yN;
+    h.lastSave = mx ? Utilities.formatDate(new Date(mx), 'Asia/Seoul', 'M/d HH:mm') : '';
+    h.lastSaveDays = mx ? Math.floor((now - mx) / 864e5) : null;
+    h.freeRows = sh.getMaxRows() - lastDataRow_(sh);
+    h.dups = dupScan_(data).length;
+  } catch (e) { h.warn.push('결과 탭을 못 읽음: ' + e); }
+  /* 저장 공백: 명단에 DT 반이 있는데 8일 넘게 한 줄도 안 늘었다. 반마다 «쉬는 기간(~까지)» 을 적어 두면 접는다. */
+  try {
+    var dtCls = (getRoster_() || []).filter(function (k) { return kindOf_(k) === 'dt' && !(k.pauseUntil && dayStr_(k.pauseUntil) >= todayStr_()); });
+    if (h.lastSaveDays != null && h.lastSaveDays >= 8 && dtCls.length)
+      h.warn.push('마지막 저장이 ' + h.lastSaveDays + '일 전입니다 — 쉬는 기간이 아니면 저장 고장일 수 있습니다(명단에서 반의 «쉬는 기간» 을 적으면 이 줄이 접힙니다)');
+  } catch (e) {}
+  try {
+    var es = ss_().getSheetByName(ERR_TAB), cut = now - 864e5, ne = 0;
+    if (es && es.getLastRow() > 1) es.getRange(2, 1, es.getLastRow() - 1, 2).getValues().forEach(function (r) {
+      var t = r[0] ? new Date(r[0]).getTime() : 0; if (t >= cut && String(r[1]) !== 'pass') ne++; });
+    h.errors24 = ne;
+    if (ne) h.warn.push('지난 24시간 서버 오류 ' + ne + '건 — 시트의 «' + ERR_TAB + '» 탭을 보세요');
+  } catch (e) { h.errors24 = null; }
+  try {
+    h.lastBackup = PropertiesService.getScriptProperties().getProperty('LAST_BACKUP') || '';
+    if (_ghToken_() && (!h.lastBackup || h.lastBackup < yday)) h.warn.push('깃허브 백업이 ' + (h.lastBackup || '한 번도') + ' 뒤로 없습니다');
+  } catch (e) {}
+  try {
+    var have = {}; ScriptApp.getProjectTriggers().forEach(function (t) { have[t.getHandlerFunction()] = 1; });
+    h.triggers = Object.keys(have).length;
+    h.noTrigger = ['dailyMaintenance', 'buildSendSheet', 'dailyBackup', 'onEditSync'].filter(function (f) { return !have[f]; });
+  } catch (e) {}
+  h.emptySalt7 = emptySaltCount_(7);
+  return h;
+}
+function healthLine_(h) {
+  return '어제 저장 ' + (h.savedYesterday == null ? '?' : h.savedYesterday) + '건 · 실패 ' + (h.errors24 == null ? '?' : h.errors24) + '건'
+    + ' · 마지막 저장 ' + (h.lastSave || '없음') + (h.lastSaveDays != null ? ' (' + h.lastSaveDays + '일 전)' : '')
+    + ' · 마지막 백업 ' + (h.lastBackup || '없음')
+    + ' · 트리거 ' + (h.triggers == null ? '?' : h.triggers) + '종' + (h.noTrigger && h.noTrigger.length ? '(안 걸림: ' + h.noTrigger.join(', ') + ')' : '')
+    + ' · 머리줄 ' + (h.header || '?');
+}
+/* ?action=ping — 배포 직후 워크플로가 판(build)을 맞춰 보고, 매일 점검이 저장 공백을 본다. 이름·점수 없음. */
+function pingData_() {
+  var h = health_();
+  return { ok: true, build: h.build, rows: h.rows, lastSave: h.lastSave, lastSaveDays: h.lastSaveDays, savedYesterday: h.savedYesterday,
+    errors24: h.errors24, lastBackup: h.lastBackup, triggers: h.triggers, noTrigger: h.noTrigger, header: h.header,
+    freeRows: h.freeRows, dups: h.dups, emptySalt7: h.emptySalt7, warn: h.warn };
+}
+
 /* ── 아침에 한 통 ──────────────────────────────────────────────────
    셸은 **열어야** 안다. 안 열면 미응시도 재시도 그대로 쌓인다. 아침에 한 통이
    오면 열지 않아도 오늘 챙길 것을 안다.
-   주간 메일(weeklyPendingEmail)이 이미 있지만 그건 주 단위라 '오늘' 을 못 짚는다. */
-function dailyBrief() {
-  var P = computePending_(14), active = (P && P.active) || [];
-  var A = {}; try { A = computeAbsentees_(8, {}) || {}; } catch (e) {}
+   주간 메일(weeklyPendingEmail)이 이미 있지만 그건 주 단위라 '오늘' 을 못 짚는다.
+   ⚠ 2026-12-10 부터 **조용한 날에도 보낸다**(점검 ops-7 · dt-server-1). 예전에는 챙길 것이 없으면 안 보냈는데,
+     그러면 «메일이 안 왔다» 가 «챙길 것이 없다» 인지 «서버가 죽었다» 인지 가를 수 없었다. 조용한 날은 제목에
+     «챙길 것 없음» 이 붙고 맨 위 «저장 상태» 한 줄만 온다. 이상이 있으면 제목이 «⚠ 점검 필요» 로 시작한다. */
+function dailyBrief() { return inRun_(dailyBrief_); }
+function dailyBrief_() {
+  var H = health_();
+  var P = computePending_(14), active = (P && P.active) || [], backlog = (P && P.backlog) || [];
+  var A = {}, absErr = '';
+  try { A = computeAbsentees_(8, {}) || {}; } catch (e) { absErr = String((e && e.message) || e); logErr_('dailyBrief·absentees', e, null, true); }
   var classes = (A.classes || []).filter(function (c) { return (c.absent || []).length; });
   var absN = classes.reduce(function (t, c) { return t + c.absent.length; }, 0);
   var passed = [];
@@ -2509,10 +3264,21 @@ function dailyBrief() {
   var unseen = active.filter(function (p) { return !V[p.studentKey]; });
 
   var today = Utilities.formatDate(new Date(), 'Asia/Seoul', 'M/d(E)');
-  if (!absN && !active.length && !passed.length) return;      // 조용한 날은 안 보낸다
-  var subj = '[Chemistreal] ' + today + ' · 미응시 ' + absN + ' · 재시 ' + active.length
-           + (passed.length ? ' · 통과 ' + passed.length : '');
+  var quiet = !absN && !active.length && !passed.length && !backlog.length && !absErr;
+  var subj = '[Chemistreal] ' + (H.warn.length ? '⚠ 점검 필요 · ' : '') + today
+           + (quiet ? ' · 챙길 것 없음' : ' · 미응시 ' + (absErr ? '?' : absN) + ' · 재시 ' + active.length
+              + (backlog.length ? ' · 밀린 재시 ' + backlog.length : '') + (passed.length ? ' · 통과 ' + passed.length : ''));
   var L = [];
+  L.push('■ 저장 상태 — ' + healthLine_(H));
+  H.warn.forEach(function (w) { L.push('  ⚠ ' + w); });
+  if (H.dups) L.push('  · 같은 학생·회차·시도가 두 줄인 곳 ' + H.dups + '군데 — DT 재시·문자 화면의 «같은 사람 합치기» 칸에서 보세요');
+  if (H.emptySalt7) L.push('  · 옛 링크(빈 씨앗)로 열린 성적표 지난 7일 ' + H.emptySalt7 + '번');
+  L.push('');
+  if (absErr) {
+    /* 조용한 0 은 «다 봤다» 로 읽힌다. 계산이 죽었으면 죽었다고 적는다(점검 ops-6). */
+    L.push('■ 시험 미응시 — 계산 실패(0명이 아니라 «모름» 입니다): ' + absErr);
+    L.push('');
+  }
   if (absN) {
     L.push('■ 시험 미응시 ' + absN + '명');
     classes.forEach(function (c) {
@@ -2525,9 +3291,18 @@ function dailyBrief() {
     active.slice(0, 20).forEach(function (p) {
       L.push('  · ' + (p.days >= 7 ? '[독촉] ' : '') + p.name + ' (' + p.school + ') · '
         + courseKo_(p.course) + ' ' + p.round + '회 · ' + pt_(p.score) + '점 → ' + p.nextNeeded
-        + ' (' + p.days + '일)');
+        + ' (' + p.days + '일)' + (p.flags && p.flags.length ? ' [' + p.flags.join(' · ') + ']' : ''));
     });
     if (active.length > 20) L.push('  … 그 밖 ' + (active.length - 20) + '명');
+    L.push('');
+  }
+  if (backlog.length) {
+    /* 2주가 지나 «이탈 추정» 으로 접히던 줄 가운데 **명단에 지금 있는 학생** 몫(점검 dt-teacher-8). */
+    L.push('■ 재원생 · 밀린 재시 ' + backlog.length + '건 (2주 넘음 · 명단에 있는 학생)');
+    backlog.slice(0, 20).forEach(function (p) {
+      L.push('  · ' + p.name + ' · ' + courseKo_(p.course) + ' ' + p.round + '회 · ' + pt_(p.score) + '점 (' + p.days + '일)');
+    });
+    if (backlog.length > 20) L.push('  … 그 밖 ' + (backlog.length - 20) + '건');
     L.push('');
   }
   if (unseen.length) {
@@ -2547,7 +3322,7 @@ function dailyBrief() {
      만들고 여기로 알려 준다. 이 메일은 선생님 편지함으로만 간다. */
   L.push('수입 월별 추이 토큰: ' + incomeToken_());
   L.push('');
-  L.push('- Chemistreal 자동 알림 (매일 07시 30분)');
+  L.push('- Chemistreal 자동 알림 (매일 07시 30분 · 조용한 날에도 저장 상태 한 줄은 보냅니다)');
   MailApp.sendEmail(PENDING_EMAIL_TO, subj, L.join('\n'));
 }
 /* ★ 편집기에서 한 번만 실행 → 매일 07:30(KST) 트리거 등록(중복 자동 제거) ★ */
@@ -2609,7 +3384,7 @@ function classHours_(label) {
 }
 function feeFor_(label, per) { return classHours_(label) === 3 ? Math.round(per * 3 / 4) : per; }
 function feeSheet_() {
-  var ss = SpreadsheetApp.openById(SHEET_ID);
+  var ss = ss_();
   var sh = ss.getSheetByName(FEE_TAB);
   if (!sh) { sh = ss.insertSheet(FEE_TAB); sh.appendRow(['연월', '자리수', '실인원', '단가', '월수입예정', '반별']); }
   return sh;
@@ -2728,9 +3503,10 @@ function setupMonthlyIncomeTrigger() {
    ══════════════════════════════════════════════════════════════════ */
 var SENT_TAB = '_안내기록';
 function sentSheet_() {
-  var ss = SpreadsheetApp.openById(SHEET_ID);
+  var ss = ss_();
   var sh = ss.getSheetByName(SENT_TAB);
-  if (!sh) { sh = ss.insertSheet(SENT_TAB); sh.appendRow(['시각', '갈래', '이름', '과목', '회차', '취소']); }
+  if (!sh) { sh = ss.insertSheet(SENT_TAB); sh.appendRow(['시각', '갈래', '이름', '과목', '회차', '취소', '단계']); }
+  else if (String(sh.getRange(1, 7).getValue() || '') === '') sh.getRange(1, 7).setValue('단계');   // 옛 탭: 칸만 하나 늘린다(옛 줄은 빈칸)
   return sh;
 }
 function sentKeyOf_(d) {
@@ -2739,17 +3515,24 @@ function sentKeyOf_(d) {
 }
 /* off:true 면 취소로 적는다(줄을 지우지 않는다 — 언제 눌렀다 언제 물렀는지가
    남아야 "보냈다는데요" 를 되짚을 수 있다). */
+/* 단계(stage): «1차 · 리마인드 · 최종» 처럼 어디까지 보냈는지(점검 dt-teacher-5). 열쇠에는 넣지 않는다 —
+   통합 셸이 만드는 열쇠(갈래|이름|과목|회차)와 같아야 한다. 단계 없이 오면(셸) 적혀 있던 단계를 그대로 둔다. */
 function markSent_(d) {
-  var sh = sentSheet_(), key = sentKeyOf_(d), last = sh.getLastRow();
-  var rows = last > 1 ? sh.getRange(2, 1, last - 1, 6).getValues() : [];
+  var sh = sentSheet_(), key = sentKeyOf_(d), last = sh.getLastRow(), stage = String(d.stage || '').trim().slice(0, 20);
+  var rows = last > 1 ? sh.getRange(2, 1, last - 1, 7).getValues() : [];
   for (var i = rows.length - 1; i >= 0; i--) {
     var k = [String(rows[i][1] || ''), String(rows[i][2] || '').replace(/\s+/g, '').trim(),
              String(rows[i][3] || ''), String(rows[i][4] || '')].join('|');
-    if (k === key) { sh.getRange(i + 2, 6).setValue(d.off ? 'Y' : ''); return key; }
+    if (k === key) {
+      sh.getRange(i + 2, 6).setValue(d.off ? 'Y' : '');
+      if (!d.off) { sh.getRange(i + 2, 1).setValue(new Date()); if (stage) sh.getRange(i + 2, 7).setValue(stage); }
+      return key;
+    }
   }
   if (d.off) return key;                       // 없던 것을 취소할 일은 없다
-  sh.appendRow([new Date(), String(d.kind || ''), String(d.name || ''),
-                String(d.course || ''), String(d.round || ''), '']);
+  var at = last + 1; ensureRows_(sh, at);
+  sh.getRange(at, 1, 1, 7).setValues([[new Date(), String(d.kind || ''), String(d.name || ''),
+                String(d.course || ''), String(d.round || ''), '', stage]]);
   return key;
 }
 /* 최근 것만 준다. 지난 학기 것까지 보내면 셸이 옛 줄을 흐려 놓는다. */
@@ -2759,12 +3542,12 @@ function sentLog_(days) {
     var sh = sentSheet_(), last = sh.getLastRow();
     if (last < 2) return out;
     var cut = Date.now() - (days || 21) * 864e5;
-    sh.getRange(2, 1, last - 1, 6).getValues().forEach(function (r) {
+    sh.getRange(2, 1, last - 1, 7).getValues().forEach(function (r) {
       if (String(r[5] || '').trim()) return;                 // 취소된 것은 안 보낸 것으로
       var t = r[0] ? new Date(r[0]).getTime() : 0;
       if (!t || t < cut) return;
       out.push({ kind: String(r[1] || ''), name: String(r[2] || ''),
-                 course: String(r[3] || ''), round: String(r[4] || ''),
+                 course: String(r[3] || ''), round: String(r[4] || ''), stage: String(r[6] || ''),
                  at: Utilities.formatDate(new Date(t), 'Asia/Seoul', 'M/d HH:mm'), ts: t });
     });
   } catch (e) {}
@@ -2790,7 +3573,7 @@ function sentLog_(days) {
    ══════════════════════════════════════════════════════════════════ */
 var SNZ_TAB = '_미룸';
 function snoozeSheet_() {
-  var ss = SpreadsheetApp.openById(SHEET_ID);
+  var ss = ss_();
   var sh = ss.getSheetByName(SNZ_TAB);
   if (!sh) {
     sh = ss.insertSheet(SNZ_TAB);
@@ -2873,7 +3656,7 @@ function snoozeList_() {
    ══════════════════════════════════════════════════════════════════ */
 function misNamed_(days) {
   days = days || 21;
-  var data = dtRaw_(sheet_().getDataRange().getValues()); data.shift();
+  var data = dtRaw_(vals_()); data.shift();
   var all = data.map(mapRow_).filter(function (r) { return !r.isTest && r.studentKey; });
   var excluded = getExcluded_();
   var groups = {};

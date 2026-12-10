@@ -21,12 +21,21 @@ function makeSheet(name, rows) {
         setValues(v) { for (let i = 0; i < v.length; i++) { while (s._rows.length < row + i) s._rows.push([]); const rr = s._rows[row - 1 + i]; for (let j = 0; j < v[i].length; j++) rr[col - 1 + j] = v[i][j]; } return this; },
         setValue(x) { while (s._rows.length < row) s._rows.push([]); s._rows[row - 1][col - 1] = x; return this; },
         setBackgrounds() { return this; },
-        clearContent() { for (let i = 0; i < nr; i++) { const rr = s._rows[row - 1 + i]; if (rr) for (let j = 0; j < nc; j++) rr[col - 1 + j] = ''; } return this; }
+        /* 서식 메서드 — 예전 흉내에는 없어서 buildSendSheet 가 검사마다 «… is not a function» 으로 죽고
+           삼켜져 초록불이었다(점검 dt-server-12). 이제 끝까지 돈다. */
+        setFontColors() { return this; }, setFontWeight() { return this; }, setNumberFormat() { return this; },
+        clearContent() { for (let i = 0; i < nr; i++) { const rr = s._rows[row - 1 + i]; if (rr) for (let j = 0; j < nc; j++) rr[col - 1 + j] = ''; } return this; },
+        clear() { return this.clearContent(); }
       };
     },
     setConditionalFormatRules() {},
     clearContents() { this._rows.length = 0; return this; },
-    deleteRows() { return this; }
+    clear() { this._rows.length = 0; return this; },
+    setFrozenRows() {}, setColumnWidth() {},
+    getMaxColumns() { return 26; }, insertColumnsAfter() { return this; },
+    insertRowsAfter() { return this; },
+    /* 진짜처럼 지운다(예전 흉내는 아무것도 안 해서, 줄을 지우는 정리 함수를 잴 수 없었다). */
+    deleteRows(start, n) { if (start <= this._rows.length) this._rows.splice(start - 1, n); return this; }
   };
 }
 
@@ -520,14 +529,15 @@ console.log('[12] 아침 요약');
 {
   MAILS.length = 0;
   ctx.dailyBrief();
-  /* 챙길 것이 없는 날에도 메일이 오면, 며칠 만에 안 읽고 넘기게 된다.
-     조용한 날은 아예 안 보낸다 — 그래야 오는 날에 눈이 간다. */
+  /* 예전에는 «챙길 것이 없으면 안 보낸다» 였다. 그러면 메일이 안 온 날이 «챙길 것이 없다» 인지 «서버가 죽었다» 인지
+     가를 수 없었다(10월 저장 고장 닷새 · 11/16~ 기록 0). 이제 조용한 날에도 «저장 상태» 한 줄은 온다(2026-12-10). */
   const P = ctx.computePending_(14);
   let A = { classes: [] }; try { A = ctx.computeAbsentees_(8, {}) || A; } catch (e) {}
   const work = ((P && P.active) || []).length
              + (A.classes || []).reduce((t, c) => t + ((c.absent || []).length), 0);
-  T('챙길 것이 없으면 안 보낸다', work ? MAILS.length === 1 : MAILS.length === 0,
-    `할일 ${work} · 메일 ${MAILS.length}`);
+  T('조용한 날에도 한 통은 보낸다', MAILS.length === 1, `할일 ${work} · 메일 ${MAILS.length}`);
+  T('맨 위에 저장 상태 한 줄', MAILS[0] && /■ 저장 상태 — 어제 저장 \d+건 · 실패 \d+건 · 마지막 저장/.test(MAILS[0].body), MAILS[0] && MAILS[0].body.slice(0, 200));
+  if (!work) T('조용한 날은 제목에 «챙길 것 없음»', MAILS[0] && /챙길 것 없음/.test(MAILS[0].subj), MAILS[0] && MAILS[0].subj);
   if (MAILS[0]) {
     T('수입 토큰을 알려 준다', MAILS[0].body.indexOf(ctx.incomeToken_()) >= 0);
     T('허브 주소를 넣는다', MAILS[0].body.indexOf('hub.html') >= 0);
@@ -908,7 +918,7 @@ console.log('[재시 되감기 금지] 더 나중 시도가 있으면 낮은 시
   /* 재시 행에 세 칸이 실린다 — 앞 19열은 그대로, 뒤에 붙는다. */
   const rowRe = sh._rows.filter(r => r[5] === '가상중-검사' && r[10] === '재시')[0];
   T('재시 행 뒤 세 칸: 재시개념·재시정답·재시미출제', !!rowRe && rowRe[19] === 'CH1-001,CH1-002' && rowRe[20] === 'OX' && rowRe[21] === '몰 개념|원자 구조', JSON.stringify(rowRe && rowRe.slice(18)));
-  T('헤더도 세 칸이 늘었다(자동 갱신)', sh._rows[0].length === 22 && sh._rows[0][19] === '재시개념' && sh._rows[0][21] === '재시미출제', JSON.stringify(sh._rows[0].slice(18)));
+  T('헤더도 늘었다(자동 갱신 · 재시 세 칸 + 출처·처음저장·걸린시간)', sh._rows[0].length === 25 && sh._rows[0][19] === '재시개념' && sh._rows[0][21] === '재시미출제' && sh._rows[0][22] === '출처' && sh._rows[0][24] === '걸린시간', JSON.stringify(sh._rows[0].slice(18)));
   const rowFirst = sh._rows.filter(r => r[5] === '가상중-검사' && r[10] === '첫 응시')[0];
   T('첫 응시 행의 세 칸은 빈칸', rowFirst[19] === '' && rowFirst[20] === '' && rowFirst[21] === '');
   /* 되감기: 재시가 있는데 첫 응시를 다시 보내면 거부 */
@@ -1258,8 +1268,10 @@ console.log('[심화 기록] kind:challenge 는 「심화기록」 탭에 · ?st
   /* 조회 */
   const g = J(ctx.doGet({ parameter: { student: ctx.pubId_(KEY) } }));
   const c = g.challenges || [];
-  T('기존 칸은 그대로(rows·cumulative·rank·ranks·cohort·excluded)', g.ok === true && g.student === KEY && Array.isArray(g.rows) && g.rows.length === 1
-    && 'cumulative' in g && 'rank' in g && Array.isArray(g.ranks) && 'cohort' in g && Array.isArray(g.excluded));
+  T('기존 칸은 그대로(rows·cumulative·rank·ranks·cohort)', g.ok === true && g.student === KEY && Array.isArray(g.rows) && g.rows.length === 1
+    && 'cumulative' in g && 'rank' in g && Array.isArray(g.ranks) && 'cohort' in g);
+  /* 통계 제외 목록(남의 «학교-이름#과목#회차»)은 성적표 응답에 싣지 않는다(점검 security-7). 관리 화면은 all=1 에서 받는다. */
+  T('성적표 응답에 excluded(다른 학생 목록)가 없다', !('excluded' in g), Object.keys(g).join(','));
   T('challenges: 이 학생 것만 · 실제 기록이 있으면 TEST 판은 뺀다', c.length === 3 && c.every(x => !x.isTest), JSON.stringify(c.map(x => x.round)));
   T('challenges: 최근 것 먼저', c.map(x => x.round).join(',') === '6,5,5', c.map(x => x.round).join(','));
   const k0 = c[0] || {};
