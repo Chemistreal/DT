@@ -4181,6 +4181,9 @@ function lecFor(mis, course, unit){
   var k=(course||'')+'/'+(unit||'')+'|'+mis;
   var h=LECUNIT[k] || LECMAP[mis] || '';
   if(h) return h;
+  /* 단원 없이 온 이름 — 단원마다 강의가 갈리는 이름은 LECUNIT(«과목/단원|이름»)에만 있어 '' 가 됐다(lec-sys-10).
+     그 과목 키에서 이름으로 찾는다(lecUnitlessKey). */
+  if(!unit){ var uk=lecUnitlessKey(mis, course); if(uk) return LECUNIT[uk]; }
   /* 집계(서버 cumulative_ · 엔진 cumulative/spacedReview)가 주는 고질 이름은 대표 이름(misCanon)인데,
      이 두 표는 회차 자료의 원본 이름으로 짜여 있다(예: '결합 에너지 적용'·'결합 에너지로 ΔH' 는 있고
      대표 이름 '결합 에너지' 는 없다). 대표 이름이 표에 없으면 그 대표로 합쳐진 원본 이름의 강의로
@@ -4188,6 +4191,36 @@ function lecFor(mis, course, unit){
   var T=(typeof ChemEngine!=='undefined'&&ChemEngine.MIS_CANON)?ChemEngine.MIS_CANON:null;
   if(!T) return '';
   for(var s in T){ if(T[s]===mis){ var hs=LECUNIT[(course||'')+'/'+(unit||'')+'|'+s] || LECMAP[s] || ''; if(hs) return hs; } }
+  return '';
+}
+/* 단원을 모를 때(「이번 주 확인할 개념」·심화·부모님 자료·Word 고질은 단원을 '' 로 넘긴다) 그 과목의 LECUNIT 키 —
+   ① 과목 안에서 그 이름(또는 대표 이름이 같은 원본 이름)의 강의가 하나뿐이면 그 키
+   ② 여럿이면(화학Ⅰ «비활성 기체» 011/078 · 일반화학 «자기성» 122/027) 이 학생이 그 개념을 **마지막으로 틀린 단원**의 키
+   ③ 그래도 못 가르면 '' — 엉뚱한 단원의 강의를 걸지 않는다. */
+function lecUnitlessKey(mis, course){
+  if(!mis||!course) return '';
+  var cf=(typeof ChemEngine!=='undefined'&&ChemEngine.misCanon)?ChemEngine.misCanon:function(x){ return x; };
+  var mk=cf(mis), pre=course+'/', keys=[];
+  for(var key in LECUNIT){ if(key.indexOf(pre)!==0) continue; var bar=key.indexOf('|'), nm=key.slice(bar+1);
+    if(nm===mis||cf(nm)===mk) keys.push(key); }
+  if(!keys.length) return '';
+  var urls={}; keys.forEach(function(x){ urls[LECUNIT[x]]=1; });
+  if(Object.keys(urls).length===1) return keys[0];
+  var u=misUnitHint(mis, course); if(!u) return '';
+  var hit=keys.filter(function(x){ return x.slice(pre.length, x.indexOf('|'))===u; });
+  return hit[0]||'';
+}
+/* 이 학생이 그 개념을 마지막으로 틀린 단원 — 이번 회차 오답(window._deepWrong) 먼저, 없으면 받아 둔 회차 파일에서
+   그 개념을 틀린 가장 최근 회차의 문항 단원. 모르면 ''. */
+function misUnitHint(mis, course){
+  var dw=(typeof window!=='undefined'&&window._deepWrong)||[];
+  for(var i=0;i<dw.length;i++){ if(dw[i]&&dw[i].unit&&misSame(dw[i].mis, mis)) return dw[i].unit; }
+  var rows=(typeof allRows!=='undefined'&&allRows||[]).filter(function(r){ return r&&r.course===course&&(r.wrongMis||[]).some(function(m){ return misSame(m, mis); }); })
+    .sort(function(a,b){ return Number(b.round)-Number(a.round); });
+  for(var j=0;j<rows.length;j++){
+    var items=(typeof _ROUND_ITEMS!=='undefined'&&_ROUND_ITEMS[course+'#'+rows[j].round])||null; if(!items) continue;
+    for(var t=0;t<items.length;t++){ if(items[t]&&items[t].u&&misSame(items[t].mis, mis)) return items[t].u; }
+  }
   return '';
 }
 /* 과목 안에서만 찾는 과목의 LECUNIT 키. 이름은 화면에 오는 꼴이 여럿이다 — 회차 파일 이름, 집계가 준 대표 이름
@@ -4213,6 +4246,7 @@ function lecNoteFor(mis, course, unit){
   var pre=(course||'')+'/'+(unit||'')+'|';
   if(LECUNIT[pre+mis]) return LECNOTE[pre+mis]||'';
   if(LECMAP[mis]) return LECNOTE[mis]||'';
+  if(!unit){ var uk=lecUnitlessKey(mis, course); if(uk) return LECNOTE[uk]||''; }   /* lecFor 와 같은 차례 */
   var T=(typeof ChemEngine!=='undefined'&&ChemEngine.MIS_CANON)?ChemEngine.MIS_CANON:null;
   if(!T) return '';
   for(var s in T){ if(T[s]===mis){

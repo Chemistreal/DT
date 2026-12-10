@@ -668,6 +668,28 @@ async function assertNoOverflow(page, label) {
     assert(api.lecLinkHTML(plain, 'ch1', '', 2).indexOf('lecnote') < 0, '표시할 것이 없는데 한 줄을 만들었다: ' + plain);
   });
 
+  /* lec-sys-10 — 같은 이름이 단원마다 다른 강의로 가는 개념은 byUnit 키(«과목/단원|이름»)에만 있다. 「이번 주 확인할 개념」·
+     심화·부모님 자료·Word 고질은 단원을 '' 로 넘겨 강의 문이 사라졌다. 과목 안에서 강의가 하나면 그것, 여럿이면
+     그 학생이 마지막으로 틀린 단원의 것, 그래도 모르면 걸지 않는다(엉뚱한 단원 강의를 걸지 않게). */
+  await test('성적표 강의 문 · 단원 없이 온 이름도 과목 안에서 찾는다 · 단원마다 갈리면 마지막으로 틀린 단원', async page => {
+    await page.goto(BASE + 'report.html'); await page.waitForTimeout(1200);
+    const r = await page.evaluate(() => {
+      const one = [['ch1', '농도 환산'], ['ch2', '농도 환산'], ['ch2', '동적 평형'], ['gc', '동적 평형'], ['gc', '비활성 기체']]
+        .map(([c, m]) => [c, m, lecFor(m, c, ''), lecLinkHTML(m, c, '', 3)]);
+      const keep = window._deepWrong;
+      const noHint = [lecFor('비활성 기체', 'ch1', ''), lecFor('자기성', 'gc', '')];
+      window._deepWrong = [{ mis: '비활성 기체', unit: 'Ⅲ-2' }, { mis: '자기성', unit: '분자' }];
+      const hint = [lecFor('비활성 기체', 'ch1', ''), lecFor('자기성', 'gc', '')];
+      window._deepWrong = keep;
+      return { one, noHint, hint, withUnit: lecFor('비활성 기체', 'ch1', 'Ⅱ-4') };
+    });
+    r.one.forEach(([c, m, h, html]) => assert(h && /leclink/.test(html), c + ' «' + m + '» 강의 문이 없다(단원 없이)'));
+    assert(/lec-054/.test(r.one[1][2]) && /lec-050/.test(r.one[2][2]), '과목 안의 강의가 아니다: ' + r.one[1][2] + ' · ' + r.one[2][2]);
+    assert(r.noHint.every(h => h === ''), '단원마다 갈리는 이름인데 단원을 모르면서 강의를 걸었다: ' + r.noHint.join(' · '));
+    assert(/lec-078/.test(r.hint[0]) && /lec-027/.test(r.hint[1]), '마지막으로 틀린 단원의 강의가 아니다: ' + r.hint.join(' · '));
+    assert(/lec-011/.test(r.withUnit), '단원을 넘기면 그 단원 강의여야 한다: ' + r.withUnit);
+  });
+
   /* 은행의 문장·개념 이름·해설은 JSON 글자 그대로다. innerHTML 에 날로 넣으면
      「Q<K 정반응·Q>K 역반응」 의 <K …> 가 태그로 먹혀 『QK 역반응』 이 된다 —
      2026-09-11 은행을 회차 파일에서 다시 만들며 GC-123 에서 실제로 그랬다.
