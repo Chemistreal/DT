@@ -335,6 +335,24 @@ async function assertNoOverflow(page, label) {
     assert(!/갈라져 저장된 학생은 없습니다/.test(txt), '못 물어봤는데 «없다» 고 한다');
   }, { adminGate: true });
 
+  /* ── 5-2b. 옛 채점기(OX_grader.html)의 정답은 회차 파일에서 ─────────────────
+     «전 56회 정답 내장» 이 56회 중 29회에서 지금 시험지와 달랐다(화학Ⅰ 9회 60문항 중 29문항 · 점검 dt-teacher-1).
+     이제 정답을 회차 파일에서 읽는다 — 화면이 보여 주는 정답표가 회차 파일 jeongsi 정답과 글자 그대로 같은지 본다. */
+  await test('OX 채점기 · 정답표가 회차 파일과 같다(화학Ⅰ 9회 · 화학Ⅱ 14회)', async page => {
+    await page.goto(BASE + 'OX_grader.html'); await page.waitForTimeout(800);
+    assert(!/전 56회 정답 내장/.test(await page.evaluate(() => document.body.innerText)), '«정답 내장» 문구가 남아 있다');
+    for (const [c, r] of [['ch1', 9], ['ch2', 14]]) {
+      await page.click('#courseSeg button[data-c="' + c + '"]'); await page.waitForTimeout(300);
+      await page.selectOption('#roundSel', { label: r + '회' }); await page.waitForTimeout(500);
+      await page.click('#modes button[data-m="key"]'); await page.waitForTimeout(200);
+      const shown = await page.$$eval('#grid .ox .sel', e => e.map(x => x.textContent).join(''));
+      const want = JSON.parse(fs.readFileSync(path.join(ROOT, 'appdata', 'round_' + c + '_' + String(r).padStart(2, '0') + '.json'), 'utf8'))
+        .jeongsi.items.map(it => it.a).join('');
+      assert(shown === want, c + ' ' + r + '회 정답표가 회차 파일과 다르다');
+      await page.click('#modes button[data-m="pad"]'); await page.waitForTimeout(100);
+    }
+  });
+
   /* ── 5-3. 심화가 안 배운 범위를 내지 않는다 ──────────────────────────
      선생님: "심화문제 나올때 아직 안배운 범위가 나오거나 한 부분이 있는지
      확인하고 안배운문제를 내지 않도록 해줘" (2026-08-15)
