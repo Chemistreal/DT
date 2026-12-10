@@ -171,6 +171,11 @@ td.mono,th.mono{font-family:'JetBrains Mono',monospace}
 @media (prefers-reduced-motion: reduce){ .live .pulse{animation:none} html{scroll-behavior:auto} }
 .printbtn{font-family:inherit;font-size:13px;font-weight:700;color:var(--teal);background:var(--surface);border:1.5px solid var(--teal-line);border-radius:10px;padding:9px 16px;cursor:pointer}
 .printbtn:hover{background:var(--teal-soft)} .printbtn:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.printbtn{min-height:44px;margin:4px 2px}
+/* 앱 안 브라우저 안내 — 카카오톡·네이버 앱 안에서는 인쇄·파일 저장이 막힌다(2026-12-10 · rptpdf.js) */
+.inapp{margin:12px auto 0;max-width:520px;text-align:left;font-size:13px;line-height:1.6;color:var(--ink);background:var(--amberSoft);border:1px solid var(--amberBd);border-radius:10px;padding:10px 12px}
+.inapp[hidden]{display:none}.inappbtns{margin-top:6px}.inappbtns a.printbtn{display:inline-flex;align-items:center;text-decoration:none}
+.inappmsg{display:block;font-size:12px;color:var(--ink2);margin-top:4px}
 a:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
 .quad{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 4px}
 .quad .qcell{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff}
@@ -206,7 +211,7 @@ a:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
   @page{ margin:14mm 12mm; }
   html,body{background:#fff}
   header{position:static;border-bottom:1px solid #ccc}
-  .printbtn,.live{display:none}
+  .printbtn,.live,.inapp{display:none}
   .wrap{max-width:none;margin:0;padding:0}
   .card{box-shadow:none;break-inside:avoid;border-color:#ccc;margin-bottom:9px}
   .hero,.growth,.rankcard,.closing,.todo,.strength{break-inside:avoid}
@@ -790,7 +795,9 @@ html{color-scheme:light;-webkit-text-size-adjust:100%}
 <div class="hmeta"><div class="hdate" id="pubdate"></div><h1 class="hsub">DT 성적표</h1></div>
 </div></header>
 <div class="wrap"><div class="intro">매주 <b>누적 OX 진단</b>으로 화학 개념을 점검하고, 약한 곳은 <b>그 자리에서 다시 잡아</b> 통과까지 끌어올린 기록입니다.</div><div id="app"></div>
-  <div class="foot"><div class="footbtns" id="footbtns" hidden><button class="printbtn" id="docxBtn" onclick="DTDOCX.save()">성적표 Word 저장 ↓</button> <button class="printbtn" onclick="window.print()">인쇄 · PDF로 저장</button></div><div class="footbrand">화학 · 다원교육 · 조준모</div><span class="live"><span class="pulse"></span>실시간 리포트: 회차가 쌓이면 이 링크가 자동으로 업데이트됩니다</span></div>
+  <div class="foot"><div class="footbtns" id="footbtns" hidden><button class="printbtn" id="docxBtn" type="button" onclick="DTDOCX.save()">성적표 Word 저장 ↓</button> <button class="printbtn" id="pdfBtn" type="button">PDF 파일로 저장 ↓</button> <button class="printbtn" id="printBtn" type="button" onclick="window.print()">인쇄</button>
+  <div class="inapp" id="inappNote" hidden><b>카카오톡·네이버 같은 앱 안에서 여셨습니다.</b> 이 화면에서는 인쇄·파일 저장이 막힐 수 있어요. <span id="inappHow"></span>
+    <div class="inappbtns"><a class="printbtn" id="openExt" href="#" hidden>다른 브라우저로 열기</a> <button class="printbtn" id="copyUrl" type="button">주소 복사</button></div><span class="inappmsg" id="copyMsg" aria-live="polite"></span></div></div><div class="footbrand">화학 · 다원교육 · 조준모</div><span class="live"><span class="pulse"></span>실시간 리포트: 회차가 쌓이면 이 링크가 자동으로 업데이트됩니다</span></div>
 </div>
 
 <script>/* ENGINE-BEGIN — chemengine.js 의 사본. 여기부터 ENGINE-END 까지는 손으로 고치지 않는다: chemengine.js 를 고친 뒤 python3 tools/engine_sync.py --write */
@@ -5416,6 +5423,34 @@ window.addEventListener('beforeprint', function(){
 });
 window.addEventListener('afterprint', function(){ var b=document.getElementById('esbook'); if(b) b.remove(); });
 
+/* ── PDF 파일 · 앱 안 브라우저 (2026-12-10 점검 dt-report-5) ────────────────────────────────────
+   «인쇄 · PDF로 저장»(window.print) 은 카카오톡·네이버 앱 안에서 눌러도 아무 일이 없다(KMChC 학부모 신고 · kmpdf.js).
+   «PDF 파일로 저장» 은 화면을 찍어 A4 PDF 파일을 만들고(rptpdf.js), Word 와 함께 공유 창 · 내려받기 · «파일 열기» 로 건넨다.
+   앱 안이면 «인쇄» 단추를 접고, 맨 아래에 «다른 브라우저로 열기»(카카오톡) 또는 메뉴 안내와 «주소 복사» 를 세운다. */
+function pdfFileName(){ try{ return justNameRep((A&&A.info&&A.info.name)||'')+'_'+(CRSLBL[latest.course]||'')+'_'+latest.round+'회'; }catch(e){ return ''; } }
+/* rptpdf.js 는 이 스크립트 뒤에 읽힌다 — 문서를 다 읽은 뒤에 잇는다 */
+document.addEventListener('DOMContentLoaded', function(){
+  var P=window.DTRPTPDF; if(!P) return;
+  var pb=document.getElementById('pdfBtn');
+  if(pb) pb.addEventListener('click', function(){
+    /* 서술형 모범 답안 쪽(인쇄 때만 붙는 것)은 PDF 에 안 넣는다 — 화면에서 «답 확인» 으로 연다 */
+    P.save({root:'.wrap', name:pdfFileName(), title:'DT 성적표 · '+pdfFileName().replace(/_/g,' '), button:pb}).catch(function(){});
+  });
+  if(!P.inApp()) return;
+  var note=document.getElementById('inappNote'), pr=document.getElementById('printBtn'), ext=document.getElementById('openExt'), how=document.getElementById('inappHow');
+  if(note) note.hidden=false;
+  if(pr) pr.hidden=true;
+  var href=P.openExternalHref();
+  if(href&&ext){ ext.href=href; ext.hidden=false; if(how) how.textContent='아래 «다른 브라우저로 열기» 를 누르면 크롬·사파리에서 같은 성적표가 열립니다.'; }
+  else if(how) how.textContent='오른쪽 위 메뉴(⋮ 또는 ···)에서 «다른 브라우저로 열기» 를 누르거나, 주소를 복사해 크롬·사파리에 붙여 넣어 주세요.';
+  var cb=document.getElementById('copyUrl'), msg=document.getElementById('copyMsg');
+  if(cb) cb.addEventListener('click', function(){
+    var done=function(ok){ if(msg) msg.textContent=ok?'주소를 복사했습니다. 크롬·사파리 주소창에 붙여 넣어 주세요.':'복사하지 못했습니다. 주소창을 길게 눌러 복사해 주세요.'; };
+    try{ if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(location.href).then(function(){ done(true); }, function(){ done(false); }); return; } }catch(e){}
+    done(false);
+  });
+});
+
 /* ==================== 숙제(조준모의고사 화학 I, course=jm1) 패널 ==================== */
 var HWROWS=[], HWMETA=null, HWOPEN=false, HWTAB=null;
 function hwLatestByRound(){
@@ -5514,5 +5549,6 @@ function renderHwOnly(){
 boot();
 </script>
 <script src="pdfgen.js"></script>
+<script src="rptpdf.js"></script>
 <script src="report_docx.js"></script>
 </body></html>

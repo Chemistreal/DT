@@ -491,7 +491,10 @@
       say('Word 만드는 중…');
       var made = await build();
       var blob = await made.Packer.toBlob(made.doc);
-      saveBlob(blob, made.fn);
+      /* 앱 안 브라우저(카카오톡·네이버)에서는 blob + a[download] 가 막힌다 — PDF 와 같은 길(rptpdf.js deliver:
+         휴대폰은 공유 창, 앱 안이면 «파일 열기 · 다른 브라우저로 열기»)로 건넨다. 그 파일이 없으면 예전 길. */
+      if (window.DTRPTPDF && window.DTRPTPDF.deliver) await window.DTRPTPDF.deliver(blob, made.fn, made.fn.replace(/\.docx$/, ''), 'Word');
+      else saveBlob(blob, made.fn);
       say('저장 완료');
       setTimeout(function () { say(null); }, 2500);
     } catch (err) {

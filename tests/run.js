@@ -1931,6 +1931,54 @@ async function assertNoOverflow(page, label) {
     await assertNoOverflow(page, 'report-me');
   });
 
+  /* 2026-12-10 점검 dt-report-5 — «인쇄 · PDF로 저장»(window.print)은 카카오톡·네이버 앱 안에서 눌러도 아무 일이 없다
+     (KMChC 학부모 신고 · kmpdf.js 로 고침). DT 도 같은 길(rptpdf.js): «PDF 파일로 저장» 은 화면을 찍어 파일을 만들고,
+     앱 안이면 «인쇄» 를 접고 «다른 브라우저로 열기»(카카오톡) 또는 메뉴 안내 · 주소 복사를 세운다. Word 도 같은 길로 건넨다.
+     jsPDF·html2canvas 는 바깥(cdnjs)이라 여기서는 꼴만 같은 가짜로 바꿔 단추 → 쪽 나눔 → 내려받기 길을 잰다. */
+  await test('report · 앱 안 브라우저 — 인쇄를 접고 «다른 브라우저로 열기» · PDF 파일 단추가 파일을 낸다 · Word 도 같은 길', async page => {
+    await page.goto(BASE + 'report.html'); await page.waitForTimeout(1500);
+    const plain = await page.evaluate(() => ({ note: document.getElementById('inappNote').hidden, print: document.getElementById('printBtn').hidden,
+      pdf: !!document.getElementById('pdfBtn'), api: !!(window.DTRPTPDF && DTRPTPDF.save && DTRPTPDF.deliver) }));
+    assert(plain.note === true && plain.print === false && plain.pdf && plain.api, '보통 브라우저: ' + JSON.stringify(plain));
+    /* 가짜 jsPDF·html2canvas — 꼴만 같다 */
+    await page.route('**/cdnjs.cloudflare.com/**', route => {
+      const u = route.request().url();
+      const body = /html2canvas/.test(u)
+        ? 'window.html2canvas=function(el,o){ var c=document.createElement("canvas"); c.width=1640; c.height=Math.round(el.scrollHeight*1.0)||6000; return Promise.resolve(c); };'
+        : 'window.jspdf={jsPDF:function(){ var n=1; return {addPage:function(){n++;},addImage:function(){},setFontSize:function(){},setTextColor:function(){},text:function(){},setProperties:function(){},output:function(){ return new Blob(["%PDF-1.4 "+n],{type:"application/pdf"}); }}; }};';
+      return route.fulfill({ status: 200, contentType: 'text/javascript', body });
+    });
+    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.click('#pdfBtn')]);
+    const last = await page.evaluate(() => window.__dtpdfLast || {});
+    /* 머리 없는 크로뮴은 한글이 든 download 이름을 «download» 로 바꿔 내려받는다 — 이름은 엔진이 적어 둔 값으로 본다 */
+    assert(!!dl && /^DT_성적표_.+_\d+회\.pdf$/.test(last.name || '') && last.pages >= 2, 'PDF 파일 단추가 파일을 안 냈다: ' + JSON.stringify(last));
+    assert(!(await page.$('#dtpdfBox')), '보통 브라우저에 앱 안 안내 상자가 섰다');
+    const cutsOk = await page.evaluate(() => JSON.stringify(DTRPTPDF._cuts(1000, 400, [300, 700], [350, 650])));
+    assert(cutsOk === '[[0,300],[300,700],[700,1000]]', '쪽 나눔이 카드 윗선에서 안 끊는다: ' + cutsOk);
+    await page.close();
+    /* 카카오톡 앱 안 */
+    for (const [uaName, ua, kakao] of [['카카오톡', 'Mozilla/5.0 (Linux; Android 13; SM-S911N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36 KAKAOTALK 10.4.5', true],
+                                       ['네이버', 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 NAVER(inapp; search; 2000; 12.0.0)', false]]) {
+      const ctx = await BROWSER.newContext({ viewport: { width: 390, height: 844 }, userAgent: ua });
+      await controlNetwork(ctx);
+      const p2 = await ctx.newPage(); const errs = []; p2.on('pageerror', e => errs.push(String(e)));
+      await p2.goto(BASE + 'report.html'); await p2.waitForTimeout(1500);
+      const r = await p2.evaluate(() => ({ note: document.getElementById('inappNote').hidden, print: document.getElementById('printBtn').hidden,
+        ext: document.getElementById('openExt').hidden ? '' : document.getElementById('openExt').getAttribute('href'), how: document.getElementById('inappHow').textContent }));
+      assert(r.note === false && r.print === true, uaName + ': 앱 안인데 안내가 없거나 «인쇄» 가 남았다 ' + JSON.stringify(r));
+      if (kakao) assert(/^kakaotalk:\/\/web\/openExternal\?url=http/.test(r.ext) && /report\.html/.test(decodeURIComponent(r.ext)), '카카오톡: 다른 브라우저로 여는 고리가 없다: ' + r.ext);
+      else assert(r.ext === '' && /메뉴/.test(r.how), uaName + ': 메뉴 안내가 없다: ' + r.how);
+      /* Word·PDF 를 건네는 길 — 앱 안이면 «파일 열기» 상자 */
+      await p2.evaluate(() => DTRPTPDF.deliver(new Blob(['x'], { type: 'application/pdf' }), 'DT_성적표_가나중.pdf', 't', 'Word'));
+      const box = await p2.evaluate(() => { const b = document.getElementById('dtpdfBox'); return b ? b.textContent : ''; });
+      assert(/Word 파일을 만들었습니다/.test(box) && /파일 열기/.test(box) && (kakao ? /다른 브라우저로 열기/.test(box) : true), uaName + ': 앱 안 «파일 열기» 상자가 없다: ' + box);
+      assert(!errs.length, uaName + ': 페이지 JS 에러 ' + errs[0]);
+      await assertNoOverflow(p2, 'report-inapp');
+      await ctx.close();
+    }
+    assert(/DTRPTPDF\.deliver/.test(fs.readFileSync(path.join(ROOT, 'report_docx.js'), 'utf8')), 'Word 저장이 앱 안 길(deliver)을 안 쓴다');
+  });
+
   /* 2026-12-10 — 점수는 저장할 때 이미 소수 한 자리로 반올림된다(37/60 = 61.67 → 61.7). 둘째 자리(«61.70»)는
      없는 자릿수였다. 한 자리, «.0» 이면 정수. 점수 옆에는 맞은 문항 수, «통과선까지 3.3점» 은 «통과까지 2문항». */
   await test('report · 점수는 소수 한 자리(.0 이면 정수) · 맞은 문항 수 · 통과까지 N문항', async page => {
