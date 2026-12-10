@@ -1348,36 +1348,94 @@ let M=null,R=null,A=[],cur=0,view='boot',info={name:'',school:'',grade:''},cours
    (index.html 채점 앱의 saveSession 과 같은 방식 · 저장소를 못 쓰는 브라우저면 조용히 지금처럼) */
 /* 제출했는데 저장이 확인 안 된 답도 여기 남는다(저장 확인 때만 비운다). 3일이던 것을 14일로 —
    2026-10-26~31 서버 저장 고장 때 사흘 넘게 지난 학생은 «이어서 하기» 가 안 떠 다시 보낼 길이 없었다. */
+/* ── 회차마다 한 칸 (점검 dt-student-5 · 2026-12-10) ─────────────────────────────────
+   보관 칸이 하나뿐이라, 저장이 실패한 채 다음 주 다른 회차 링크로 들어와 «시험 시작» 을 누르면 앞 회차 답안이
+   덮어써졌다 — 14일 보관이 지키려던 바로 그 학생(10월 말 저장 고장 때)이 잃는다. 이제 dt_exam_progress_v1:과목:회차.
+   · 어느 링크로 들어오든 «보내지 못한 답안» 을 먼저 보여 준다(제출했는데 저장이 확인 안 된 것)
+   · 제출한 답안에는 submitted 표지 — 다시 열면 «제출했지만 저장이 확인되지 않았습니다 · 다시 보내기» 하나로 끝난다
+   · «처음부터» 는 이름·회차를 적은 확인을 받는다(같이 쓰는 기기에서 다음 학생이 앞 학생 답안을 지우던 것)
+   · 옛 한 칸(dt_exam_progress_v1)에 남은 것은 처음 열 때 회차 칸으로 옮긴다 */
 var PKEY='dt_exam_progress_v1', PKEEP_MS=14*86400000;
-function saveProgress(){
-  if(!R) return;
-  try{ localStorage.setItem(PKEY, JSON.stringify({course:R.course||course, round:Number(R.round||round), info:info, A:A, cur:cur, t:Date.now()})); }catch(_e){}
-}
-function savedProgress(){
-  try{ var p=JSON.parse(localStorage.getItem(PKEY)||'null');
-    if(!p||!p.course||!p.round||!Array.isArray(p.A)||!p.A.some(function(a){return a==='O'||a==='X';})) return null;
+var T0=null, AWAY=0;      // 응시 시작 시각 · 화면을 떠난 횟수(응시정보 — 같은 날 재시 횟수 대신 기록한다 · 선생님 결정 2026-12-10)
+function pkeyOf(c,r){ return PKEY+':'+c+':'+Number(r); }
+function readP(k){
+  try{ var p=JSON.parse(localStorage.getItem(k)||'null');
+    if(!p||!p.course||!p.round||!Array.isArray(p.A)) return null;
     if(!(Date.now()-(p.t||0)<PKEEP_MS)) return null;
     return p; }catch(_e){ return null; }
 }
-function clearProgress(){ try{ localStorage.removeItem(PKEY); }catch(_e){} }
-async function resumeProgress(){
-  var p=savedProgress(); if(!p){ boot(); return; }
+function saveProgress(extra){
+  if(!R) return;
+  var c=R.course||course, r=Number(R.round||round), old=readP(pkeyOf(c,r))||{};
+  var p={course:c, round:r, info:info, A:A, cur:cur, t:Date.now(), t0:T0||old.t0||null, away:AWAY||0};
+  if(extra) for(var k in extra) p[k]=extra[k];
+  try{ localStorage.setItem(PKEY+':'+c+':'+r, JSON.stringify(p)); }catch(_e){}
+}
+function progressAll(){
+  var out=[];
+  try{
+    var legacy=readP(PKEY);
+    if(legacy){ localStorage.setItem(PKEY+':'+legacy.course+':'+Number(legacy.round), JSON.stringify(legacy)); }
+    localStorage.removeItem(PKEY);
+    for(var i=0;i<localStorage.length;i++){ var k=localStorage.key(i);
+      if(k&&k.indexOf(PKEY+':')===0){ var p=readP(k); if(p&&(p.submitted||p.A.some(function(a){return a==='O'||a==='X';}))) out.push(p); else if(!p) localStorage.removeItem(k), i--; } }
+  }catch(_e){}
+  return out.sort(function(a,b){ return (b.t||0)-(a.t||0); });
+}
+function savedProgress(c,r){ var all=progressAll(); if(c!=null) return all.filter(function(p){ return p.course===c&&Number(p.round)===Number(r); })[0]||null; return all[0]||null; }
+function clearProgress(c,r){ try{ localStorage.removeItem(pkeyOf(c!=null?c:(R&&R.course||course), r!=null?r:Number(R&&R.round||round))); }catch(_e){} }
+var PV=null;   // 이어 풀기 화면이 가리키는 칸
+async function openProgress(p){
   course=p.course; round=Number(p.round); ctab=p.course;
-  try{ await loadRound(course,round); }catch(e){ view='loadfail'; render(); return; }
+  try{ await loadRound(course,round); }catch(e){ view='loadfail'; render(); return false; }
   info=Object.assign({name:'',school:'',grade:''}, p.info||{});
   var n=R.jeongsi.items.length;
   A=p.A.slice(0,n); while(A.length<n) A.push('');
-  cur=Math.max(0,Math.min(Number(p.cur)||0,n-1)); view='exam'; render();
+  cur=Math.max(0,Math.min(Number(p.cur)||0,n-1)); T0=p.t0||Date.now(); AWAY=p.away||0;
+  return true;
 }
-function discardProgress(){ clearProgress(); boot(); }
-function resumeView(p){
+async function resumeProgress(){
+  var p=PV||savedProgress(); if(!p){ boot(); return; }
+  if(!await openProgress(p)) return;
+  view='exam'; render();
+}
+/* 제출했는데 저장이 확인 안 된 답안을 다시 보낸다 — 채점을 다시 하고(같은 답이라 같은 점수) 넘겨주는 화면으로 간다. */
+async function resendProgress(c,r){
+  var p=(c!=null)?savedProgress(c,r):(PV||savedProgress()); if(!p) { boot(); return; }
+  if(!await openProgress(p)) return;
+  doSubmit(p.meta||null);
+}
+function discardProgress(c,r){
+  var p=(c!=null)?savedProgress(c,r):PV; if(!p){ boot(); return; }
+  var done=p.A.filter(function(a){return a==='O'||a==='X';}).length;
+  var who=((p.info&&p.info.name)||'')+' · '+(COURSE[p.course]||p.course)+' '+Number(p.round)+'회';
+  if(!confirm(who+' 답안 '+done+'개'+(p.submitted?'(제출했지만 저장이 확인되지 않은 답안)':'')+'를 이 기기에서 지우고 처음부터 할까요?\n지운 답안은 되살릴 수 없습니다.')) return;
+  clearProgress(p.course,p.round); PV=null; boot();
+}
+function progressCard(p,primary){
   var done=p.A.filter(function(a){return a==='O'||a==='X';}).length;
   var tm=new Date(p.t||0), hm=(tm.getMonth()+1)+'/'+tm.getDate()+' '+('0'+tm.getHours()).slice(-2)+':'+('0'+tm.getMinutes()).slice(-2);
+  var head='<b>'+esc((p.info&&p.info.name)||'')+'</b> · '+esc(COURSE[p.course]||p.course)+' '+Number(p.round)+'회';
+  var cq='&#39;'+esc(p.course)+'&#39;,'+Number(p.round);   // onclick="…('ch1',3)" — 속성 안 따옴표는 문자 참조로
+  if(p.submitted) return '<div class="resumebox" role="region" aria-label="보내지 못한 답안"><h1 style="font-size:18px">제출했지만 저장이 확인되지 않았습니다</h1>'+
+    '<p class="lede" style="margin-bottom:12px">'+head+' · 응답 <b>'+done+'</b>/'+p.A.length+' · '+hm+' 제출. 답안은 이 기기에 남아 있습니다 — 다시 보내면 성적표에 들어갑니다.</p>'+
+    '<div class="btnrow" style="margin-top:0"><button class="ghost" onclick="discardProgress('+cq+')">버리기</button><button onclick="resendProgress('+cq+')">다시 보내기 →</button></div></div>';
   return '<div class="resumebox" role="region" aria-label="이어서 풀기"><h1 style="font-size:18px">풀던 시험이 있습니다</h1>'+
-    '<p class="lede" style="margin-bottom:12px"><b>'+esc((p.info&&p.info.name)||'')+'</b> · '+esc(COURSE[p.course]||p.course)+' '+Number(p.round)+'회 · 응답 <b>'+done+'</b>/'+p.A.length+' · '+hm+' 저장</p>'+
-    '<div class="btnrow" style="margin-top:0"><button class="ghost" onclick="discardProgress()">처음부터</button><button onclick="resumeProgress()">이어서 풀기 →</button></div></div>';
+    '<p class="lede" style="margin-bottom:12px">'+head+' · 응답 <b>'+done+'</b>/'+p.A.length+' · '+hm+' 저장</p>'+
+    '<div class="btnrow" style="margin-top:0"><button class="ghost" onclick="discardProgress('+cq+')">처음부터</button><button onclick="PV=savedProgress('+cq+');resumeProgress()">이어서 풀기 →</button></div></div>';
 }
-
+function resumeView(p){
+  var others=progressAll().filter(function(x){ return x.submitted && !(x.course===p.course&&Number(x.round)===Number(p.round)); });
+  return progressCard(p,true)+(others.length?'<p class="note" style="margin:0 14px 6px">보내지 못한 답안이 더 있습니다 · '+others.length+'건</p>'+others.map(function(x){ return progressCard(x,false); }).join(''):'');
+}
+/* 다른 회차 링크로 왔는데 보내지 못한 답안이 있다 — 먼저 보여 주고, 이 회차는 그다음에 시작한다. */
+function unsentView(list){
+  return '<div class="card" style="padding-bottom:4px"><h1>보내지 못한 답안이 있습니다</h1><p class="lede">이 기기에서 제출했는데 시트에 저장이 확인되지 않은 답안 '+list.length+'건입니다. 먼저 보내 주세요. 이 회차는 그다음에 시작하면 됩니다.</p></div>'+
+    list.map(function(x){ return progressCard(x,false); }).join('')+
+    '<div class="btnrow" style="margin:6px 14px 14px"><button class="ghost" onclick="skipUnsent()">나중에 · 이 회차 시작하기</button></div>';
+}
+var SKIP_UNSENT=false;
+function skipUnsent(){ SKIP_UNSENT=true; boot(); }
 async function loadJSON(file){ const r=await fetch(DATA_BASE+file,{cache:'no-store'}); if(!r.ok) throw new Error('load fail '+file); return await r.json(); }
 async function loadManifest(){ if(M) return M; M=await loadJSON('app_manifest.json'); return M; }
 async function loadRound(c,rd){ R=await loadJSON('round_'+c+'_'+pad2(rd)+'.json'); return R; }
@@ -1446,9 +1504,13 @@ function rpStudent(){
 async function boot(){
   const q=new URLSearchParams(location.search);
   const c=q.get('c')||q.get('course'); const r=q.get('r')||q.get('round');
-  /* 이 기기에서 풀던 시험(같은 회차 링크로 다시 왔거나, 회차 없이 열었을 때)이 있으면 먼저 묻는다. */
-  const pv=savedProgress();
-  if(pv && (!(c&&r) || (pv.course===c && Number(pv.round)===Number(r)))){ view='resume'; render(); return; }
+  /* 이 기기에서 풀던 시험(같은 회차 링크로 다시 왔거나, 회차 없이 열었을 때)이 있으면 먼저 묻는다.
+     다른 회차 링크로 왔는데 «보내지 못한 답안» 이 있으면 그것부터 보여 준다(회차마다 한 칸 · 점검 dt-student-5). */
+  const all=progressAll();
+  const pv=(c&&r)?all.filter(p=>p.course===c&&Number(p.round)===Number(r))[0]:all[0];
+  if(pv){ PV=pv; view='resume'; render(); return; }
+  const sent=all.filter(p=>p.submitted);
+  if(c && r && sent.length && !SKIP_UNSENT){ view='unsent'; render(); return; }
   if(c && r){ course=c; round=Number(r); ctab=c;
     try{ await loadRound(c,r); view='id'; }catch(e){ view='loadfail'; }
     render(); return;
@@ -1476,7 +1538,15 @@ function startExam(){
   const nm=$('#nm'),sc=$('#sc'),gr=$('#gr');
   info.name=nm?nm.value.trim():''; info.school=sc?sc.value.trim():''; info.grade=gr?gr.value.trim():'';
   if(!info.name||!info.school){ alert('이름과 학교를 입력하세요.'); return; }
-  A=new Array(R.jeongsi.items.length).fill(''); cur=0; view='exam'; saveProgress(); render();
+  A=new Array(R.jeongsi.items.length).fill(''); cur=0; T0=Date.now(); AWAY=0; view='exam'; saveProgress(); render();
+}
+document.addEventListener('visibilitychange',function(){ if(document.hidden&&view==='exam'){ AWAY++; saveProgress(); } });
+/* 응시정보 — 시작 시각 · 걸린 초 · 화면 이탈 · 한쪽 답 % (index.html attemptMeta 와 같은 이름). 서버 «응시정보» 칸에 들어간다. */
+function examMeta(){
+  var n=A.length,o=0,x=0; A.forEach(function(a){ if(a==='O') o++; else if(a==='X') x++; });
+  var m={v:1,n:n,o:o,x:x,one:n?Math.round(100*Math.max(o,x)/n):0};
+  if(T0){ m.t0=new Date(T0).toISOString(); m.secs=Math.max(0,Math.round((Date.now()-T0)/1000)); m.away=AWAY||0; }
+  return m;
 }
 /* 반 명단 드롭다운은 이름 칸 위에 있다. 학생키(학교-이름)가 «화학고/화학고등학교», «홍길동/홍 길동» 으로
    갈라지면 성적표·재시가 두 사람이 된다 — 명단에서 고르면 선생님이 적어 둔 이름·학교 그대로 들어간다.
@@ -1486,9 +1556,16 @@ function backToExam(i){ if(i!=null) cur=i; view='exam'; render(); }
 function submitExam(){
   const blanks=A.filter(a=>a!=='O'&&a!=='X').length;
   if(blanks>0){ if(!confirm(blanks+'개 문항이 미응답입니다. 오답 처리하고 제출할까요?')) return; }
+  doSubmit(null);
+}
+/* meta 를 주면(다시 보내기) 처음 제출 때 잰 것을 그대로 쓴다. 제출한 답안은 submitted 표지를 달아 회차 칸에 남긴다 —
+   저장이 확인되면 지운다. */
+function doSubmit(meta){
   const g=ChemEngine.gradeAttempt(A,R.jeongsi.items,R.scoring);
   const dx=ChemEngine.diagnose(g,{});
-  RESULT={g:g,dx:dx}; view='handoff'; render(); saveResult(g,dx); startHandoff();
+  meta=meta||examMeta();
+  saveProgress({submitted:true, meta:meta});
+  RESULT={g:g,dx:dx,meta:meta}; view='handoff'; render(); saveResult(g,dx); startHandoff();
 }
 
 /* ══════════════════════════════════════════════════════════════════════
@@ -1517,7 +1594,8 @@ function submitExam(){
    ⚠ 재시인 학생은 넘어가는 대신 **알림을 띄운다**(아래 retakeModal).
      복습하고 재시를 봐야 하는데, 5초 만에 지나가면 아무도 안 읽는다.
    ══════════════════════════════════════════════════════════════════════ */
-/* 점수는 늘 **소수 둘째 자리까지** 적는다(선생님 결정 2026-08-14).
+/* 점수는 **소수 한 자리까지, «.0» 이면 정수로** 적는다 — 성적표(report.html pt)와 같은 자(2026-12-10 점검 dt-report-7:
+   점수는 저장할 때 이미 소수 한 자리라 «61.70» 의 둘째 자리는 없는 자릿수였다). 예전 규칙은 둘째 자리까지(2026-08-14).
    그냥 빼서 붙이면 부동소수점 찌꺼기가 그대로 나간다 — 80-48.3 은
    자바스크립트에서 31.700000000000003 이고, 이 시험의 예순 가지 점수 가운데
    열셋이 그렇다.
@@ -1525,7 +1603,8 @@ function submitExam(){
    ⚠ 이 함수는 report.html 의 pt() 와 **글자 그대로 같다.** 학생은 이 화면
      다음에 바로 그 리포트를 보므로, 두 화면이 같은 점수를 다르게 적으면
      어느 쪽이 맞는지 알 수가 없다. tests/handoff.js 가 둘을 맞대어 본다. */
-function pt(n){ if(n==null||n==='') return n; var v=Number(n); return isFinite(v)?v.toFixed(2):n; }
+function pt(n){ if(n==null||n==='') return n; var v=Number(n); if(!isFinite(v)) return n;
+  var r=Math.round(v*10)/10; if(r===0) r=0; return (Math.round(r)===r)?String(r):r.toFixed(1); }
 
 var HOFF={t0:0, done:false, timer:null, raf:null, gone:false};
 var HOFF_MS=5000;                      // 셈이 도는 시간(선생님이 말씀하신 «5초»)
@@ -1591,10 +1670,15 @@ function handoffStep(){
     return;
   }
   if(SAVE_STATE==='fail'){
+    /* «바로 리포트 보기» 는 눌러도 이 문구로 돌아올 뿐이라 숨긴다(죽은 단추). 답이 기기에 남아 있다는 것과
+       저절로 다시 보낸다는 것을 적고, 마지막 안전망(답안 복사)을 둔다. */
     el.innerHTML='<b style="color:var(--x)">결과 저장이 확인되지 않았습니다.</b><br>'
       +'<span class="muted">지금 넘어가면 이번 회차가 리포트에 없을 수 있습니다.</span>'+failNote()+'<br>'
+      +'<span class="muted" style="font-size:12.5px">답안은 이 기기에 14일 남아 있고, '+(RETRY.n<RETRY_MS.length?'잠시 뒤와 다시 연결될 때 저절로 다시 보냅니다. ':'다시 연결되면 저절로 다시 보냅니다. ')+'이 링크를 다시 열어도 먼저 보내 드립니다.</span><br>'
       +'<button class="ghost" style="margin-top:9px;padding:8px 14px;font-size:13px" '
-      +'onclick="saveResult(RESULT.g,RESULT.dx)">다시 보내기</button>';
+      +'onclick="saveResult(RESULT.g,RESULT.dx)">다시 보내기</button> '
+      +'<button class="ghost" style="margin-top:9px;padding:8px 14px;font-size:13px" onclick="copyAnswers(this)">답안 복사해서 선생님께 보내기</button>';
+    var sk2=document.querySelector('.hoff .skip'); if(sk2) sk2.style.display='none';
     return;
   }
   if(!HOFF.done){ el.textContent='채점 결과를 정리하는 중…'; return; }
@@ -1706,6 +1790,8 @@ async function saveResult(g,dx){
          (already_taken). 선생님 채점 앱(표지 없음)의 정정 덮어쓰기는 그대로다. */
       src:'online',
       answers:(A||[]).map(a=>a==='O'?'O':a==='X'?'X':'.').join('') };
+    /* 응시정보(걸린 초·화면 이탈·한쪽 답 %) · ms 는 서버 «걸린시간» 칸 — 선생님 결정(2026-12-10): 막기 전에 먼저 적는다. */
+    var _m=(RESULT&&RESULT.meta)||null; if(_m){ payload.meta=_m; if(_m.secs!=null) payload.ms=_m.secs*1000; }
     var _pr=await fetch(SAVE_URL,{method:'POST',body:JSON.stringify(payload)});
     var _pj=null;
     try{ _pj=await _pr.json(); if(_pj&&_pj.reportLink){ SERVER_LINK=_pj.reportLink; if(view==='report'||view==='done') render(); } }catch(_e){}  // 같은 학생 연결 시 정규 코드 링크
@@ -1714,7 +1800,7 @@ async function saveResult(g,dx){
     if(_pj && _pj.ok===false && /^(already_taken|attempt_regress|already_passed)$/.test(String(_pj.error||''))){
       SAVE_STATE='refused'; SAVE_REASON=String(_pj.error); SAVE_NOTE=String(_pj.msg||'');
       console.warn('[Chemistreal] 저장 거부:',_pj.error,_pj.msg);
-      clearProgress(); updateSaveLine(); return;
+      clearProgress(); retryStop(); updateSaveLine(); return;
     }
     /* 실패 까닭을 화면에 작게 남긴다. 예전에는 «저장이 확인되지 않았습니다» 만 떠서 학생 화면을 받아도
        서버가 무엇 때문에 못 받았는지 알 수 없었다(2026-10-31 · 한 주 동안 저장 고장). */
@@ -1724,16 +1810,33 @@ async function saveResult(g,dx){
     try{
       // 서버가 반환한 정규 링크의 코드로 확인(같은 학생 연결·통합 후에도 정확). 없으면 기존 토큰으로.
       var _vp=(SERVER_LINK&&SERVER_LINK.indexOf('student=')>=0)?SERVER_LINK.split('student=')[1]:encodeURIComponent(payload.studentKey+'-'+tokenFor(payload.studentKey));
-      var vr=await fetch(SAVE_URL+'?student='+_vp+'&t='+Date.now(),{cache:'no-store'});
+      var vr=await fetch(SAVE_URL+'?student='+_vp+'&peek=1&t='+Date.now(),{cache:'no-store'});   // peek=1: 저장 확인은 «성적표 열람» 이 아니다(점검 dt-student-9)
       var vj=await vr.json();
       // 이 회차·이 답안이 실제로 저장됐는지까지 확인(같은 회차 옛 기록만 있어도 통과 처리되는 오탐 방지)
       saved=!!(vj&&vj.rows&&vj.rows.some(function(r){return String(r.course)===String(R.course)&&String(r.round)===String(R.round)&&String(r.answers||'')===payload.answers;}));
     }catch(_e){ saved=false; if(!SAVE_NOTE) SAVE_NOTE='확인 조회 실패: '+String((_e&&_e.message)||_e).slice(0,120); }
     if(!saved && !SAVE_NOTE) SAVE_NOTE='서버는 받았다고 했지만 확인 조회에서 이 답안을 찾지 못함';
     SAVE_STATE=saved?'ok':'fail';
-    if(saved) clearProgress();          // 저장이 확인됐다 — 이어서 풀 것이 없다
+    if(saved){ clearProgress(); retryStop(); }          // 저장이 확인됐다 — 이어서 풀 것이 없다
   }catch(e){ SAVE_STATE='fail'; SAVE_NOTE='보내기 실패(네트워크): '+String((e&&e.message)||e).slice(0,120); }
+  if(SAVE_STATE==='fail') retryLater();
   updateSaveLine();
+}
+/* 저장이 확인 안 되면 10초 · 30초 · 60초 뒤와 다시 연결될 때 저절로 다시 보낸다(점검 dt-student-5). 예전에는 학생이
+   «다시 보내기» 를 눌러야만 했고, 안 누르고 창을 닫으면 그대로 끝이었다. 같은 답이라 서버는 멱등이다. */
+var RETRY={timer:null,n:0}, RETRY_MS=[10000,30000,60000];
+function retryStop(){ if(RETRY.timer) clearTimeout(RETRY.timer); RETRY={timer:null,n:0}; }
+function retryLater(){
+  if(RETRY.timer||RETRY.n>=RETRY_MS.length||!RESULT) return;
+  RETRY.timer=setTimeout(function(){ RETRY.timer=null; if(SAVE_STATE==='fail'&&RESULT) saveResult(RESULT.g,RESULT.dx); }, RETRY_MS[RETRY.n++]);
+}
+window.addEventListener('online',function(){ if(SAVE_STATE==='fail'&&RESULT){ if(RETRY.timer) clearTimeout(RETRY.timer); RETRY.timer=null; saveResult(RESULT.g,RESULT.dx); } });
+/* 마지막 안전망 — 이름 · 회차 · 60글자 답안을 한 줄로 복사해 선생님께 보낸다. 선생님은 채점 앱에 그대로 옮겨 넣는다. */
+function copyAnswers(btn){
+  var line='[DT 답안] '+(info.name||'')+' · '+(info.school||'')+' · '+(COURSE[R&&R.course]||'')+' '+(R?R.round:'')+'회 · '+(A||[]).map(function(a){return a==='O'?'O':a==='X'?'X':'.';}).join('');
+  function done(){ if(btn){ btn.textContent='✓ 복사됨 · 선생님께 보내 주세요'; } }
+  try{ navigator.clipboard.writeText(line).then(done,function(){ window.prompt('아래 줄을 복사해 선생님께 보내 주세요:',line); }); }
+  catch(_e){ try{ window.prompt('아래 줄을 복사해 선생님께 보내 주세요:',line); }catch(__e){} }
 }
 function failNote(){ return SAVE_NOTE?'<br><span class="muted" style="font-size:12px">'+esc(SAVE_NOTE)+'</span>':''; }
 function updateSaveLine(){ const el=$('#saveLine'); if(el) el.innerHTML=saveLineHTML();
@@ -1752,7 +1855,8 @@ function render(){
   let h='';
   if(view==='boot'){ h='<div class="card"><h1>불러오는 중…</h1></div>'; }
   else if(view==='loadfail'){ h='<div class="card"><h1>시험을 불러오지 못했습니다</h1><p class="lede">회차 데이터를 찾지 못했습니다. 링크를 확인하거나 아래에서 회차를 선택하세요.</p><div class="btnrow"><button onclick="course=null;round=null;loadManifest().then(()=>{view=\u0027select\u0027;render()})">회차 선택</button></div></div>'; }
-  else if(view==='resume'){ var _p=savedProgress(); if(!_p){ view='select'; return boot(); } h=resumeView(_p); }
+  else if(view==='resume'){ var _p=PV||savedProgress(); if(!_p){ view='select'; return boot(); } h=resumeView(_p); }
+  else if(view==='unsent'){ var _l=progressAll().filter(function(p){ return p.submitted; }); if(!_l.length){ SKIP_UNSENT=true; return boot(); } h=unsentView(_l); }
   else if(view==='select'){ h=selectView(); }
   else if(view==='id'){ h=idView(); }
   else if(view==='exam'){ h=examView(); }

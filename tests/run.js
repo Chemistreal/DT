@@ -3607,7 +3607,8 @@ async function assertNoOverflow(page, label) {
       await page.goto(URL); await waitView(page, 'retakepassed');
       const txt = await page.evaluate(() => document.body.innerText);
       assert(/이미 통과한 회차/.test(txt), '이미 통과했다는 말이 없다');
-      assert(/90\.00/.test(txt), '통과 점수가 소수 둘째 자리로 안 적혔다');
+      /* 점수 표기는 성적표와 같은 자 — 소수 한 자리, .0 이면 정수(2026-12-10 · 예전엔 90.00) */
+      assert(/\b90점 통과/.test(txt.replace(/\s+/g, ' ').replace(/90\s*점/, '90점')) && !/90\.00/.test(txt), '통과 점수가 성적표와 같은 꼴(90)로 안 적혔다');
       const href = await page.$eval('a[href*="report.html"]', a => a.getAttribute('href'));
       assert(href === LINK, '성적표로 돌아가는 링크가 시트의 링크가 아니다: ' + href);
       assert(!(await page.$('.gate')), '통과했는데 게이트를 세웠다');
@@ -4954,7 +4955,8 @@ async function assertNoOverflow(page, label) {
       assert(st.view === 'exam' && st.n === 5 && st.cur === 5 && st.name === '가상이어' && st.c === 'ch1s' && st.r === 2, '답이 안 돌아왔다: ' + JSON.stringify(st));
       await page.evaluate(() => { A = R.jeongsi.items.map(x => x.a); submitExam(); });
       await page.waitForFunction(() => SAVE_STATE === 'ok', null, { timeout: 10000 });
-      assert(await page.evaluate(() => localStorage.getItem('dt_exam_progress_v1') === null), '저장이 확인됐는데 이어서 풀기 기록이 남았다');
+      /* 회차마다 한 칸(dt_exam_progress_v1:과목:회차 · 점검 dt-student-5) */
+      assert(await page.evaluate(() => localStorage.getItem('dt_exam_progress_v1:ch1s:2') === null && localStorage.getItem('dt_exam_progress_v1') === null), '저장이 확인됐는데 이어서 풀기 기록이 남았다');
     });
 
     /* 4. 같은 회차를 다른 답으로 다시 풀었다 — 서버가 already_taken. 사유와 성적표 링크, «다시 보내기» 없음. */

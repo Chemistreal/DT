@@ -4,7 +4,8 @@
 <script>
 /* 점수는 늘 소수 둘째 자리까지(셋째 자리에서 반올림). 그냥 붙이면
    0.29999999999999716 같은 부동소수점 찌꺼기가 그대로 화면에 나간다. */
-function pt(n){ if(n==null||n==='') return n; var v=Number(n); return isFinite(v)?v.toFixed(2):n; }
+function pt(n){ if(n==null||n==='') return n; var v=Number(n); if(!isFinite(v)) return n;
+  var r=Math.round(v*10)/10; if(r===0) r=0; return (Math.round(r)===r)?String(r):r.toFixed(1); }
 try{if(localStorage.getItem('dt_admgate')!=='ok')document.documentElement.classList.add('adm-gating');}catch(e){document.documentElement.classList.add('adm-gating');}</script>
 <style>html.adm-gating body{visibility:hidden}</style>
 <title>Chemistreal · 채점과 진단</title>

@@ -116,7 +116,8 @@ async function takeExam(p, port, how) {
    그대로** 맞대어 본다(final.html·final-submit.html 이 겪은 것과 같은 병). */
 function grabPt(file) {
   const src = fs.readFileSync(path.join(ROOT, file), 'utf8');
-  const m = src.match(/function pt\(n\)\{[^\n]*\}/);
+  /* 한 줄이든 두 줄이든 «function pt(n){ … }» 를 통째로(report.html 은 2026-12-10 부터 두 줄이다). */
+  const m = src.match(/function pt\(n\)\{[^\n]*(?:\n  [^\n]*)*?\}(?=\s*\n)/);
   return m ? m[0] : null;
 }
 
@@ -163,7 +164,8 @@ function grabPt(file) {
     /* ⚠ **리포트와 같은 숫자여야 한다.** 점수는 문항당 1.6667점이라 대개
        소수가 나온다. 리포트는 pt() 로 늘 소수 둘째 자리까지 적는다(85 →
        85.00). 여기만 «85» 라 하면 학생은 둘 중 뭐가 맞는지 모른다. */
-    chk('소수 둘째 자리까지 적는다', /^\d+\.\d{2}$/.test(end.trim()), end.trim());
+    /* 2026-12-10 부터 성적표와 같이 소수 한 자리, «.0» 이면 정수(점검 dt-report-7). */
+    chk('소수 한 자리까지 적는다(정수면 정수)', /^\d+(\.\d)?$/.test(end.trim()), end.trim());
     /* ⚠ 자릿수를 늘리면 **원 밖으로 넘친다.** 「100.00점」 은 일곱 글자다 —
        처음 그린 52px 로는 링을 뚫고 나가 「점」 이 아래로 밀렸다. 눈으로
        «괜찮아 보인다» 로 끝내지 않고, 글자 상자가 원 안에 드는지 잰다. */
@@ -227,7 +229,7 @@ function grabPt(file) {
     /* 80 - 48.3 은 자바스크립트에서 31.700000000000003 이다. 이 시험의 예순
        가지 점수 가운데 열셋이 그렇다. 그대로 보이면 «이게 뭐지» 가 된다.
        선생님 결정(2026-08-14) — **소수 둘째 자리까지만.** */
-    chk('남은 점수도 소수 둘째 자리까지', /^\d+\.\d{2}$/.test(left || ''), left || '');
+    chk('남은 점수도 소수 한 자리까지', /^\d+(\.\d)?$/.test(left || ''), left || '');
     /* 이 화면에 뜨는 점수는 **전부** 그 규칙을 따라야 한다. 하나라도 새면
        학생이 보는 숫자가 두 가지가 된다. */
     const raw = (m.t.match(/\d+\.\d{3,}/g) || []);
@@ -290,6 +292,73 @@ function grabPt(file) {
     chk('저장이 확인 안 됐다고 말한다', /확인되지 않았습니다/.test(st.said));
     chk('없는 것처럼 조용히 넘기지 않는다', /리포트에 없을 수 있습니다/.test(st.said));
     chk('다시 보낼 자리를 준다', st.retry === true);
+    await ctx.close();
+  }
+
+  /* ── ⑤ 저장이 확인 안 된 답안은 회차마다 남고, 다른 회차 링크로 와도 먼저 보낸다 (점검 dt-student-5) ──
+     보관 칸이 하나라 다음 주 회차를 시작하면 앞 회차 답안이 덮어써졌다. 실패 화면은 저절로 다시 보내지 않았고,
+     «바로 리포트 보기» 는 눌러도 같은 실패 문구로 돌아왔다(죽은 단추). */
+  console.log('\n── 보내지 못한 답안 ──');
+  {
+    const ctx = await browser.newContext();
+    let dead = true, posts = 0, saved = null;
+    await ctx.route('**://script.google*.com/**', async r => {
+      const req = r.request();
+      if (req.method() === 'POST') {
+        posts++;
+        if (dead) return r.abort();
+        saved = JSON.parse(req.postData() || '{}');
+        return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) });
+      }
+      const rows = saved ? [{ course: saved.course, round: saved.round, attempt: '첫 응시', answers: saved.answers }] : [];
+      return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, rows }) });
+    });
+    const p = await ctx.newPage();
+    const dialogs = []; p.on('dialog', d => { dialogs.push(d.message()); d.dismiss(); });
+    await takeExam(p, port, 'pass');
+    await p.waitForFunction(() => SAVE_STATE === 'fail', null, { timeout: 20000 });
+    await p.waitForTimeout(5600);
+    const st = await p.evaluate(() => ({
+      skip: getComputedStyle(document.querySelector('.hoff .skip')).display,
+      said: (document.getElementById('hoffStep') || {}).textContent || '',
+      key: localStorage.getItem('dt_exam_progress_v1:ch1:1'), posts: 0,
+    }));
+    chk('실패하면 «바로 리포트 보기»(죽은 단추)를 숨긴다', st.skip === 'none', st.skip);
+    chk('답안이 기기에 남아 있다고 말한다 · 답안 복사 단추', /14일 남아 있고/.test(st.said) && /답안 복사/.test(st.said));
+    const kp = JSON.parse(st.key || 'null');
+    chk('회차 칸(dt_exam_progress_v1:ch1:1)에 «제출함» 표지와 응시정보', !!kp && kp.submitted === true && kp.meta && typeof kp.meta.secs === 'number', st.key ? st.key.slice(0, 80) : '없음');
+    /* 다른 회차 링크로 온다 — 시작 전에 보내지 못한 답안부터 */
+    await p.goto(`http://127.0.0.1:${port}/exam.html?c=ch1&r=2`, { waitUntil: 'load' });
+    await p.waitForFunction(() => typeof view !== 'undefined' && view === 'unsent', null, { timeout: 15000 }).catch(() => {});
+    const t2 = await p.evaluate(() => ({ v: view, txt: document.body.innerText }));
+    chk('다른 회차 링크로 와도 «보내지 못한 답안» 이 먼저', t2.v === 'unsent' && /보내지 못한 답안/.test(t2.txt) && /제출했지만 저장이 확인되지 않았습니다/.test(t2.txt), t2.v);
+    /* «버리기» 는 확인을 받는다(취소하면 그대로) */
+    await p.click('.resumebox button.ghost');
+    chk('«버리기» 는 이름·회차를 적은 확인을 받는다', dialogs.some(m => /넘김점검/.test(m) && /1회/.test(m) && /되살릴 수 없습니다/.test(m)) && !!(await p.evaluate(() => localStorage.getItem('dt_exam_progress_v1:ch1:1'))), dialogs[0] || '확인 없음');
+    dead = false;
+    const before = posts;
+    await p.click('.resumebox button:not(.ghost)');
+    await p.waitForFunction(() => SAVE_STATE === 'ok', null, { timeout: 20000 }).catch(() => {});
+    const t3 = await p.evaluate(() => ({ st: SAVE_STATE, key: localStorage.getItem('dt_exam_progress_v1:ch1:1') }));
+    chk('다시 보내면 저장되고 그 칸을 지운다', t3.st === 'ok' && t3.key === null && posts > before && saved && saved.round === 1, JSON.stringify(t3));
+    chk('다시 보낸 것도 응시정보(처음 제출 때 잰 걸린 초)를 싣는다', saved && saved.meta && saved.meta.secs === kp.meta.secs && saved.ms === kp.meta.secs * 1000, JSON.stringify(saved && saved.meta));
+    await ctx.close();
+  }
+  /* ── ⑥ 실패하면 저절로 다시 보낸다 ── */
+  {
+    const ctx = await browser.newContext();
+    let n = 0;
+    await ctx.route('**://script.google*.com/**', r => {
+      if (r.request().method() === 'POST') { n++; return n === 1 ? r.abort() : r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) }); }
+      return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, rows: n >= 2 ? [{ course: 'ch1', round: 1, attempt: '첫 응시', answers: '__A__' }] : [] }) });
+    });
+    const p = await ctx.newPage();
+    await p.addInitScript(() => { const st = window.setTimeout; window.setTimeout = (f, ms, ...a) => st(f, ms >= 10000 ? 300 : ms, ...a); });   // 10초 기다림을 줄여 잰다
+    await takeExam(p, port, 'pass');
+    await p.waitForFunction(() => SAVE_STATE === 'fail', null, { timeout: 15000 }).catch(() => {});
+    await p.waitForFunction(() => typeof RETRY !== 'undefined' && RETRY.n >= 1, null, { timeout: 15000 }).catch(() => {});
+    await p.waitForTimeout(1500);
+    chk('실패하면 잠시 뒤 저절로 다시 보낸다', n >= 2, n + '번 보냄');
     await ctx.close();
   }
 
