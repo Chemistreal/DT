@@ -2018,6 +2018,34 @@ async function assertNoOverflow(page, label) {
     await assertNoOverflow(page, 'report-folds');
   });
 
+  /* 2026-12-10 점검 dt-report-12 — 회차 카드가 div+onclick 이라 키보드·읽기 도구로 안 열렸고, 금빛 바탕 위 금색 작은 글씨가
+     4.44:1 로 본문 기준(4.5)에 조금 모자랐고, 이름표 없는 그림이 있었다. 화면에 그린 것을 그대로 잰다(데모 학생). */
+  await test('report · 접근성 — 회차 카드는 단추로 열린다 · 작은 안내 글씨 대비 4.5 · 그림마다 이름표', async page => {
+    await page.goto(BASE + 'report.html'); await page.waitForSelector('.card.rounds', { timeout: 20000 }); await page.waitForTimeout(800);
+    const r = await page.evaluate(() => {
+      const lum = c => { const a = c.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2]; };
+      const rgb = s => { const m = /rgba?\(([^)]+)\)/.exec(s || ''); if (!m) return null; const a = m[1].split(/[,\s/]+/).map(Number); return (a.length > 3 && a[3] === 0) ? null : a.slice(0, 3); };
+      const bgOf = el => { for (let e = el; e; e = e.parentElement) { const c = rgb(getComputedStyle(e).backgroundColor); if (c) return c; } return [255, 255, 255]; };
+      const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+      const low = [].slice.call(document.querySelectorAll('#app .tlab, #app .dxarc-h, #app .adot, #app .pqlead b, #app .gmuted, #app .rc-mislab'))
+        .filter(e => e.getBoundingClientRect().width > 0)
+        .map(e => ({ t: e.className + ' «' + e.textContent.trim().slice(0, 12) + '»', r: ratio(rgb(getComputedStyle(e).color), bgOf(e)) }))
+        .filter(x => x.r < 4.5);
+      const svgs = [].slice.call(document.querySelectorAll('#app svg')).filter(x => !(x.getAttribute('aria-hidden') === 'true' || (x.getAttribute('role') === 'img' && x.getAttribute('aria-label'))) && !x.closest('[aria-hidden="true"]'));
+      const cards = document.querySelectorAll('.card.rounds .rcard').length, btns = document.querySelectorAll('.card.rounds .rcard button.rc-open').length;
+      return { low: low.map(x => x.t + ' ' + x.r.toFixed(2)), svgs: svgs.map(x => (x.getAttribute('viewBox') || '') + ' ' + (x.parentElement.className || '')), cards, btns };
+    });
+    assert(r.cards > 0 && r.cards === r.btns, '회차 카드마다 «자세히» 단추가 없다: ' + r.cards + ' / ' + r.btns);
+    assert(r.low.length === 0, '안내 글씨 대비가 4.5 아래다: ' + r.low.slice(0, 4).join(' | '));
+    assert(r.svgs.length === 0, '이름표 없는 그림: ' + r.svgs.slice(0, 3).join(' | '));
+    /* 키보드만으로 연다 · 읽기 도구가 열림을 안다 */
+    await page.focus('.card.rounds button.rc-open'); await page.keyboard.press('Enter');
+    await page.waitForSelector('.rc-expand.open', { timeout: 10000 });
+    assert(await page.$eval('.card.rounds button.rc-open', b => b.getAttribute('aria-expanded')) === 'true', '열었는데 aria-expanded 가 true 가 아니다');
+    await page.keyboard.press('Enter'); await page.waitForTimeout(200);
+    assert(!(await page.$('.rc-expand.open')), '다시 누르면 닫혀야 한다');
+  });
+
   /* 2026-12-10 — 점수는 저장할 때 이미 소수 한 자리로 반올림된다(37/60 = 61.67 → 61.7). 둘째 자리(«61.70»)는
      없는 자릿수였다. 한 자리, «.0» 이면 정수. 점수 옆에는 맞은 문항 수, «통과선까지 3.3점» 은 «통과까지 2문항». */
   await test('report · 점수는 소수 한 자리(.0 이면 정수) · 맞은 문항 수 · 통과까지 N문항', async page => {
