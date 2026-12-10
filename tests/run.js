@@ -1148,7 +1148,9 @@ async function assertNoOverflow(page, label) {
     assert(bad.length === 0, bad.slice(0, 4).join(' / '));
     /* 이미 치른 회차가 있는 과목은 켜지 않았다 — 같은 입력이면 예전과 같은 재시(서명 대조·종이 채점) */
     const src = fs.readFileSync(path.join(ROOT, 'chemengine.js'), 'utf8');
-    assert(/var REEXP_FROM = \{ ch1s: 1 \};/.test(src), 'REEXP_FROM 이 바뀌었다 — 이미 치른 회차의 재재시 서명이 갈리지 않는지 먼저 확인할 것');
+    /* 2026-12-10: 백업 605건에 화학Ⅰ 12회 · 화학Ⅱ 17회 · 일반화학 8회 이상의 행이 하나도 없음을 확인하고 LVL_FROM 과 같은 회차부터 켰다(점검 dt-content-9).
+       다시 바꿀 때도 «그 회차부터 아직 아무도 재재시를 안 봤는가» 를 먼저 확인한다. */
+    assert(/var REEXP_FROM = \{ ch1: 12, ch1s: 1, ch2: 17, gc: 8 \};/.test(src), 'REEXP_FROM 이 바뀌었다 — 이미 치른 회차의 재재시 서명이 갈리지 않는지 먼저 확인할 것');
   });
 
   /* 오답 뒤에 읽는 해설이 개념 이름만 던지면 도움이 안 된다. 고쳐 놓은 것이
@@ -3429,6 +3431,8 @@ async function assertNoOverflow(page, label) {
       assert(chk.bad.length === 0, 'form 이 남았는데 재시 문장을 그대로 다시 낸 자리: ' + chk.bad.join(','));
       assert(chk.same < sig2.length / 4, '재재시가 재시 문장을 ' + chk.same + '/' + sig2.length + ' 그대로 다시 낸다');
       assert(/일부는 겹칠 수 있습니다/.test(chk.txt) && !/다른 문장으로 나옵니다/.test(chk.txt), '재시 문항을 못 확보했는데 «다른 문장으로 나옵니다» 를 약속한다');
+      /* 같은 기기로 다시 들어오면 이제 «풀던 재시 · 이어서 풀기» 를 먼저 묻는다(점검 dt-student-2) — 여기서는 기기 기록 없이 들어온 판을 본다. */
+      await page.evaluate(() => { S.view = 'done'; localStorage.clear(); });   // pagehide 가 재시 화면을 다시 적지 않게 화면부터 떠난다
       await mockRows(page, () => [FIRST, OLD]);
       await page.goto(URL); await waitView(page, 'gate');
       await page.evaluate(() => { S.gate.gates.forEach(g => { g._unlocked = true; }); render(); });
@@ -3447,7 +3451,8 @@ async function assertNoOverflow(page, label) {
     const mockRowsPost = (page, rowsFn, posted) => page.route('**/script.google.com/**', route => {
       const req = route.request();
       if (req.method() === 'POST') { try { posted.push(JSON.parse(req.postData() || '{}')); } catch (e) {} return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, updated: false, reportLink: LINK }) }); }
-      if (req.url().includes('student=')) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, student: KEY, rows: rowsFn(), excluded: [], cumulative: null, rank: null, cohort: null }) });
+      /* 저장 뒤 확인 조회(peek=1)는 방금 보낸 행을 돌려준다 — 진짜 시트처럼. 안 그러면 «저장 확인 안 됨» 으로 자동 재전송이 돈다. */
+      if (req.url().includes('student=')) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, student: KEY, rows: rowsFn().concat(req.url().includes('peek=1') ? posted : []), excluded: [], cumulative: null, rank: null, cohort: null }) });
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) });
     });
     const waitPosts = (page, posted, n) => (async () => { for (let i = 0; i < 100 && posted.length < n; i++) await page.waitForTimeout(100); })();
@@ -4364,13 +4369,15 @@ async function assertNoOverflow(page, label) {
     ROWS2.push(mk(K2, 'ch1s', 1, '첫 응시', S1.jeongsi.items.map((x, i) => i).filter(i => i % 3 === 0), '2026-09-07T01:00:00Z'));
     const its2 = {}; for (let r = 1; r <= 6; r++) its2['ch1#' + r] = RF('ch1', r).jeongsi.items;
     const CO2 = CE.carryOver(ROWS2, its2, LINK);
-    const engineRetake = withCarry => {
+    /* bal: 정답 O/X 반반(2026-12-10) — 앱 안 흐름은 첫 응시가 «지금» 이라 ChemEngine.balanceOn(지금) 을 따른다.
+       재시 링크는 그 행의 날짜(이 픽스처는 옛 날짜 → 꺼짐)를 따른다. */
+    const engineRetake = (withCarry, bal) => {
       const items = S1.jeongsi.items, first = ROWS2[ROWS2.length - 1];
       const g = CE.gradeAttempt(first.answers.split(''), items, S1.scoring), dx = CE.diagnose(g, BANK), seen = {}, ws = {};
       items.forEach(x => { seen[CE.norm(x.s)] = 1; }); g.perItem.forEach((p, i) => { if (!p.ok) ws[CE.norm(items[i].s)] = 1; });
       if (withCarry) { Object.keys(CO2.seen).forEach(k => { seen[k] = 1; }); Object.keys(CO2.wrongStmts).forEach(k => { ws[k] = 1; }); }
-      const gate = CE.buildGate(dx.wrongConcepts, BANK, seen);
-      const rt = CE.buildRetake(2, S1.retakeC, dx.wrongConcepts.map(w => w.c).filter(Boolean), BANK, seen, ws, CE.lvlOn('ch1s', 1) ? items : false);
+      const gate = CE.buildGate(dx.wrongConcepts, BANK, seen, { balance: !!bal });
+      const rt = CE.buildRetake(2, S1.retakeC, dx.wrongConcepts.map(w => w.c).filter(Boolean), BANK, seen, ws, CE.lvlOn('ch1s', 1) ? items : false, { balance: !!bal, review: [] });
       return { gate: gate.gates.map(x => x.checks.map(c => c.s)), retake: rt.items.map(x => (x.c || '') + '|' + x.s + '=' + x.a) };
     };
     const hits = st => ({ seen: st.filter(s => CO2.seen[CE.norm(s)]).length, wrong: st.filter(s => CO2.wrongStmts[CE.norm(s)]).length });
@@ -4429,10 +4436,11 @@ async function assertNoOverflow(page, label) {
         return page.evaluate(() => { const gate = S.gate.gates.map(g => g.checks.map(c => c.s)); startRetake(); return { gate, retake: S.keyItems.map(x => (x.c || '') + '|' + x.s + '=' + x.a) }; });
       };
       const a = await inApp();
-      assert(same(a, engineRetake(true)), '앱 안 흐름의 게이트·재시가 재시 링크(화학1 문장 더함)와 다르다');
+      const NOWBAL = CE.balanceOn(new Date());
+      assert(same(a, engineRetake(true, NOWBAL)), '앱 안 흐름의 게이트·재시가 재시 링크(화학1 문장 더함)와 다르다');
       fail = true;
       const b = await inApp();
-      assert(same(b, engineRetake(false)), '학생 기록을 못 받았는데 지금과 다른 재시가 나왔다');
+      assert(same(b, engineRetake(false, NOWBAL)), '학생 기록을 못 받았는데 지금과 다른 재시가 나왔다');
     }, { adminGate: true });
 
     /* ── (iii) 한 과목 학생은 글자까지 그대로 ── */
@@ -4799,7 +4807,8 @@ async function assertNoOverflow(page, label) {
     const mockStudent = (page, posts) => page.route('**/script.google.com/**', route => {
       const req = route.request(), u = req.url();
       if (req.method() === 'POST') { try { posts && posts.push(JSON.parse(req.postData() || '{}')); } catch (e) {} return J(route, { ok: true, updated: false, reportLink: LINK }); }
-      if (u.includes('student=')) return J(route, { ok: true, student: 'x', rows: [FIRST], excluded: [], cumulative: null, rank: null, cohort: null });
+      /* 저장 확인 조회(peek=1)는 방금 보낸 행까지 돌려준다 — 이제 «저장됨» 은 다시 읽어 본 뒤에만 뜬다(점검 dt-student-1). */
+      if (u.includes('student=')) return J(route, { ok: true, student: 'x', rows: [FIRST].concat(u.includes('peek=1') ? (posts || []) : []), excluded: [], cumulative: null, rank: null, cohort: null });
       return J(route, { ok: true, rows: [] });
     });
     await test('ch1s · 학생 재시 화면: 선생님 단추·단계가 없고 O/X 큰 단추 · 재시 차수와 남은 개념', async page => {

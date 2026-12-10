@@ -298,8 +298,9 @@ function blank(){return {view:'select',name:'',school:'',grade:'',isTest:false,r
   attemptNo:1,attempts:[],keyItems:[],answers:[],cur:0,graded:null,dx:null,gate:null,seen:{},wrongStmts:{}};}
 
 // ---------- 데이터 로더 (fetch → 실패 시 EMBED 폴백) ----------
+/* cache:'no-cache' — 바뀌었을 때만 다시 받는다(예전 'no-store' 는 4.6MB 문장 은행을 재시 링크를 열 때마다 새로 받았다 · 점검 dt-student-6). */
 async function loadJSON(file,embed){
-  try{const r=await fetch(DATA_BASE+file,{cache:'no-store'}); if(r.ok) return await r.json();}catch(e){}
+  try{const r=await fetch(DATA_BASE+file,{cache:'no-cache'}); if(r.ok) return await r.json();}catch(e){}
   return embed!==undefined?embed:null;
 }
 async function loadManifest(){ MANIFEST=await loadJSON('app_manifest.json',EMBED.manifest); }
@@ -369,13 +370,19 @@ async function enterRetake(key,course,round){
        var j=await resp.json(); if(j&&Array.isArray(j.rows)) rows=j.rows; else throw new Error('응답에 rows 없음'); }
   catch(e){ console.warn('[Chemistreal] 응시 기록 조회 실패(서버·네트워크):',e); }
   if(!rows){ S={view:'retakebusy',_retakeArgs:[key,course,round]}; render(); return; }   // 못 물어본 것 ≠ 없는 것
+  /* 이 기기에서 제출했는데 저장이 확인 안 된 재시 결과가 있으면 게이트보다 먼저 보낸다(점검 dt-student-1).
+     그 사이 시트에 들어갔으면(같은 시도·같은 답안) 조용히 지운다. */
+  var pend=unsentAll().filter(function(x){ return String(x.code)===String(key)&&x.p.course===course&&Number(x.p.round)===Number(round); });
+  var still=pend.filter(function(x){ return !rows.some(function(r){ return r.course===x.p.course&&Number(r.round)===Number(x.p.round)&&attOrd(r.attempt)===attOrd(x.p.attempt)&&String(r.answers||'')===String(x.p.answers)&&!!r.isTest===!!x.p.isTest; }); });
+  pend.forEach(function(x){ if(still.indexOf(x)<0) unsentDrop(x.p); });
+  if(still.length){ S={view:'unsent',_retakeArgs:[key,course,round],_unsent:still[still.length-1]}; render(); return; }
   var mrec=(MANIFEST.rounds||[]).find(function(m){return m.course===course && Number(m.round)===Number(round);});
   var rd=mrec?await loadRound(mrec.data):null;
   var cr=rows.filter(function(r){return r.course===course && Number(r.round)===Number(round);});
   var fr=cr.filter(function(r){return (r.attempt==='첫 응시'||r.attempt==='정시'||r.attempt==='첫번째시험');});
   var first=fr[0];
   if(!rd || !first || !first.answers){ S={view:'retakefail'}; render(); return; }
-  await ensureForms();
+  if(!await ensureForms()){ S={view:'formsfail',_retakeArgs:[key,course,round],_formsRetry:function(){ enterRetake(key,course,round); }}; render(); return; }
   var items=rd.jeongsi.items;
   var ans=parseOX(first.answers,items.length);
   var g=ChemEngine.gradeAttempt(ans,items,rd.scoring);
@@ -385,6 +392,10 @@ async function enterRetake(key,course,round){
   S._retakeArgs=[key,course,round];
   S.keyItems=items; S.answers=ans; S.attemptNo=1; S.graded=g; S.dx=dx;
   g.perItem.forEach(function(p,i){ if(!p.ok && items[i]) S.wrongStmts[ChemEngine.norm(items[i].s)]=1; });
+  S._firstWrong=firstWrongOf(g,items);
+  /* 정답 O/X 반반 · 간격 복습은 «켜는 날» 이후 첫 응시분부터(ChemEngine.balanceOn). 같은 행이면 같은 재시 — retakegen.js 도 같은 규칙. */
+  S._balance=ChemEngine.balanceOn(first.date);
+  S._review=S._balance?ChemEngine.reviewCids(rows.filter(function(r){ return !!r.isTest===S.isTest; }),course,round,FORMS):[];
   items.forEach(function(it){ S.seen[ChemEngine.norm(it.s)]=1; });
   try{ var _co=await carryOf(rows, course); if(_co){ mergeCarry(_co); console.info('[Chemistreal] 화학1 기록 이음 · '+_co.rounds.length+'개 회차 문장 피함'); } }catch(e){}
   S._carryTried=true;
@@ -404,9 +415,9 @@ async function enterRetake(key,course,round){
       var o=ords[oi], r=byOrd[o];
       if(o!==lvl-1){ missed.push(r.attempt+'(앞 시도 기록 없음)'); break; }
       var seenTry=Object.assign({},S.seen), wsTry=Object.assign({},S.wrongStmts);
-      ChemEngine.buildGate(S.dx.wrongConcepts,FORMS,seenTry);   // 앱 안 흐름과 같이: 게이트가 seen 을 먼저 쓴 뒤 재시를 만든다
+      ChemEngine.buildGate(S.dx.wrongConcepts,FORMS,seenTry,{balance:S._balance});   // 앱 안 흐름과 같이: 게이트가 seen 을 먼저 쓴 뒤 재시를 만든다
       var wrongC=S.dx.wrongConcepts.map(function(w){return w.c;}).filter(Boolean);
-      var rt=ChemEngine.buildRetake(lvl,rd.retakeC,wrongC,FORMS,seenTry,wsTry,ChemEngine.lvlOn(rd.course,rd.round)?rd.jeongsi.items:false);
+      var rt=ChemEngine.buildRetake(lvl,rd.retakeC,wrongC,FORMS,seenTry,wsTry,ChemEngine.lvlOn(rd.course,rd.round)?rd.jeongsi.items:false,{balance:S._balance,review:S._review});
       var sig=retakeSig(rt.items);
       var oldRow=(!r.retakeCids || !r.retakeKeys || !r.answers);
       if(oldRow || String(r.retakeCids)!==sig.cids || String(r.retakeKeys)!==sig.keys){
@@ -428,22 +439,84 @@ async function enterRetake(key,course,round){
     console.info('[Chemistreal] 재시 링크 재진입 · 복원 '+restored.join('·')+(missed.length?' · 못 함 '+missed.join('·'):'')+' · 다음 시도 번호 '+S.attemptNo);
   }
   try{ await ensureStudy(); }catch(e){ STUDY=STUDY||{}; }
-  S.gate=ChemEngine.buildGate(S.dx.wrongConcepts,FORMS,S.seen);
+  S.gate=ChemEngine.buildGate(S.dx.wrongConcepts,FORMS,S.seen,{balance:S._balance});
   S.gate.gates.forEach(function(g){g._unlocked=false;g._stage=0;g._wrong=false;g._required=true;}); // 전부 직면: 모든 오개념 필수(afterReport 경로와 동일, 재시 링크로 와도 학습 게이트 우회 불가)
   applyRootOrder();
-  S.view='gate'; render();
+  S._gateT0=Date.now(); S._gateAssist=0;
+  S.view='gate';
+  if(stuResumeOffer()) return;
+  render();
 }
+/* ── 새로고침·뒤로 가기·앱 전환 뒤 이어 풀기 (점검 dt-student-2 · 2026-12-10) ─────────────────
+   예전에는 재시 중에 쪽이 다시 열리면 게이트(강의록 확인)부터 다시 해야 했다 — 60점 학생이면 게이트 19개 · 확인 문제 38개 +
+   재시 60문항. 이제 같은 재시 링크 · 같은 회차 · 같은 시도 번호로 저장된 것이 있으면
+     · 게이트에서 해제한 개념은 해제된 채로 둔다(같은 개념 이름일 때만)
+     · 재시를 풀던 중이면 지금 다시 만든 재시 문항의 서명이 저장된 것과 같을 때만 «이어서 풀기» 를 먼저 묻는다
+   하루가 지났거나 서명이 다르면 처음부터(게이트는 학습 장치라, 오래 지난 뒤에는 다시 거친다). */
+var STU_RESUME_MS=24*3600000;
+function stuResumeOffer(){
+  var sv=savedSession(), a=S._retakeArgs||[];
+  if(!sv||!sv.stu||String(sv.retakeKey)!==String(a[0])||sv.course!==a[1]||Number(sv.round)!==Number(a[2])||Number(sv.attemptNo)!==Number(S.attemptNo)) return false;
+  if(!(Date.now()-(sv.savedAt||0)<STU_RESUME_MS)) return false;
+  var done={}; (sv.gateDone||[]).forEach(function(k){ done[k]=1; });
+  var nDone=0; S.gate.gates.forEach(function(g){ if(done[g.c||g.mis]){ g._unlocked=true; nDone++; } });
+  S._gateSecs0=sv.gateSecs0||0; S._gateAssist=sv.gateAssist||0;
+  if(sv.view==='retake'&&Array.isArray(sv.answers)&&allRequiredUnlocked()){
+    var rt=buildNextRetake();
+    var sig=retakeSig(rt.items);
+    if(sv.sig&&sv.sig.cids===sig.cids&&sv.sig.keys===sig.keys){
+      S._resume={rt:rt,answers:sv.answers,cur:sv.cur||0,t0:sv.t0||Date.now(),away:sv.away||0,gateSecs:sv.gateSecs,done:sv.answers.filter(function(x){return x==='O'||x==='X';}).length,n:rt.items.length};
+      S.view='retakeresume'; render(); return true;
+    }
+  }
+  if(nDone) console.info('[Chemistreal] 게이트 이어 하기 · '+nDone+'개 개념 해제 유지');
+  return false;
+}
+function resumeRetakeGo(){
+  var r=S._resume; if(!r) return;
+  applyRetake(r.rt); S.answers=r.answers.slice(0,S.keyItems.length); while(S.answers.length<S.keyItems.length) S.answers.push('');
+  S.cur=Math.max(0,Math.min(r.cur,S.keyItems.length-1)); S._t0=r.t0; S._away=r.away; if(r.gateSecs!=null) S._gateSecs=r.gateSecs;
+  S._resume=null; go('retake');
+}
+function resumeRetakeFresh(){ S._resume=null; S.view='gate'; render(); }
 function retryEnterRetake(btn){ if(btn){btn.disabled=true;btn.textContent='불러오는 중…';} var a=(S&&S._retakeArgs)||[]; enterRetake(a[0],a[1],a[2]); }
 async function loadRound(file){ return await loadJSON(file, EMBED.rounds[file]||null); }
-async function ensureForms(){ if(FORMS) return FORMS; FORMS=await loadJSON('forms_bank.json',EMBED.forms||{}); return FORMS; }
+/* 문장 은행을 못 받으면 **조용히 내장본(52개념)으로 넘어가지 않는다**(점검 dt-student-6). 예전에는 휴대폰 데이터에서 요청이 끊기면
+   게이트가 전부 대체 문제로 바뀌고, 재시는 틀린 개념을 새 문장으로 못 바꾼 채 나가고(틀린 개념 9개는 아예 안 물음), 화면에는
+   아무 표시가 없었다 — 그 재시는 링크로 다시 들어오면 서명도 안 맞는다. 내장본은 파일로 직접 열어 보는 미리보기에서만 쓴다.
+   못 받으면 null 을 돌려주고, 부르는 쪽이 «다시 시도» 화면(formsfail)을 낸다. */
+async function ensureForms(){
+  if(FORMS) return FORMS;
+  if(location.protocol==='file:'){ FORMS=await loadJSON('forms_bank.json',EMBED.forms||{}); return FORMS; }
+  var j=await loadJSON('forms_bank.json',null);
+  if(j&&typeof j==='object'&&Object.keys(j).length>100){ FORMS=j; return FORMS; }
+  return null;
+}
+function formsFail(retry){ S._formsRetry=retry||null; S._formsBack=S.view; S.view='formsfail'; render(); }
+function retryForms(btn){ if(btn){btn.disabled=true;btn.textContent='불러오는 중…';} var f=S&&S._formsRetry; if(f) f(); else render(); }
 async function ensureStudy(){ if(STUDY) return STUDY; STUDY=await loadJSON('study_bank.json',{})||{}; return STUDY; }
+/* 첫 응시에서 틀린 문장 — 재시 통과 화면의 «지난번 틀린 문장 다시 보기»(점검 dt-data-4). 채점하지 않는 복습 카드다. */
+function firstWrongOf(g,items){ var out=[]; (g&&g.perItem||[]).forEach(function(p,i){ var it=items&&items[i]; if(!p.ok&&it&&it.s) out.push({s:it.s,a:String(it.a).toUpperCase(),f:it.f||'',w:it.w||'',mis:it.mis||''}); }); return out; }
 
 // ---------- 임시저장(채점/재시 중) ----------
-function saveSession(){ if(S.view!=='grade'&&S.view!=='retake') return;
+function saveSession(){
+  if(STU){   // 학생 재시: 게이트 해제 개념 · 풀던 답 · 재시 문항 서명만(다시 들어오면 enterRetake 가 같은 입력으로 다시 만들어 대조한다)
+    if(!S||(S.view!=='gate'&&S.view!=='retake')||!S._retakeArgs) return;
+    var a=S._retakeArgs, gd=((S.gate&&S.gate.gates)||[]).filter(function(g){ return g._unlocked; }).map(function(g){ return g.c||g.mis; });
+    var gs0=(S._gateSecs0||0)+(S.view==='gate'&&S._gateT0?Math.round((Date.now()-S._gateT0)/1000):0);
+    var baseNo=S.view==='retake'?S.attemptNo-1:S.attemptNo;   // 재시 화면에서는 startGrade 가 이미 다음 번호로 올려 두었다 — 게이트 기준 번호로 적는다
+    Store.set(SKEY, JSON.stringify({stu:true,retakeKey:a[0],course:a[1],round:Number(a[2]),attemptNo:baseNo,view:S.view,savedAt:Date.now(),
+      gateDone:gd,gateSecs0:gs0,gateAssist:S._gateAssist||0,
+      answers:S.view==='retake'?S.answers:null,cur:S.cur,sig:S.view==='retake'?retakeSig(S.keyItems):null,t0:S._t0||null,away:S._away||0,gateSecs:S._gateSecs}));
+    return;
+  }
+  if(S.view!=='grade'&&S.view!=='retake') return;
   Store.set(SKEY, JSON.stringify({roundId:S.roundId,attemptNo:S.attemptNo,answers:S.answers,cur:S.cur,
-    keyItems:S.keyItems,name:S.name,school:S.school,grade:S.grade,isTest:S.isTest,attempts:S.attempts,seen:S.seen,wrongStmts:S.wrongStmts,retakeUnasked:S._retakeUnasked||[],retakeSeenGuess:!!S._retakeSeenGuess,view:S.view})); }
+    keyItems:S.keyItems,name:S.name,school:S.school,grade:S.grade,isTest:S.isTest,attempts:S.attempts,seen:S.seen,wrongStmts:S.wrongStmts,retakeUnasked:S._retakeUnasked||[],retakeSeenGuess:!!S._retakeSeenGuess,view:S.view,
+    balance:!!S._balance,review:S._review||[],t0:S._t0||null,away:S._away||0,gateSecs:S._gateSecs,gateAssist:S._gateAssist||0,firstWrong:S._firstWrong||null})); }
 function clearSession(){ Store.del(SKEY); }
 function savedSession(){ try{return JSON.parse(Store.get(SKEY))}catch(e){return null} }
+function savedTeacherSession(){ var sv=savedSession(); return sv&&!sv.stu&&Array.isArray(sv.answers)&&Array.isArray(sv.keyItems)?sv:null; }
 
 // ---------- 스텝퍼 ----------
 function md(x){return (x||'').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');}
@@ -568,7 +641,7 @@ function copyRetakeMsg(btn){
   var pass=(MANIFEST&&MANIFEST.pass)||80;
   var msg='[다원교육 영재관 화학] '+S.name+' 학생 학부모님께\n\n'
     +course+' '+S.round.round+'회 '+attName(last.attempt)+' '+pt(last.score)+'점으로 기준('+pt(pass)+'점)에 못 미쳤습니다. '
-    +'아래 리포트에서 틀린 개념과 교정 방향을 확인하실 수 있고, 같은 범위를 새 문항으로 다시 푸는 재시를 이어서 볼 수 있습니다(같은 문제는 다시 나오지 않습니다).\n\n'
+    +'아래 리포트에서 틀린 개념과 교정 방향을 확인하실 수 있고, 같은 범위를 새 문항으로 다시 푸는 재시를 이어서 볼 수 있습니다(틀린 문장은 다시 나오지 않습니다).\n\n'
     +'▶ '+reportLink()+'\n\n이번 주 안에 재시까지 마치면 다음 회차가 한결 수월합니다. 감사합니다.\n조준모T';
   try{ navigator.clipboard.writeText(msg).then(function(){flashCopied(btn);},function(){window.prompt('아래 메시지를 복사하세요:',msg);}); }
   catch(e){ try{window.prompt('아래 메시지를 복사하세요:',msg);}catch(_){} }
@@ -577,19 +650,29 @@ function saveStatusHTML(){
   if(STU){   // 학생 화면: 시트·학부모 이야기 없이
     if(SAVE_STATE==='saving') return '<span class="muted">결과 저장 중…</span>';
     if(SAVE_STATE==='ok') return '<span style="color:var(--o);font-weight:600">✓ 결과가 저장되었습니다 · 성적표에 반영됩니다</span>';
-    if(SAVE_STATE==='fail') return '<span style="color:var(--x);font-weight:600">⚠ 결과 저장이 확인되지 않았습니다</span> <button class="ghost sm" style="margin-left:6px;min-height:44px" onclick="retrySave(this)">다시 보내기</button>';
+    if(SAVE_STATE==='fail') return '<span style="color:var(--x);font-weight:600">⚠ 결과 저장이 확인되지 않았습니다</span> <button class="ghost sm" style="margin-left:6px;min-height:44px" onclick="retrySave(this)">다시 보내기</button>'
+      +'<br><span class="muted" style="font-size:12px">답안은 이 기기에 14일 남아 있고, 연결되면 저절로 다시 보냅니다. 이 링크로 다시 들어와도 먼저 보내 드립니다.'+(SAVE_NOTE?' · '+esc(SAVE_NOTE):'')+'</span>';
     if(SAVE_STATE==='refused') return '<span style="color:var(--x);font-weight:600">⚠ 이번 결과는 저장되지 않았습니다 · '+String(SAVE_NOTE||'').replace(/[&<>]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c];})+'</span>';
     return '';
   }
   if(SAVE_STATE==='saving') return '<span class="muted">시트에 저장 중...</span>';
   if(SAVE_STATE==='ok') return '<span style="color:#C9A227;font-weight:600">✓ 시트에 저장됨 · 학부모에게 링크 전달 가능</span>';
-  if(SAVE_STATE==='fail') return '<span style="color:#D9534F;font-weight:600">⚠ 시트 저장 실패 · 링크 전달 전 재시도하세요</span> <button class="ghost sm" style="margin-left:6px" onclick="retrySave(this)">저장 재시도</button>';
+  if(SAVE_STATE==='fail') return '<span style="color:#D9534F;font-weight:600">⚠ 시트 저장 실패(확인 안 됨) · 링크 전달 전 재시도하세요</span> <button class="ghost sm" style="margin-left:6px" onclick="retrySave(this)">저장 재시도</button>'
+    +'<br><span class="muted" style="font-size:12px">결과는 이 기기에 남아 있습니다(회차 선택 화면에서 다시 보낼 수 있음).'+(SAVE_NOTE?' · '+esc(SAVE_NOTE):'')+'</span>';
   /* 서버가 «받지 않겠다» 고 답한 것(attempt_regress·already_passed). 다시 보내도 같은 답이라 재시도 단추는 안 둔다. */
   if(SAVE_STATE==='refused') return '<span style="color:#D9534F;font-weight:600">⚠ 시트에 저장되지 않았습니다 · '+String(SAVE_NOTE||'').replace(/[&<>]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c];})+'</span>';
   return '';
 }
-function updateSaveIndicator(){ var el=document.getElementById('saveStatusLine'); if(el) el.innerHTML=saveStatusHTML(); }
-function retrySave(btn){ if(btn){btn.disabled=true;btn.textContent='재시도 중...';} if(S&&S.graded&&S.dx) saveResult(S.graded,S.dx); }
+function updateSaveIndicator(){ var el=document.getElementById('saveStatusLine'); if(el) el.innerHTML=saveStatusHTML();
+  var a=document.getElementById('stuRpt'); if(a) a.outerHTML=stuReportLinkHTML(); }
+function retrySave(btn){ if(btn){btn.disabled=true;btn.textContent='재시도 중...';}
+  if(S&&S._lastPayload) sendPayload(S._lastPayload,(S._retakeArgs||[])[0]); else if(S&&S.graded&&S.dx) saveResult(S.graded,S.dx); }
+/* 학생의 «내 성적표 보기». 저장 중에는 잠근다 — 저장이 끝나기 전에 열면 성적표에 이번 결과가 없어
+   «재시를 다시 봐야 하나» 가 된다(점검 dt-student-1). */
+function stuReportLinkHTML(){
+  if(SAVE_STATE==='saving') return '<a class="stulink" id="stuRpt" aria-disabled="true" style="opacity:.55;pointer-events:none">결과 저장 중… 끝나면 성적표를 열 수 있습니다</a>';
+  return '<a class="stulink" id="stuRpt" href="'+esc(stuReportHref())+'">내 성적표 보기 →</a>';
+}
 function markPdfMissing(aId,label,results){
   var a=document.getElementById(aId);
   if(a){ a.style.opacity='0.5'; a.removeAttribute('target'); a.setAttribute('href','javascript:void(0)');
@@ -748,45 +831,117 @@ function stuReportHref(){
 
 // ---------- 흐름 ----------
 function startGrade(items,attemptNo){S.keyItems=items;S.answers=new Array(items.length).fill('');S.cur=0;S.attemptNo=attemptNo;}
+/* ── 저장: 보내고 → 다시 읽어 확인한다 (점검 dt-student-1 · 2026-12-10) ─────────────────
+   예전에는 서버 응답이 JSON 이 아니면(앱스크립트 HTML 오류 쪽 · 배포 중 · 할당량 초과) 그대로 «저장되었습니다» 였고
+   HTTP 상태도 안 봤다. 선생님 OMR 채점도 같은 함수라 «시트에 저장됨 · 학부모에게 링크 전달 가능» 이 거짓으로 떴다.
+   또 채점 직후 기기 임시 저장을 지워서, 저장이 실패한 채 창을 닫으면 재시 결과가 통째로 사라졌다.
+   이제 exam.html 과 같은 꼴이다.
+     · HTTP 오류 · JSON 아님 · ok:false → 실패
+     · ok:true 여도 같은 과목·회차·시도·답안이 시트에 있는지 **다시 읽어 본 뒤에만** «저장됨»
+     · 확인되기 전까지 보낸 내용(답안 · 재시 문항 서명 포함)을 이 기기에 남긴다(UNSENT_KEY · 14일).
+       확인되거나 서버가 «받지 않겠다» 고 답하면 지운다.
+     · 실패하면 10초 · 30초 · 60초 뒤와 다시 연결될 때 저절로 다시 보낸다.
+     · 재시 링크로 다시 들어오면 게이트보다 먼저 «보내지 못한 재시 결과» 를 보여 준다(enterRetake).
+     · 학생 재시는 src:'online' 을 싣는다 — 서버는 같은 라벨을 다른 답으로 다시 보내면 받지 않는다(두 기기·두 탭). */
+var UNSENT_KEY='chemistreal_unsent_v1', UNSENT_KEEP_MS=14*86400000;
+var SAVE_REFUSE=/^(already_taken|attempt_regress|already_passed)$/;
+function unsentAll(){ try{ var a=JSON.parse(Store.get(UNSENT_KEY)||'[]'); return Array.isArray(a)?a.filter(function(x){ return x&&x.p&&(Date.now()-(x.t||0))<UNSENT_KEEP_MS; }):[]; }catch(e){ return []; } }
+function unsentId(p){ return [p.studentKey,p.course,p.round,p.attempt,p.isTest?'T':''].join('|'); }
+function unsentPut(p,code){ var id=unsentId(p), a=unsentAll().filter(function(x){ return unsentId(x.p)!==id; }); a.push({p:p,code:code||'',t:Date.now()}); try{ Store.set(UNSENT_KEY,JSON.stringify(a)); }catch(e){} }
+function unsentDrop(p){ var id=unsentId(p), a=unsentAll().filter(function(x){ return unsentId(x.p)!==id; }); if(a.length) Store.set(UNSENT_KEY,JSON.stringify(a)); else Store.del(UNSENT_KEY); }
+/* 링크(…report.html?student=코드&…)에서 코드만. */
+function codeOfLink(link){ var m=/[?&]student=([^&#]+)/.exec(String(link||'')); if(!m) return ''; try{ return decodeURIComponent(m[1]); }catch(e){ return m[1]; } }
+/* 확인 조회에 쓸 학생 표지 — 서버가 준 정규 링크의 코드 > 재시 링크의 불투명 코드 > 학생키+토큰. peek=1 은 «성적표 열람» 으로 안 센다(점검 dt-student-9). */
+function confirmQuery(payload,link,code){ var c=codeOfLink(link)||(code&&/^[0-9a-z]+$/i.test(code)?code:'')||tokWith(payload.studentKey); return SAVE_URL+'?student='+encodeURIComponent(c)+'&peek=1&t='+Date.now(); }
+async function postAndConfirm(payload,code){
+  var r=await fetch(SAVE_URL,{method:'POST',body:JSON.stringify(payload)});
+  var j=null; try{ j=await r.json(); }catch(_e){}
+  if(!r.ok) return {state:'fail',note:'서버 응답 HTTP '+r.status};
+  if(!j) return {state:'fail',note:'서버 응답을 읽지 못함 (HTTP '+r.status+')'};
+  if(j.ok===false&&SAVE_REFUSE.test(String(j.error||''))) return {state:'refused',error:String(j.error),note:j.msg||'서버가 저장을 받지 않았습니다',link:j.reportLink||null};
+  if(j.ok===false){ console.warn('[Chemistreal] 서버 오류 응답:',j.error,j.msg); return {state:'fail',note:'서버가 잠시 저장하지 못했습니다'}; }   // 날것의 예외 문자열은 화면에 안 싣는다
+  var link=j.reportLink||null, saved=false, note='';
+  try{
+    var vr=await fetch(confirmQuery(payload,link,code),{cache:'no-store'});
+    var vj=await vr.json();
+    saved=!!(vj&&Array.isArray(vj.rows)&&vj.rows.some(function(x){ return String(x.course)===String(payload.course)&&Number(x.round)===Number(payload.round)
+      &&attOrd(x.attempt)===attOrd(payload.attempt)&&String(x.answers||'')===String(payload.answers)&&!!x.isTest===!!payload.isTest; }));
+  }catch(_e){ note='확인 조회 실패: '+String((_e&&_e.message)||_e).slice(0,120); }
+  if(!saved&&!note) note='서버는 받았다고 했지만 확인 조회에서 이 답안을 찾지 못함';
+  return saved?{state:'ok',link:link}:{state:'fail',note:note,link:link};
+}
+/* ── 응시 기록 (점검 dt-student-3·4 · 선생님 결정 2026-12-10) ─────────────────────────────
+   같은 날 재시 횟수는 막지 않는다. 대신 시도마다 «얼마나 걸렸나 · 화면을 몇 번 떠났나 · 게이트에 얼마나 머물렀나 ·
+   게이트에서 답을 본 뒤에야 푼 개념 · 한쪽 답이 몇 %인가» 를 저장 행 응시정보 칸에 같이 적는다. 막기 전에 먼저 적는다 —
+   선생님 화면이 «60문항 5분 이내 · 한쪽 답 90% 이상» 을 가려 볼 수 있게. 선생님 OMR 입력은 걸린 시간이 선생님 손이라 안 잰다. */
+function attemptMeta(g){
+  var ans=S.answers||[], n=ans.length, o=0, x=0;
+  ans.forEach(function(a){ if(a==='O') o++; else if(a==='X') x++; });
+  var m={ v:1, n:n, o:o, x:x, one:n?Math.round(100*Math.max(o,x)/n):0 };
+  if(S._t0){ m.t0=new Date(S._t0).toISOString(); m.secs=Math.max(0,Math.round((Date.now()-S._t0)/1000)); m.away=S._away||0; }
+  if(S.attemptNo>=2){
+    if(S._gateSecs!=null) m.gateSecs=S._gateSecs;
+    if(S._gateAssist!=null) m.gateAssist=S._gateAssist;
+    if(S._balance) m.bal=1;
+    if(S._reviewN) m.review=S._reviewN;
+  }
+  return m;
+}
+document.addEventListener('visibilitychange',function(){ if(document.hidden&&S&&S.view==='retake'){ S._away=(S._away||0)+1; saveSession(); } });
+window.addEventListener('pagehide',function(){ if(S&&(S.view==='retake'||S.view==='gate')) saveSession(); });
+function buildPayload(g,dx){
+  var payload={ studentKey:ChemEngine.studentKey(S.name,S.school), reportLink:reportLink(), name:S.name, school:S.school, year:S.grade,
+    course:S.round.course, round:S.round.round, attempt:S.attempts[S.attempts.length-1].attempt,
+    score:g.score, pass:g.pass, correctCount:g.correctCount, wrongCount:g.wrongCount,
+    wrongMis:(dx.byMisconception||[]).map(function(m){return m.mis;}),
+    wrongAxes:(dx.byAxis||[]).reduce(function(o,a){o[a.key]=a.wrong;return o;},{}),
+    units:(dx.byUnit||[]).map(function(u){return {u:u.unit,t:u.total,w:u.wrong};}),
+    axes:(dx.byAxis||[]).map(function(a){return {k:a.key,t:a.total,w:a.wrong};}),
+    isTest:!!S.isTest,
+    answers:(S.answers||[]).map(function(a){return a==='O'?'O':a==='X'?'X':'.';}).join('') };
+  if(S.attemptNo>=2){
+    /* 재시 문항의 개념·정답을 시트에 같이 적는다. 성적표는 «재시에서 고침» 을 자리번호가 아니라
+       개념으로 맞대고, 링크 재진입은 이 서명으로 같은 문항을 만들었는지 대조한다.
+       retakeUnasked: 이전 시도에서 틀렸는데 이번 재시에 개념으로 안 실린 오개념 이름('|' 구분). */
+    var _sig=retakeSig(S.keyItems);
+    payload.retakeCids=_sig.cids; payload.retakeKeys=_sig.keys;
+    payload.retakeUnasked=(S._retakeUnasked||[]).join('|');
+  }
+  if(STU) payload['src']='online';   // 학생이 링크로 본 재시(audit_pages 가 «src=» 를 주소로 읽지 않게 괄호로 쓴다). 선생님 채점 앱(표지 없음)의 정정 덮어쓰기는 그대로.
+  var meta=attemptMeta(g); if(meta) payload.meta=meta;
+  return payload;
+}
+var _saving=false, _saveRetry={timer:null,n:0,p:null};
+var SAVE_RETRY_MS=[10000,30000,60000];
+async function sendPayload(payload,code){
+  if(!payload) return;
+  if(_saving) return; _saving=true;
+  if(_saveRetry.timer){ clearTimeout(_saveRetry.timer); _saveRetry.timer=null; }
+  SAVE_STATE='saving'; SAVE_NOTE=''; updateSaveIndicator();
+  var res;
+  try{ res=await postAndConfirm(payload,code); }
+  catch(e){ res={state:'fail',note:'보내기 실패(네트워크): '+String((e&&e.message)||e).slice(0,120)}; }
+  _saving=false;
+  if(res.link){ SERVER_LINK=res.link; }   // 서버가 같은 학생으로 연결하면 정규 코드 링크로 갱신
+  SAVE_STATE=res.state; SAVE_NOTE=res.note||'';
+  if(res.state==='ok'||res.state==='refused'){
+    unsentDrop(payload); _saveRetry={timer:null,n:0,p:null};
+    if(res.state==='refused') console.warn('[Chemistreal] 시트 저장 거부:',res.error,res.note);
+  } else {
+    console.warn('[Chemistreal] 시트 저장 확인 안 됨:',res.note);
+    if(_saveRetry.p!==payload) _saveRetry={timer:null,n:0,p:payload};
+    if(_saveRetry.n<SAVE_RETRY_MS.length){ var wait=SAVE_RETRY_MS[_saveRetry.n++]; _saveRetry.timer=setTimeout(function(){ _saveRetry.timer=null; sendPayload(payload,code); },wait); }
+  }
+  updateSaveIndicator();
+}
+window.addEventListener('online',function(){ if(SAVE_STATE==='fail'&&_saveRetry.p) sendPayload(_saveRetry.p,(S&&S._retakeArgs||[])[0]); });
 async function saveResult(g,dx){
   if(!SAVE_URL){ SAVE_STATE=null; updateSaveIndicator(); return; }
-  SAVE_STATE='saving'; SERVER_LINK=null; updateSaveIndicator();
-  try{
-    var payload={ studentKey:ChemEngine.studentKey(S.name,S.school), reportLink:reportLink(), name:S.name, school:S.school, year:S.grade,
-      course:S.round.course, round:S.round.round, attempt:S.attempts[S.attempts.length-1].attempt,
-      score:g.score, pass:g.pass, correctCount:g.correctCount, wrongCount:g.wrongCount,
-      wrongMis:(dx.byMisconception||[]).map(function(m){return m.mis;}),
-      wrongAxes:(dx.byAxis||[]).reduce(function(o,a){o[a.key]=a.wrong;return o;},{}),
-      units:(dx.byUnit||[]).map(function(u){return {u:u.unit,t:u.total,w:u.wrong};}),
-      axes:(dx.byAxis||[]).map(function(a){return {k:a.key,t:a.total,w:a.wrong};}),
-      isTest:!!S.isTest,
-      answers:(S.answers||[]).map(function(a){return a==='O'?'O':a==='X'?'X':'.';}).join('') };
-    if(S.attemptNo>=2){
-      /* 재시 문항의 개념·정답을 시트에 같이 적는다. 성적표는 «재시에서 고침» 을 자리번호가 아니라
-         개념으로 맞대고, 링크 재진입은 이 서명으로 같은 문항을 만들었는지 대조한다.
-         retakeUnasked: 이전 시도에서 틀렸는데 이번 재시에 개념으로 안 실린 오개념 이름('|' 구분). */
-      var _sig=retakeSig(S.keyItems);
-      payload.retakeCids=_sig.cids; payload.retakeKeys=_sig.keys;
-      payload.retakeUnasked=(S._retakeUnasked||[]).join('|');
-    }
-    var _r=await fetch(SAVE_URL,{method:'POST',body:JSON.stringify(payload)});
-    var _j=null; try{ _j=await _r.json(); }catch(_e){}
-    if(_j && _j.ok===false && (_j.error==='attempt_regress'||_j.error==='already_passed')){
-      /* 서버가 받기를 거부했다(더 나중 시도가 이미 있음·이미 통과). 예전에는 이것도 «저장됨» 으로 보였다.
-         화면에는 서버의 msg 만 싣는다 — 날것의 오류 문자열은 console 로. */
-      SAVE_STATE='refused'; SAVE_NOTE=_j.msg||'서버가 저장을 받지 않았습니다';
-      console.warn('[Chemistreal] 시트 저장 거부:',_j.error,_j.msg);
-    } else if(_j && _j.ok===false){
-      /* 그 밖의 ok:false 는 서버 쪽 일과성 예외(doPost 의 catch — 시트 잠금 등). 다시 보내면 될 수 있으니
-         네트워크 실패와 같이 «저장 실패 · 재시도» 로 둔다. */
-      console.warn('[Chemistreal] 시트 저장 실패(서버 오류 응답):',_j.error,_j.msg);
-      SAVE_STATE='fail';
-    } else {
-      if(_j&&_j.reportLink){ SERVER_LINK=_j.reportLink; if(S&&(S.view==='report'||S.view==='done')) render(); }  // 서버가 같은 학생으로 연결하면 정규 코드 링크로 갱신
-      SAVE_STATE='ok';
-    }
-  }catch(e){ console.warn('[Chemistreal] 시트 저장 실패(네트워크):',e); SAVE_STATE='fail'; }
-  updateSaveIndicator();
+  SERVER_LINK=null;
+  var payload=buildPayload(g,dx), code=(S&&S._retakeArgs||[])[0]||'';
+  S._lastPayload=payload;
+  unsentPut(payload,code);              // 확인될 때까지 이 기기에 남긴다
+  await sendPayload(payload,code);
 }
 var _grading=false;
 async function doGrade(){
@@ -796,8 +951,9 @@ async function doGrade(){
     const blanks=S.answers.filter(a=>a!=='O'&&a!=='X').length;
     if(blanks>0){ let ok=true; try{ ok=window.confirm(blanks+'개 문항이 미기입입니다. 오답으로 처리하고 채점할까요?'); }catch(e){} if(!ok) return; }
     const g=ChemEngine.gradeAttempt(S.answers,S.keyItems,S.round.scoring);
-    await ensureForms();
+    if(!await ensureForms()){ _grading=false; formsFail(doGrade); return; }
     const dx=ChemEngine.diagnose(g,FORMS); S.graded=g; S.dx=dx;
+    if(S.attemptNo===1) S._firstWrong=firstWrongOf(g,S.keyItems);
     g.perItem.forEach((p,i)=>{ if(!p.ok) S.wrongStmts[ChemEngine.norm(S.keyItems[i].s)]=1; });
     S.attempts.push({attempt:S.attemptNo===1?'첫 응시':ChemEngine.attemptLabel(S.attemptNo-1),score:g.score,pass:g.pass});   // 재시·재재시·재재재시… (끝 없음)
     S.keyItems.forEach(it=>{S.seen[ChemEngine.norm(it.s)]=1;});
@@ -807,31 +963,54 @@ async function doGrade(){
 }
 async function afterReport(){
   if(S.graded.pass){go('done');return;}
-  try{ await ensureForms(); }catch(e){ FORMS=FORMS||{}; }
+  if(!await ensureForms()){ formsFail(afterReport); return; }
   try{ await ensureStudy(); }catch(e){ STUDY=STUDY||{}; }
+  /* 선생님 채점 앱에서 방금 첫 응시를 채점한 경우 — 첫 응시 시각은 지금이다(시트 행도 지금 시각으로 들어간다). 재시 링크로
+     다시 들어오면 enterRetake 가 그 행의 시각으로 같은 판단을 한다. */
+  if(S._balance==null) S._balance=ChemEngine.balanceOn(new Date());
   /* 앞 과목 기록을 잇는 과목(화학Ⅰ 심화)이면 첫 게이트 전에 한 번 그 학생 행을 물어 화학Ⅰ 문장을 seen 에 더한다.
-     재시 링크로 다시 들어왔을 때(enterRetake)와 같은 입력이어야 같은 재시가 나온다. 못 물어보면(서버·네트워크) 지금처럼. */
-  if(!S._carryTried && S.round && (ChemEngine.COURSE_LINK||{})[S.round.course] && SAVE_URL && S.name){
+     반반 규칙이 켜진 응시면 같은 행으로 간격 복습 개념도 정한다(enterRetake 와 같은 입력이어야 같은 재시가 나온다).
+     못 물어보면(서버·네트워크) 지금처럼 — 복습 문항 없이. */
+  var _needCarry=!S._carryTried && S.round && (ChemEngine.COURSE_LINK||{})[S.round.course];
+  var _needRev=S._review==null && S._balance;
+  if((_needCarry||_needRev) && SAVE_URL && S.name){
     S._carryTried=true;
+    var _rows=null;
     try{
       var _k=ChemEngine.studentKey(S.name,S.school);
-      var _rows=await Promise.race([
-        fetch(SAVE_URL+'?student='+encodeURIComponent(tokWith(_k))+'&t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.json():null; }).then(function(j){ return j&&Array.isArray(j.rows)?j.rows:null; }),
+      _rows=await Promise.race([
+        fetch(SAVE_URL+'?student='+encodeURIComponent(tokWith(_k))+'&peek=1&t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.json():null; }).then(function(j){ return j&&Array.isArray(j.rows)?j.rows:null; }),
         new Promise(function(res){ setTimeout(function(){ res(null); }, 8000); })
       ]);
-      var _co=await carryOf(_rows, S.round.course); if(_co) mergeCarry(_co);
+      if(_needCarry){ var _co=await carryOf(_rows, S.round.course); if(_co) mergeCarry(_co); }
     }catch(e){}
+    if(_needRev) S._review=_rows?ChemEngine.reviewCids(_rows.filter(function(r){ return !!r.isTest===!!S.isTest; }),S.round.course,S.round.round,FORMS):[];
   }
-  S.gate=ChemEngine.buildGate(S.dx.wrongConcepts,FORMS,S.seen);
+  if(S._review==null) S._review=[];
+  S.gate=ChemEngine.buildGate(S.dx.wrongConcepts,FORMS,S.seen,{balance:!!S._balance});
   S.gate.gates.forEach(g=>{g._unlocked=false;g._stage=0;g._wrong=false;g._required=true;}); // 전부 직면: 모든 오개념 필수
   applyRootOrder();
+  S._gateT0=Date.now(); S._gateSecs0=0; S._gateAssist=0;
   go('gate');
 }
-function answerCheck(i,v){const g=S.gate.gates[i];const st=g._stage||0;const c=g.checks[st];
-  if(v===c.a){g._wrong=false; if(st<g.checks.length-1){g._stage=st+1;} else {g._unlocked=true;}}
-  else {g._wrong=true;}
-  render();}
-function retryCheck(i){S.gate.gates[i]._wrong=false;render();}
+/* ── 게이트: 틀리면 정답을 바로 보여 주지 않는다 (선생님 결정 2026-12-10 · 점검 pedagogy-1 · dt-student-4) ─────────
+   예전에는 틀리면 «정답은 X 입니다» 를 먼저 보여 주고 «다시 풀기» 로 **같은 문장**을 다시 내서, 강의록을 안 읽고 아무거나 누른 뒤
+   보여 준 답을 누르면 풀렸다. 이제
+     첫 번째로 틀림 → 정답은 안 알려 주고 강의록을 다시 펴게 한다 → 그 개념의 **다른 문장**(g.alts)으로 다시 묻는다
+     두 번째로 틀림 → 그때 정답과 핵심을 보여 주고 다시 풀게 한다 — 이렇게 푼 개념은 «답을 보고 푼 개념»(gateAssist)으로 센다
+   다른 문장이 없는 개념(폴백 문장까지 다 쓴 경우)은 같은 문장을 한 번 더 묻되, 정답은 역시 두 번째에. */
+function gateQ(g){ return g._q||g.checks[g._stage||0]; }
+function gateAlt(g){ return (g.alts||[])[g._altIdx||0]||null; }
+function answerCheck(i,v){const g=S.gate.gates[i];const st=g._stage||0;const c=gateQ(g);
+  if(v===c.a){ g._wrong=false; g._fb=null; g._miss=0; g._q=null;
+    if(st<g.checks.length-1){g._stage=st+1;} else {g._unlocked=true; if(g._shown) S._gateAssist=(S._gateAssist||0)+1;} }
+  else { g._wrong=true; g._miss=(g._miss||0)+1; g._fb=g._miss>=2?'reveal':'hint'; if(g._fb==='reveal') g._shown=true; }
+  render(); saveSession();
+  if(!g._unlocked&&g._fb==='hint'){ var rd=document.getElementById('rd'+i); if(rd){ rd.classList.remove('covered'); try{ rd.scrollIntoView({block:'start',behavior:'smooth'}); }catch(e){} } }
+}
+function retryCheck(i){ const g=S.gate.gates[i];
+  if(g._fb==='hint'){ var alt=gateAlt(g); if(alt){ g._q=alt; g._altIdx=(g._altIdx||0)+1; } }
+  g._wrong=false; g._fb=null; render(); }
 function allUnlocked(){return S.gate.gates.every(g=>g._unlocked);}
 function allRequiredUnlocked(){return S.gate.gates.filter(g=>g._required).every(g=>g._unlocked);}
 function gateEncourage(done,total){ var left=total-done;
@@ -844,18 +1023,28 @@ function gateEncourage(done,total){ var left=total-done;
 function toggleReading(i){ var el=document.getElementById('rd'+i); if(!el) return;
   var cov=el.classList.toggle('covered'); var btn=el.querySelector('.readtoggle');
   if(btn) btn.textContent=cov?'강의록 다시 보기':'강의록 덮고 풀기'; }
-function startRetake(){
-  FORMS=FORMS||{};
+/* 다음 재시 문항 만들기 — S.seen 을 건드리지 않는다(이어 풀기 대조에서도 쓰므로). applyRetake 가 실제로 시작할 때 반영한다. */
+function buildNextRetake(){
   const wrong=S.dx.wrongConcepts.map(w=>w.c).filter(Boolean);
+  return ChemEngine.buildRetake(S.attemptNo+1,S.round.retakeC,wrong,FORMS||{},Object.assign({},S.seen),S.wrongStmts,
+    ChemEngine.lvlOn(S.round.course,S.round.round)?(S.round.jeongsi&&S.round.jeongsi.items):false,   // 정시 문항 lvl 보다 어렵지 않게
+    {balance:!!S._balance,review:S._review||[]});
+}
+function startRetake(){
+  S._gateSecs=(S._gateSecs0||0)+(S._gateT0?Math.round((Date.now()-S._gateT0)/1000):0);
+  applyRetake(buildNextRetake());
+  S._t0=Date.now(); S._away=0;
+  go('retake'); saveSession();
+}
+function applyRetake(rt){
   const next=S.attemptNo+1;
-  const rt=ChemEngine.buildRetake(next,S.round.retakeC,wrong,FORMS,S.seen,S.wrongStmts,ChemEngine.lvlOn(S.round.course,S.round.round)?(S.round.jeongsi&&S.round.jeongsi.items):false);   // 정시 문항 lvl 보다 어렵지 않게
-  S.seen=rt.seenStatements; var rwN=rt.items.filter(x=>x.reusedWrong).length; if(rwN) console.warn('[Chemistreal] 재노출 '+rwN+'문항(form 소진)');
+  S.seen=rt.seenStatements; S._reviewN=rt.review||0; var rwN=rt.items.filter(x=>x.reusedWrong).length; if(rwN) console.warn('[Chemistreal] 재노출 '+rwN+'문항(form 소진)');
   /* 이전 시도에서 틀렸는데 이번 재시에 개념으로 안 실린 오개념 — 시트에 같이 적어(retakeUnasked)
      성적표가 «안 물었다» 와 «맞혔다» 를 가를 수 있게 한다. */
   var asked={}; rt.items.forEach(x=>{ if(x.c) asked[x.c]=1; });
   var un=[]; S.dx.wrongConcepts.forEach(w=>{ if(w.c && !asked[w.c]){ var nm=w.mis||w.c; if(un.indexOf(nm)<0) un.push(nm); } });
   S._retakeUnasked=un;
-  startGrade(rt.items,next); go('retake');
+  startGrade(rt.items,next);
 }
 
 // ---------- 렌더 ----------
@@ -950,6 +1139,22 @@ function dsHTML(cid){
     +(cells?'<div class="ds-grid">'+cells+'</div>':"")
     +'</div></details>';
 }
+/* 재시 통과 화면의 «심화 도전» — 성적표와 같은 꼴로 학생 코드(stu)와 이 회차 첫 응시에서 틀린 오개념(mis)을 넘긴다(점검 dt-student-11).
+   안 넘기면 심화 결과가 시트 「심화기록」 에 안 남고 «약한 개념 다시» 절반을 배운 개념에서 고른다. */
+function challengeQ(){
+  var a=(S&&S._retakeArgs)||[], code=String(a[0]||''), stu=/^[0-9a-z]+$/i.test(code)?code:codeOfLink(SERVER_LINK);
+  var mis=[]; (S._firstWrong||[]).forEach(function(x){ if(x.mis&&mis.indexOf(x.mis)<0&&mis.length<12) mis.push(x.mis); });
+  return (mis.length?'&amp;mis='+encodeURIComponent(mis.join('|')):'')+(stu?'&amp;stu='+encodeURIComponent(stu):'');
+}
+/* «지난번 틀린 문장 다시 보기» — 첫 응시에서 틀린 문장 · 옳은 문장 · 한 줄 이유를 다섯 개까지. 채점하지 않는다(점검 dt-data-4).
+   한 번 틀린 문장을 뒤 회차에서 다시 만나면 35%가 또 틀렸다(맞혔던 문장은 8%) — 재시는 같은 문장을 다시 내지 않으므로 여기서 한 번 본다. */
+function firstWrongCardHTML(){
+  var fw=(S&&S._firstWrong)||[]; if(!fw.length) return '';
+  return '<details class="deepstudy" style="text-align:left;margin:14px 0 4px"><summary><span class="ds-sum-ico">✦</span>지난번 틀린 문장 다시 보기 · '+Math.min(5,fw.length)+'개</summary><div class="ds-body">'
+    +fw.slice(0,5).map(function(x){ return '<div class="ds-cell" style="margin:0 0 8px"><span class="ds-t">'+esc(x.a==='O'?'옳은 문장':'틀린 문장')+'</span>'+esc(x.s)
+      +(x.a!=='O'&&x.f?'<br><b>바르게:</b> '+esc(x.f):'')+(x.w?'<br><span class="muted">'+esc(x.w)+'</span>':'')+'</div>'; }).join('')
+    +'<p class="muted" style="font-size:12.5px;margin:4px 0 0">첫 응시에서 틀린 문장입니다. 재시는 같은 문장을 다시 내지 않아 여기서 한 번 더 봅니다 — 뒤 회차에 같은 문장이 다시 나옵니다.</p></div></details>';
+}
 function render(){
   renderSteps(); const v=S.view; let h='';
   if(v==='id'){
@@ -964,6 +1169,17 @@ function render(){
   }
   else if(v==='retakeload'){ h=`<div class="card"><h1>재시 준비 중</h1><p class="lede">첫 응시 결과를 불러와 약점 개념으로 재시를 구성하고 있습니다…</p></div>`; }
   else if(v==='retakebusy'){ h=`<div class="card"><h1>잠시 뒤 다시 시도해 주세요</h1><p class="lede">서버나 네트워크 사정으로 응시 기록을 불러오지 못했습니다. 링크에는 문제가 없습니다. 잠시 뒤 다시 시도해 주세요.</p><div class="btnrow"><button onclick="retryEnterRetake(this)">다시 시도</button></div></div>`; }
+  else if(v==='formsfail'){ h=`<div class="card"><h1>문장 은행을 받지 못했습니다</h1><p class="lede">재시 문장을 고르는 자료(문장 은행)를 내려받지 못했습니다. 휴대폰 데이터가 약하면 이럴 수 있습니다. 링크에는 문제가 없습니다 — 와이파이에 연결하거나 잠시 뒤 다시 시도해 주세요.</p><div class="btnrow"><button onclick="retryForms(this)">다시 시도</button></div></div>`; }
+  else if(v==='unsent'){ const u=S._unsent||{}, p=u.p||{}, tm=new Date(u.t||0);
+    h=`<div class="card"><h1>보내지 못한 재시 결과가 있습니다</h1>
+      <p class="lede">${esc(COURSE[p.course]||p.course||'')} ${esc(p.round)}회 ${esc(attName(p.attempt))} · <b class="mono">${pt(p.score)}</b>점 · ${(tm.getMonth()+1)}/${tm.getDate()} ${('0'+tm.getHours()).slice(-2)}:${('0'+tm.getMinutes()).slice(-2)} 이 기기에서 제출 — 시트에 저장이 확인되지 않았습니다. 이 결과를 먼저 보내야 다음 단계(성적표 · 다음 재시)로 이어집니다.</p>
+      <div id="saveStatusLine" class="savline" style="margin:0 0 9px;font-size:13px">${SAVE_STATE==='fail'?saveStatusHTML():''}</div>
+      <div class="btnrow"><button onclick="resendUnsent(this)">다시 보내기</button></div>
+      <p class="note" style="margin-top:12px"><a href="#" onclick="dropUnsentHere();return false">이 답안을 버리고 처음부터</a> · 버린 답안은 되살릴 수 없습니다.</p></div>`; }
+  else if(v==='retakeresume'){ const r=S._resume||{};
+    h=`<div class="card"><div class="resume" style="margin:0 0 12px"><div style="flex:1"><b>풀던 재시가 있습니다</b> · ${ChemEngine.attemptName(S.attemptNo)} · 응답 <b class="mono">${r.done||0}</b>/${r.n||0}</div></div>
+      <p class="lede">강의록 확인은 이미 마쳤습니다. 풀던 곳부터 이어서 풀 수 있습니다.</p>
+      <div class="btnrow"><button class="ghost" onclick="resumeRetakeFresh()">강의록 확인으로</button><button onclick="resumeRetakeGo()">이어서 풀기 →</button></div></div>`; }
   else if(v==='retakepassed'){ const pr=S._passRow||{};
     h=`<div class="card"><div class="hero"><div class="seal">✓</div><h1>이미 통과한 회차입니다</h1>
       <p class="lede" style="margin:0">${S.name?S.name+' · ':''}${S.round?(S.round.title||''):''} · ${pr.attempt?attName(pr.attempt):''} <b class="mono">${pt(pr.score)}</b>점 통과</p>
@@ -976,8 +1192,9 @@ function render(){
     const hk=ChemEngine.studentKey(S.name,S.school);
     const hist=(STUDENT_HIST_KEY===hk)?(STUDENT_HIST||{}):{};
     const anyHist=Object.keys(hist).length>0;
-    const sv=savedSession();
-    h=(sv?`<div class="resume"><div style="flex:1">채점하던 내용이 있습니다 · <b>${sv.name}</b> · ${ChemEngine.attemptName((sv.attemptNo||1)-1)} (${sv.answers.filter(a=>a).length}/${sv.keyItems.length})</div><button onclick="resume()">이어하기</button><button class="x" onclick="clearSession();render()">지우기</button></div>`:'')+
+    const sv=savedTeacherSession(), us=unsentAll();
+    h=(us.length?`<div class="resume" style="border-color:#e3b4ae;background:#fbefed"><div style="flex:1"><b>시트 저장이 확인되지 않은 결과 ${us.length}건</b> · ${us.slice(0,3).map(x=>esc(x.p.name||'')+' '+esc(COURSE[x.p.course]||x.p.course)+' '+x.p.round+'회 '+esc(attName(x.p.attempt))).join(' · ')}${us.length>3?' …':''}</div><button onclick="resendAllUnsent(this)">모두 다시 보내기</button></div>`:'')+
+      (sv?`<div class="resume"><div style="flex:1">채점하던 내용이 있습니다 · <b>${sv.name}</b> · ${ChemEngine.attemptName((sv.attemptNo||1)-1)} (${sv.answers.filter(a=>a).length}/${sv.keyItems.length})</div><button onclick="resume()">이어하기</button><button class="x" onclick="clearSession();render()">지우기</button></div>`:'')+
     `<div class="card"><h1>시험 선택</h1><p class="lede">${S.name?`${S.name} · ${S.school}${S.grade?' '+S.grade+'학년':''}`:'채점할 회차를 먼저 고르세요. 학생 이름은 다음 화면에서 넣습니다.'}</p>
       <div class="tabs">${Object.keys(COURSE).map(c=>`<button class="${c===courseTab?'sel':''}" onclick="courseTab='${c}';render()">${COURSE[c]}</button>`).join('')}</div>
       <div class="rgrid">${rounds.map(r=>{const st=hist[r.course+'#'+r.round];
@@ -1007,7 +1224,7 @@ function render(){
     const g=S.graded,dx=S.dx,att=attName(S.attempts[S.attempts.length-1].attempt),col=g.pass?'var(--o)':'var(--x)';
     h=`<div class="card">
       ${STU&&S.attemptNo>=2?stuPill(stuRetakeNo()):''}<h1>${STU?'결과':'성적 진단'} <span class="muted" style="font-weight:500">· ${att}</span></h1>
-      <div class="scorewrap"><div class="big mono" style="color:${col}">${g.score}</div><div class="denom mono">/ ${g.max}</div>
+      <div class="scorewrap"><div class="big mono" style="color:${col}">${pt(g.score)}</div><div class="denom mono">/ ${g.max}</div>
         <div style="margin-left:auto"><span class="verdict ${g.pass?'p':'f'}">${g.pass?'통과':'미달'}</span></div></div>
       <div class="level"><i style="width:${g.score}%;background:${col}"></i><span class="pass" style="left:${g.passScore}%"></span></div>
       <div class="lvlnote"><span>0</span><span>통과선 ${g.passScore}</span><span>100</span></div>
@@ -1017,10 +1234,11 @@ function render(){
       ${dx.byMisconception.slice(0,8).map(m=>`<div class="kv"><span>${m.mis}</span><span class="r">${m.unit} · <b class="mono">${m.count}</b></span></div>`).join('')||'<p class="muted">없음</p>'}
       <h2>단원별 정답률</h2>
       ${dx.byUnit.map(u=>`<div class="ubar"><span class="un">${u.unit}</span><div class="ut"><i style="width:${100-u.rate}%"></i></div><span class="uv mono">${u.total-u.wrong}/${u.total}</span></div>`).join('')}
+      ${STU&&!g.pass&&S.attemptNo>=2?`<div class="gagain"><b>오늘은 강의록, 다음 재시는 내일을 권합니다.</b> 지난 기록에서 떨어진 직후 이어 본 재시는 평균 +1.8점이었고, 하루를 두고 본 재시는 평균 +13.3점이었습니다. 틀린 개념의 강의록을 오늘 읽고, 다음 재시는 내일 이 링크로 이어 보세요.</div>`:''}
       <div class="btnrow">${g.pass?`<button class="ok" onclick="go('done')">통과 화면으로</button>`:`<button onclick="afterReport()">강의록 학습 후 재시 준비</button>`}${STU?'':`<button class="ghost" onclick="nextStudent()">다음 학생 채점 →</button>`}</div>
       ${STU?`<div class="plink">
         <div id="saveStatusLine" class="savline" style="margin:0 0 9px;font-size:13px">${saveStatusHTML()}</div>
-        <a class="stulink" href="${stuReportHref()}">내 성적표 보기 →</a>
+        ${stuReportLinkHTML()}
       </div>`:`<div class="plink">
         <div class="pll">학부모 리포트 링크 <span class="muted">· 이 학생 전용, 회차 쌓이면 자동 갱신</span></div>
         <div class="plurl mono">${reportLink()}</div>
@@ -1036,7 +1254,7 @@ function render(){
     const reqUnlocked=reqG.filter(g=>g._unlocked).length;
     const pct=Math.round(100*reqUnlocked/Math.max(1,reqG.length));
     const gateHTML=(g)=>{ const i=gs.indexOf(g);
-        const st=g._stage||0; const c=g.checks[st]; const tot=g.checks.length;
+        const st=g._stage||0; const c=gateQ(g); const tot=g.checks.length; const alt=gateAlt(g);
         /* 폴백 확인 문제(옳은 문장을 O 로 · 학생이 틀린 원래 문장을 원래 정답으로)는 «개념 → 적용» 이 아니라
            같은 것을 다시 묻는 것이라 단계 이름을 «확인» 으로만 찍는다. form 에서 온 확인 문제만 개념 확인·적용. */
         const sl=c.fallback?(tot>1?(st+1)+'단계 · 확인':'확인'):(tot>1?(st===0?'1단계 · 개념 확인':'2단계 · 적용'):'확인');
@@ -1054,7 +1272,8 @@ function render(){
           ${dsHTML(g.c)}
           ${g._unlocked?`<div class="gdone">${tot>1?'두 단계 모두 통과했습니다.':'확인 문제를 통과했습니다.'}</div>`
             :`${st===0?`<div class="retrieval">강의록을 덮고, 핵심을 스스로 한 문장으로 떠올린 뒤 답해 보세요.</div>`:''}<div class="cqstage">${sl}</div><div class="cq"><b>확인.</b> ${c.s}</div>
-              ${g._wrong?`<div class="feedback"><b>다시 봅시다.</b> 정답은 <b>${c.a}</b> 입니다.${c.f?' 핵심: '+c.f:''}${c.w?'<br><span class="muted">'+c.w+'</span>':''}<div><button class="ghost sm" onclick="retryCheck(${i})">다시 풀기</button></div></div>`
+              ${g._fb==='hint'?`<div class="feedback" role="status"><b>아직이에요.</b> 정답은 바로 알려 주지 않습니다. 위 강의록을 다시 펴서 읽고${alt?', 같은 개념을 <b>다른 문장</b>으로 다시 풀어 보세요.':', 한 번 더 풀어 보세요.'}<div><button class="ghost sm" onclick="retryCheck(${i})">${alt?'다른 문장으로 다시 풀기':'다시 풀기'}</button></div></div>`
+                :g._fb==='reveal'?`<div class="feedback" role="status"><b>다시 봅시다.</b> 정답은 <b>${c.a}</b> 입니다.${c.f?' 핵심: '+c.f:''}${c.w?'<br><span class="muted">'+c.w+'</span>':''}<div><button class="ghost sm" onclick="retryCheck(${i})">다시 풀기</button></div></div>`
                 :`<div class="oxbtns" style="max-width:240px"><button class="o" style="padding:11px 0;font-size:17px" onclick="answerCheck(${i},'O')">O</button><button class="x" style="padding:11px 0;font-size:17px" onclick="answerCheck(${i},'X')">X</button></div>`}`}
         </div>`; };
     h=`<div class="card">${STU?stuPill(S.attemptNo||1).replace('재시 '+(S.attemptNo||1)+'차','다음: 재시 '+(S.attemptNo||1)+'차'):''}<h1>강의록 확인</h1><p class="lede">틀린 개념의 강의록을 읽고, 확인 문제(개념에 따라 1~2문제)를 모두 맞히면 잠금이 풀립니다.${hasOpt?' 오개념이 많아, <b>핵심 '+reqG.length+'개</b>를 먼저 해제하면 재시를 볼 수 있고 나머지는 권장 학습입니다.':''}</p>
@@ -1081,8 +1300,9 @@ function render(){
       <p style="margin:14px 0 4px">잘했습니다. 다음 수업에서 봅시다.</p>
       <div class="ladder" style="justify-content:center">${S.attempts.map(a=>`<span class="lstep ${a.pass?'p':'f'}">${attName(a.attempt)} ${pt(a.score)}${a.pass?' ✓':''}</span>`).join('')}</div></div>
       <!-- 회차를 같이 넘긴다. 안 넘기면 심화가 안 배운 단원까지 낸다. (화학Ⅰ 심화도 설계 9단계에 켰다.) -->
-      <a class="challengebtn" href="challenge.html?course=${S.round.course}&amp;round=${S.round.round}"><span class="cbadge">A밴드</span>한 단계 위 심화 도전 →<small>통과한 지금, 배운 데까지에서 더 어려운 문제로 실력의 끝을 확인해 보세요</small></a>
-      ${STU?`<div style="max-width:340px;margin:16px auto 0"><div id="saveStatusLine" class="savline" style="margin:0 0 9px;font-size:13px;text-align:center">${saveStatusHTML()}</div><a class="stulink" href="${stuReportHref()}">내 성적표 보기 →</a></div></div>`:`<div style="max-width:340px;margin:16px auto 2px;padding-top:13px;border-top:1px solid #eee;text-align:center">
+      ${firstWrongCardHTML()}
+      <a class="challengebtn" href="challenge.html?course=${S.round.course}&amp;round=${S.round.round}${challengeQ()}"><span class="cbadge">A밴드</span>한 단계 위 심화 도전 →<small>통과한 지금, 배운 데까지에서 더 어려운 문제로 실력의 끝을 확인해 보세요</small></a>
+      ${STU?`<div style="max-width:340px;margin:16px auto 0"><div id="saveStatusLine" class="savline" style="margin:0 0 9px;font-size:13px;text-align:center">${saveStatusHTML()}</div>${stuReportLinkHTML()}</div></div>`:`<div style="max-width:340px;margin:16px auto 2px;padding-top:13px;border-top:1px solid #eee;text-align:center">
         <div class="pll" style="justify-content:center">학부모에게 통과 소식 전달 <span class="muted">· 리포트 링크 포함</span></div>
         <div class="btnrow" style="margin-top:7px;justify-content:center"><button class="ghost sm" onclick="copyPassMsg(this)">통과 소식 + 링크 복사</button></div>
       </div>
@@ -1103,11 +1323,27 @@ function saveId(){S.name=$('#f_name').value.trim()||'학생';S.school=$('#f_scho
 async function pickRound(file){S.roundId=file;$('#app').innerHTML='<div class="loading">시험 불러오는 중…</div>';
   const rd=await loadRound(file); if(!rd){$('#app').innerHTML='<div class="card"><p>이 회차 데이터는 배포 후 로드됩니다. (미리보기는 화학Ⅱ 7회만 내장)</p><div class="btnrow"><button class="ghost" onclick="go(\'select\')">뒤로</button></div></div>';return;}
   S.round=rd;go('id');}
-async function resume(){const sv=savedSession();if(!sv)return;$('#app').innerHTML='<div class="loading">불러오는 중…</div>';
+async function resume(){const sv=savedTeacherSession();if(!sv)return;$('#app').innerHTML='<div class="loading">불러오는 중…</div>';
   const rd=await loadRound(sv.roundId); if(!rd){clearSession();render();return;}
   S.round=rd;S.roundId=sv.roundId;S.name=sv.name;S.school=sv.school;S.grade=sv.grade;S.isTest=sv.isTest;
   S.attemptNo=sv.attemptNo;S.answers=sv.answers;S.cur=sv.cur;S.keyItems=sv.keyItems;S.attempts=sv.attempts;S.seen=sv.seen;S.wrongStmts=sv.wrongStmts||{};S._retakeUnasked=sv.retakeUnasked||[];S._retakeSeenGuess=!!sv.retakeSeenGuess;
-  await ensureForms(); go(sv.view);}
+  S._balance=!!sv.balance;S._review=sv.review||[];S._t0=sv.t0||null;S._away=sv.away||0;S._gateSecs=sv.gateSecs;S._gateAssist=sv.gateAssist||0;S._firstWrong=sv.firstWrong||null;
+  if(!await ensureForms()){ formsFail(resume); return; } go(sv.view);}
+/* 회차 선택 화면의 «저장이 확인되지 않은 결과» 를 차례로 다시 보낸다(선생님 OMR 채점에서 저장이 실패한 채 다음 학생으로 넘어간 경우). */
+async function resendAllUnsent(btn){ if(btn){btn.disabled=true;btn.textContent='보내는 중…';}
+  var us=unsentAll(), ok=0;
+  for(var i=0;i<us.length;i++){ await sendPayload(us[i].p,us[i].code); if(SAVE_STATE==='ok'||SAVE_STATE==='refused') ok++; }
+  SAVE_STATE=null; SERVER_LINK=null; render();   // 다른 학생의 링크가 다음 채점에 남지 않게
+  try{ alert(us.length+'건 가운데 '+ok+'건을 보냈습니다.'+(ok<us.length?' 나머지는 잠시 뒤 다시 시도하세요.':'')); }catch(e){} }
+/* 재시 링크의 «보내지 못한 재시 결과» 화면 */
+async function resendUnsent(btn){ if(btn){btn.disabled=true;btn.textContent='보내는 중…';}
+  var u=S._unsent, a=S._retakeArgs||[]; if(!u) return;
+  await sendPayload(u.p,u.code);
+  if(SAVE_STATE==='ok'||SAVE_STATE==='refused'){ var st=SAVE_STATE; SAVE_STATE=null; if(st==='refused'){ try{ alert(SAVE_NOTE||'서버가 이 결과를 받지 않았습니다.'); }catch(e){} } enterRetake(a[0],a[1],a[2]); }
+  else render(); }
+function dropUnsentHere(){ var u=S._unsent, a=S._retakeArgs||[]; if(!u) return;
+  var ok=true; try{ ok=window.confirm('이 기기에 남은 재시 답안을 버리고 처음부터 시작할까요? 버린 답안은 되살릴 수 없습니다.'); }catch(e){}
+  if(!ok) return; unsentDrop(u.p); SAVE_STATE=null; enterRetake(a[0],a[1],a[2]); }
 function resetAll(){clearSession();S=blank();render();}
 function nextStudent(){var kr=S.round,ki=S.roundId;clearSession();S=blank();S.round=kr;S.roundId=ki;S.view='id';render();window.scrollTo(0,0);}
 

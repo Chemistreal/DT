@@ -497,8 +497,42 @@ function normSchool(s) { s = (s || '').replace(/\s+/g, '').trim(); return s.repl
       .map(function (o) { return o.x; });
   }
 
-  function buildGate(wrongConcepts, formsBank, seenStatements) {
-    formsBank = formsBank || {}; seenStatements = seenStatements || {};
+  /* ── 정답 O/X 반반 (선생님 결정 2026-12-10 · 점검 dt-student-3 · dt-content-1) ─────────────────────
+     은행은 개념마다 O 문장을 앞에 두고(첫 문장이 O 인 개념 96%) 재시·게이트는 «안 본 첫 문장» 을 골라서, 재시 정답의 O 가
+     60~70%였다. 틀린 X 문장은 다시 안 내므로 재시를 거듭할수록 O 쪽으로 더 쏠렸다 — 첫 응시부터 «전부 O» 만 누르는 학생이
+     56개 회차 전부를 재시 11번 안에 통과했고(13개 회차는 첫 재시), 실제로 그렇게 통과한 기록이 있다. 게이트 확인 문제도 85%가 O 였다.
+     그래서 재시·게이트 문장을 고를 때 O/X 를 반반에 맞춘다:
+       · 재시 — 늘 하던 대로 고른 뒤(쉬운 것부터 · 안 본 것 · 틀린 문장 재노출 없음), 많은 쪽 답의 자리를 정해진 차례(섞인 순서)로
+         돌며 같은 개념의 반대 답 문장(없으면 범위 안 다른 개념의 반대 답 문장)으로 바꿔 |O − X| ≤ 2 가 될 때까지(60문항이면 O 29~31).
+         바꾸는 자리를 앞에서부터 고르면 «앞은 X · 뒤는 O» 같은 무늬가 생겨 그것도 답이 된다 — 그래서 섞인 순서다(같은 입력이면 같은 순서).
+       · 게이트 — 확인 문제마다 O/X 를 정해진 동전(같은 입력이면 같은 면)으로 고르고, 누계가 두 개 넘게 갈리면 모자란 쪽으로.
+     ⚠ 이미 나간 재시지와 대조(retakeCids)·종이 채점이 깨지지 않게 **켜는 날 이후의 첫 응시분부터** 쓴다(BALANCE_FROM · 한국 시각).
+       화학Ⅰ은 반마다 회차가 달라 회차 번호가 아니라 첫 응시 날짜로 가른다. 부르는 쪽이 첫 응시 시각으로 balanceOn() 을 물어
+       opts.balance 로 넘긴다(index.html · retakegen.js 가 같은 규칙). 날짜를 모르는 옛 행은 꺼진 채다 — 예전과 글자까지 같다. */
+  var BALANCE_FROM = '2026-12-11';
+  function balanceOn(firstDate) {
+    if (firstDate == null || firstDate === '') return false;
+    var t = (firstDate instanceof Date) ? firstDate.getTime() : new Date(firstDate).getTime();
+    return isFinite(t) && t >= new Date(BALANCE_FROM + 'T00:00:00+09:00').getTime();
+  }
+  function ansOf(x) { return String((x && x.a) || '').toUpperCase() === 'O' ? 'O' : 'X'; }
+  /* 같은 입력이면 같은 차례 — FNV-1a 씨앗 + mulberry32. Math.random 은 쓰지 않는다(링크 재진입 대조가 깨진다). */
+  function seedOf(str) { var h = 2166136261; str = String(str || ''); for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; }
+  function rng(seed) { var a = seed >>> 0; return function () { a = (a + 0x6D2B79F5) >>> 0; var t2 = a; t2 = Math.imul(t2 ^ (t2 >>> 15), t2 | 1); t2 ^= t2 + Math.imul(t2 ^ (t2 >>> 7), t2 | 61); return ((t2 ^ (t2 >>> 14)) >>> 0) / 4294967296; }; }
+  function shuffled(n, seed) { var r = rng(seed), a = []; for (var i = 0; i < n; i++) a.push(i); for (var j = n - 1; j > 0; j--) { var k = Math.floor(r() * (j + 1)); var x = a[j]; a[j] = a[k]; a[k] = x; } return a; }
+  /* 한 시험지 안에 «거의 같은 문장 · 답만 반대» 를 나란히 두면 한 문항이 다른 문항의 답을 알려 준다(점검 dt-content-7).
+     글자 두 개씩 겹침(Dice) 0.8 이상이면 닮았다고 본다. 반반 규칙이 켜진 재시에서만 피한다(옛 재시는 그대로). */
+  var BIG_MEMO = {};
+  function bigrams(s) { s = norm(s); if (BIG_MEMO.hasOwnProperty(s)) return BIG_MEMO[s]; var o = {}; for (var i = 0; i < s.length - 1; i++) { var b = s.substr(i, 2); o[b] = (o[b] || 0) + 1; } return (BIG_MEMO[s] = o); }
+  function dice(a, b) { var n = 0, ta = 0, tb = 0, k; for (k in a) { ta += a[k]; if (b[k]) n += Math.min(a[k], b[k]); } for (k in b) tb += b[k]; return (ta + tb) ? 2 * n / (ta + tb) : 0; }
+  var NEAR_PAIR = 0.8;
+
+  function buildGate(wrongConcepts, formsBank, seenStatements, opts) {
+    formsBank = formsBank || {}; seenStatements = seenStatements || {}; opts = opts || {};
+    var bal = !!opts.balance, gO = 0, gX = 0;
+    var coin = rng(seedOf('gate#' + (wrongConcepts || []).map(function (w) { return w.c || w.mis || ''; }).join(',')));
+    function want() { if (gO - gX >= 2) return 'X'; if (gX - gO >= 2) return 'O'; return coin() < 0.5 ? 'O' : 'X'; }
+    function count(c) { if (ansOf(c) === 'O') gO++; else gX++; }
     var gates = [];
     wrongConcepts.forEach(function (w) {
       var checks = [], fallback = false;
@@ -512,28 +546,36 @@ function normSchool(s) { s = (s || '').replace(/\s+/g, '').trim(); return s.repl
            가져가면 재시에 어려운 문장만 남아 «재시는 더 쉽게» 가 거꾸로 된다(재어 보니 재시 평균 lvl
            1.30 → 1.36). */
         var fresh = all.filter(function (fm) { return !seenStatements[norm(fm.s)]; });
-        for (var i = 0; i < budget && i < fresh.length; i++) { var p = fresh[i]; checks.push({ s: p.s, a: p.a, f: p.f, w: p.w }); seenStatements[norm(p.s)] = 1; }
+        for (var i = 0; i < budget && fresh.length; i++) {
+          var pi = 0;
+          if (bal) { var wa = want(); for (var q = 0; q < fresh.length; q++) { if (ansOf(fresh[q]) === wa) { pi = q; break; } } }
+          var p = fresh.splice(pi, 1)[0]; checks.push({ s: p.s, a: p.a, f: p.f, w: p.w }); seenStatements[norm(p.s)] = 1; count(p);
+        }
       }
-      if (checks.length < 2 && w.fix && !formSet[norm(w.fix)] && !has(w.fix)) {   // ① 옳은 문장(form 이 아닐 때만)
-        var cf = { s: w.fix, a: 'O', f: w.fix, w: w.why, fallback: true };
-        checks.push(cf); seenStatements[norm(cf.s)] = 1;
-      }
-      if (checks.length < 2 && w.s && (w.a === 'O' || w.a === 'X') && !has(w.s)) {  // ② 틀린 원래 문장을 원래 정답으로
-        var cs = { s: w.s, a: w.a, f: w.fix, w: w.why, fallback: true };
-        checks.push(cs); seenStatements[norm(cs.s)] = 1;
-      }
+      var fb1 = (w.fix && !formSet[norm(w.fix)]) ? { s: w.fix, a: 'O', f: w.fix, w: w.why, fallback: true } : null;   // ① 옳은 문장(form 이 아닐 때만)
+      var fb2 = (w.s && (w.a === 'O' || w.a === 'X')) ? { s: w.s, a: w.a, f: w.fix, w: w.why, fallback: true } : null;  // ② 틀린 원래 문장을 원래 정답으로
+      var order = [fb1, fb2];
+      if (bal && fb2 && ansOf(fb2) === 'X' && want() === 'X') order = [fb2, fb1];
+      order.forEach(function (cf) {
+        if (cf && checks.length < 2 && !has(cf.s)) { checks.push(cf); seenStatements[norm(cf.s)] = 1; count(cf); }
+      });
       if (!checks.length) {               // 최후 폴백: cid 없고 문장도 없음 → 옳은 문장 재확인(정답 O)
         var cl = { s: w.fix || w.mis, a: 'O', f: w.fix, w: w.why, fallback: true };
-        checks.push(cl); seenStatements[norm(cl.s)] = 1;
+        checks.push(cl); seenStatements[norm(cl.s)] = 1; count(cl);
       }
+      /* 다시 묻기 문장(alts · 2026-12-10 선생님 결정). 틀리면 정답을 바로 보여 주지 않고 강의록을 다시 펴게 한 뒤 **다른 문장**으로
+         묻는다. 예전에는 정답을 먼저 보여 주고 같은 문장을 다시 내서, 읽지 않고 두 번 누르면 풀렸다(점검 pedagogy-1).
+         form 은 재시 몫(GATE_RESERVE)이라 더 안 쓴다 — 폴백 ①② 가운데 확인 문제로 안 쓴 것만. seen 에는 안 넣는다: 학생이 틀려야
+         나오는 문장이라, 넣으면 같은 입력에 다른 재시가 나온다(②는 틀린 문장이라 재시에 어차피 안 나오고, ①은 form 이 아니다). */
+      var alts = [fb2, fb1].filter(function (x) { return x && !has(x.s); }).map(function (x) { return { s: x.s, a: x.a, f: x.f, w: x.w, fallback: true, alt: true }; });
       fallback = checks.every(function (c) { return !!c.fallback; });
       gates.push({
         c: w.c, unit: w.unit, mis: w.mis,
         reading: w.reading || null, hasReading: w.hasReading,
-        checks: checks, check: checks[0], fallback: fallback
+        checks: checks, check: checks[0], fallback: fallback, alts: alts
       });
     });
-    return { gates: gates, seenStatements: seenStatements };
+    return { gates: gates, seenStatements: seenStatements, balance: bal };
   }
 
   // ---------- 6) 재시 생성 (점점 쉽게 + 개별화) ----------
@@ -554,8 +596,10 @@ function normSchool(s) { s = (s || '').replace(/\s+/g, '').trim(); return s.repl
      정시 문장은 부르는 쪽이 넘기는 refLvl(정시 문항 배열 · lvlOn 회차만)에서 읽는다 — 문항의 c 머리로 과목,
      n 머리('4-01' → 4회)로 회차를 안다. ⚠ 이미 치른 회차의 재재시는 저장된 서명(retakeCids)과 다시 만든
      문항이 같아야 대조·종이 채점이 맞는다(LVL_FROM 과 같은 까닭). 그래서 아직 시작 전인 화학Ⅰ 심화만
-     1회부터 켠다. 다른 과목은 아직 아무도 재재시를 안 본 회차 번호를 여기에 적으면 그 회차부터 켜진다. */
-  var REEXP_FROM = { ch1s: 1 };
+     1회부터 켠다. 다른 과목은 아직 아무도 재재시를 안 본 회차 번호를 여기에 적으면 그 회차부터 켜진다.
+     2026-12-10: 백업(605건)에 화학Ⅰ 12회 · 화학Ⅱ 17회 · 일반화학 8회 이상의 행이 하나도 없어 LVL_FROM 과 같은 회차부터 켰다
+     (점검 dt-content-9 — 재재시에 그 회차 정시 문장이 중앙값 1~2개 · 많게는 10개 다시 나오고 있었다). */
+  var REEXP_FROM = { ch1: 12, ch1s: 1, ch2: 17, gc: 8 };
   var CODE_COURSE = [['CH1S-', 'ch1s'], ['CH1-', 'ch1'], ['CH2-', 'ch2'], ['GC-', 'gc']];
   function jeongsiGuard(attemptNo, ref) {
     if (!(Number(attemptNo) >= 3) || !Array.isArray(ref) || !ref.length) return null;
@@ -567,8 +611,13 @@ function normSchool(s) { s = (s || '').replace(/\s+/g, '').trim(); return s.repl
     ref.forEach(function (x) { if (!x) return; if (x.s) J[norm(x.s)] = 1; if (x.c && cs.indexOf(x.c) < 0) cs.push(x.c); });
     return { J: J, cs: cs };
   }
-  function buildRetake(attemptNo, cbandVersions, wrongCids, formsBank, seenStatements, wrongStmts, refLvl) {
-    formsBank = formsBank || {}; seenStatements = seenStatements || {}; wrongStmts = wrongStmts || {};
+  /* opts (2026-12-10 · 없으면 예전과 글자까지 같다)
+       balance: true 면 정답 O/X 를 반반으로(위 BALANCE_FROM) · 한 시험지 안 «닮은 문장 · 답만 반대» 짝을 피한다
+       review : [cid, …] 간격 복습할 개념(reviewCids) — balance 가 켜졌을 때만, 맞힌 개념 자리 몇 개를 그 개념의 안 본 문장으로 */
+  var REVIEW_MAX = 4;
+  function buildRetake(attemptNo, cbandVersions, wrongCids, formsBank, seenStatements, wrongStmts, refLvl, opts) {
+    formsBank = formsBank || {}; seenStatements = seenStatements || {}; wrongStmts = wrongStmts || {}; opts = opts || {};
+    var BAL = !!opts.balance;
     var G = jeongsiGuard(attemptNo, refLvl);
     function inJ(s) { return !!(G && G.J[norm(s)]); }
     var wrong = {};
@@ -595,6 +644,8 @@ function normSchool(s) { s = (s || '').replace(/\s+/g, '').trim(); return s.repl
     function withLvl(o, src) { if (src && src.lvl != null) o.lvl = src.lvl; return o; }   // lvl 은 있을 때만 싣는다
 
     var usedThis = {};                 // 이 시도에서 쓴 문장 → 한 시험 안 중복 절대 방지
+    var addedSeen = {};                // 이 호출이 seen 에 새로 넣은 문장 — 반반 맞추기로 빠진 문장은 다시 뺀다(학생이 안 봤다)
+    var preSeen = {}; Object.keys(seenStatements).forEach(function (k) { preSeen[k] = 1; });
     var subCids = base.map(function (it) { return it.c; }).filter(function (c, i, a) { return c && a.indexOf(c) === i; }); // 대체용 범위 내 개념
     function avail(c, fn) { return formsOf(c).find(fn); }
     function nwFresh(c) { return avail(c, function (fm) { return !usedThis[norm(fm.s)] && !seenStatements[norm(fm.s)] && !wrongStmts[norm(fm.s)] && !inJ(fm.s); }); }
@@ -638,7 +689,7 @@ function normSchool(s) { s = (s || '').replace(/\s+/g, '').trim(); return s.repl
       }
       if (!pick) { var sub = subForm(); if (sub) { pick = sub; subbed = true; } }  // 소진 → 범위 내 다른 개념으로 대체
       if (!pick) pick = orig;                                                       // 최후(이론상 도달 안 함)
-      usedThis[norm(pick.s)] = 1; seenStatements[norm(pick.s)] = 1;
+      usedThis[norm(pick.s)] = 1; seenStatements[norm(pick.s)] = 1; if (!preSeen[norm(pick.s)]) addedSeen[norm(pick.s)] = 1;
       var pfb = formsBank[pick.c];
       var mis = (pfb && pfb.m) || (fb && fb.m) || '';
       return withLvl({ c: pick.c, u: it.u, mis: mis, a: pick.a, s: pick.s, f: pick.f, w: pick.w,
@@ -675,7 +726,7 @@ function normSchool(s) { s = (s || '').replace(/\s+/g, '').trim(); return s.repl
         var c2 = missing[0], fb2 = formsBank[c2];
         var p2 = nwFresh(c2) || nwUnused(c2);
         if (!p2) { missing.shift(); s2--; continue; }  // 낼 문항이 없으면 다음 개념으로
-        usedThis[norm(p2.s)] = 1; seenStatements[norm(p2.s)] = 1;
+        usedThis[norm(p2.s)] = 1; seenStatements[norm(p2.s)] = 1; if (!preSeen[norm(p2.s)]) addedSeen[norm(p2.s)] = 1;
         if (firstAt[c2] == null) firstAt[c2] = s2;
         items[s2] = withLvl({ c: c2, u: items[s2].u, mis: (fb2 && fb2.m) || '',
                       a: p2.a, s: p2.s, f: p2.f, w: p2.w,
@@ -684,7 +735,118 @@ function normSchool(s) { s = (s || '').replace(/\s+/g, '').trim(); return s.repl
         missing.shift();
       }
     }
-    return { items: items, seenStatements: seenStatements, n: items.length };
+    if (BAL) balanceItems();
+    return { items: items, seenStatements: seenStatements, n: items.length, balance: BAL,
+             review: items.filter(function (x) { return x.review; }).length };
+
+    /* ── 반반 규칙이 켜졌을 때만 (위 BALANCE_FROM) ── */
+    function setItem(ix, o) {
+      var old = norm(items[ix].s);
+      delete usedThis[old];
+      if (addedSeen[old]) { delete seenStatements[old]; delete addedSeen[old]; }
+      items[ix] = o;
+      var k = norm(o.s); usedThis[k] = 1; seenStatements[k] = 1; if (!preSeen[k]) addedSeen[k] = 1;
+    }
+    function nearOpp(s, a, skip) {     // 이미 실린 문장 가운데 닮았고 답만 반대인 것이 있나
+      var bs = bigrams(s);
+      for (var i = 0; i < items.length; i++) { if (i === skip) continue;
+        if (ansOf(items[i]) !== a && dice(bs, bigrams(items[i].s)) >= NEAR_PAIR) return true; }
+      return false;
+    }
+    /* 개념 c 의 문장 가운데 답이 a 인 것(쉬운 것부터). tier 0 = 안 본 · 안 틀린 것, 1 = 본 적은 있지만 맞힌 것,
+       2 = 틀렸던 문장(최후 — reusedWrong 으로 표시). 이 시험지에 이미 실린 것 · 그 회차 정시 문장(재재시 이상)은 늘 뺀다. */
+    function freshOf(c, a, skip, tier) {
+      tier = tier || 0;
+      return formsOf(c).find(function (fm) { var k = norm(fm.s);
+        if (ansOf(fm) !== a || usedThis[k] || inJ(fm.s)) return false;
+        if (tier === 0 && (seenStatements[k] || wrongStmts[k])) return false;
+        if (tier === 1 && wrongStmts[k]) return false;
+        return !nearOpp(fm.s, a, skip); });
+    }
+    function mk(ix, c, fm, extra) {
+      var pfb = formsBank[c], o = withLvl({ c: c, u: items[ix].u, mis: (pfb && pfb.m) || items[ix].mis || '', a: fm.a, s: fm.s, f: fm.f, w: fm.w,
+        targeted: false, substituted: false, swapped: true, reusedWrong: !!wrongStmts[norm(fm.s)] }, fm);
+      for (var k in extra) o[k] = extra[k];
+      return o;
+    }
+    function balanceItems() {
+      var n = items.length; if (!n) return;
+      var order = shuffled(n, seedOf('bal#' + attemptNo + '#' + base.map(function (x) { return x.c; }).join(',') + '#' + Object.keys(wrong).sort().join(',')));
+      /* ① 간격 복습(점검 pedagogy-3): 지난 회차에서 틀렸고 지금 «다시 볼 때» 인 개념을, 맞힌 개념의 자리(한 개념이 두 번째로 차지한
+         자리부터) 몇 개에 그 개념의 안 본 문장으로 싣는다. 틀린 개념 자리 · 이미 이 재시에 나온 개념은 건드리지 않는다. */
+      var rv = (opts.review || []).filter(function (c, i, a) { return c && a.indexOf(c) === i && !wrong[c] && formsBank[c] && (formsBank[c].forms || []).length &&
+        !items.some(function (x) { return x.c === c; }); }).slice(0, REVIEW_MAX);
+      if (rv.length) {
+        var cntC = {}; items.forEach(function (x) { cntC[x.c] = (cntC[x.c] || 0) + 1; });
+        var slots = order.filter(function (ix) { var x = items[ix]; return !x.targeted && !x.filledGap && !wrong[x.c]; })
+          .sort(function (a2, b2) { return (cntC[items[b2].c] > 1 ? 1 : 0) - (cntC[items[a2].c] > 1 ? 1 : 0); });
+        rv.forEach(function (c) {
+          var o = 0, x = 0; items.forEach(function (it) { if (ansOf(it) === 'O') o++; else x++; });
+          var wa = o > x ? 'X' : 'O';
+          for (var si = 0; si < slots.length; si++) { var ix = slots[si];
+            var fm = freshOf(c, wa, ix) || freshOf(c, wa === 'O' ? 'X' : 'O', ix);
+            if (fm) { cntC[items[ix].c]--; setItem(ix, mk(ix, c, fm, { review: true })); slots.splice(si, 1); break; } }
+        });
+      }
+      /* ② 한 시험지 안 «닮은 문장 · 답만 반대» 짝 — 뒤쪽 것을 같은 개념의 다른 문장으로(없으면 그대로). */
+      for (var i = 0; i < n; i++) {
+        if (!nearOpp(items[i].s, ansOf(items[i]), i)) continue;
+        var a0 = ansOf(items[i]), c0 = items[i].c;
+        var rep = freshOf(c0, a0, i) || freshOf(c0, a0 === 'O' ? 'X' : 'O', i);
+        if (rep) setItem(i, mk(i, c0, rep, { targeted: items[i].targeted, review: items[i].review || undefined, filledGap: items[i].filledGap || undefined, paired: true }));
+      }
+      /* ③ O/X 반반 — 많은 쪽 답의 자리를 섞인 차례로 돌며 같은 개념의 반대 답 문장으로. 맞힌 개념 자리는 그래도 없으면
+         범위 안 다른 개념(재시 묶음 개념 → 그 회차 정시 개념)의 반대 답 문장으로 바꾼다. 틀린 개념 자리는 그 개념을 지킨다.
+         안 본 문장으로 안 되면 본 적 있는(맞힌) 문장, 그래도 안 되면 **틀렸던 문장**까지 쓴다(reusedWrong). «전부 O» 로 재시를
+         거듭하면 X 문장은 전부 틀린 문장이 되어 안 본 X 가 동난다 — 그때 반반을 놓으면 재시가 다시 O 로 쏠려 결국 찍어서 통과한다
+         (모의: 이 단계 없이 56개 회차가 재시 11번 안에 모두 통과). 제대로 푸는 학생은 X 를 맞혀 1단계에서 끝난다. */
+      function tally() { var o = 0; items.forEach(function (it) { if (ansOf(it) === 'O') o++; }); return { o: o, x: n - o }; }
+      var pool = subCids.slice(); if (G) G.cs.forEach(function (c) { if (pool.indexOf(c) < 0) pool.push(c); });
+      for (var tier = 0; tier < 3; tier++) {
+        for (var pass = 0; pass < 2; pass++) {
+          for (var k = 0; k < n; k++) {
+            var T = tally(); if (Math.abs(T.o - T.x) <= 2) return;
+            var many = T.o > T.x ? 'O' : 'X', few = many === 'O' ? 'X' : 'O', ix2 = order[k], it = items[ix2];
+            if (ansOf(it) !== many) continue;
+            if (pass === 0) {
+              var fm2 = freshOf(it.c, few, ix2, tier);
+              if (fm2) setItem(ix2, mk(ix2, it.c, fm2, { targeted: it.targeted, review: it.review || undefined, filledGap: it.filledGap || undefined, balanced: true }));
+              continue;
+            }
+            if (it.targeted || it.review) continue;
+            for (var pj = 0; pj < pool.length; pj++) { var pc = pool[pj]; if (pc === it.c || wrong[pc]) continue;
+              var fm3 = freshOf(pc, few, ix2, tier);
+              if (fm3) { setItem(ix2, mk(ix2, pc, fm3, { substituted: true, balanced: true })); break; } }
+          }
+        }
+      }
+    }
+  }
+
+  /* ── 간격 복습할 개념 (점검 pedagogy-3 · 2026-12-10) ─────────────────────────
+     spacedReview 는 «언제 다시 볼까» 만 정하고 성적표에 이름 몇 개로 찍혔다 — 학생이 실제로 다시 떠올리는 자리가 없었다.
+     재시는 이미 «같은 범위를 새 문장으로» 다시 푸는 자리라, 지금 «다시 볼 때» 인 지난 개념 몇 개를 거기 싣는다(buildRetake opts.review).
+     rows: 그 학생 행(부르는 쪽이 TEST 여부를 첫 응시와 맞춰 걸러 넘긴다). **이 회차보다 앞 회차의 첫 응시만** 본다 —
+     뒤 회차 기록이 쌓여도 같은 재시가 다시 만들어져야 링크 재진입 대조가 맞는다. 이름 → 개념 코드는 은행의 m(대표 이름으로)에서,
+     같은 이름이 여럿이면 코드 글자순 첫 것. 이번에 틀린 개념(exclude)은 뺀다 — 이미 재시가 묻는다. */
+  var COURSE_PREFIX = { ch1: 'CH1-', ch1s: 'CH1S-', ch2: 'CH2-', gc: 'GC-' };
+  function reviewCids(rows, course, round, formsBank, exclude) {
+    var pre = COURSE_PREFIX[String(course || '')]; if (!pre) return [];
+    var rd = Number(round);
+    var rs = (rows || []).filter(function (r) { return r && String(r.course) === String(course) && Number(r.round) < rd; });
+    if (!rs.length) return [];
+    var due = spacedReview(rs, rd, course);
+    if (!due.length) return [];
+    var ex = {}; (Array.isArray(exclude) ? exclude : Object.keys(exclude || {})).forEach(function (c) { if (c) ex[c] = 1; });
+    var byMis = {};
+    Object.keys(formsBank || {}).sort().forEach(function (c) {
+      if (c.indexOf(pre) !== 0) return; var fb = formsBank[c];
+      if (!fb || !fb.m || !(fb.forms || []).length) return;
+      var mk = misCanon(fb.m); if (!(mk in byMis)) byMis[mk] = c;
+    });
+    var out = [];
+    due.forEach(function (d) { var c = byMis[d.mis]; if (c && !ex[c] && out.indexOf(c) < 0) out.push(c); });
+    return out.slice(0, REVIEW_MAX);
   }
 
   // ---------- 7) 누적 (학생 단위, 미응시는 생략, null-safe) ----------
@@ -1134,6 +1296,7 @@ function normSchool(s) { s = (s || '').replace(/\s+/g, '').trim(); return s.repl
     misCanon: misCanon, MIS_CANON: MIS_CANON,
     diagnose: diagnose, buildGate: buildGate, buildRetake: buildRetake, cumulative: cumulative,
     spacedReview: spacedReview, attemptOrder: order, GATE_RESERVE: GATE_RESERVE, lvlOn: lvlOn, LVL_FROM: LVL_FROM,
+    balanceOn: balanceOn, BALANCE_FROM: BALANCE_FROM, reviewCids: reviewCids, REVIEW_MAX: REVIEW_MAX, REEXP_FROM: REEXP_FROM,
     attemptLabel: attemptLabel, attemptName: attemptName,
     ROUND_MIS: ROUND_MIS, roundMisOf: roundMisOf,
     CHRONIC_MIN_ASKED: CHRONIC_MIN_ASKED, CHRONIC_MIN_RATE: CHRONIC_MIN_RATE, LVL_DEFAULT: LVL_DEFAULT

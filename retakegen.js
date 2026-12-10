@@ -36,8 +36,9 @@
     var r = await fetch((base || '') + 'appdata/round_' + key + '.json', { cache: 'force-cache' });
     ROUNDS[key] = await r.json(); return ROUNDS[key];
   }
+  /* peek=1 — 선생님이 재시지 PDF·ZIP 을 만드는 조회는 학생의 «성적표 열람» 이 아니다(점검 dt-student-9). 서버가 이 표지를 모르면 그냥 무시한다. */
   async function fetchRows(key, base) {
-    var r = await fetch(SAVE_URL + '?student=' + encodeURIComponent(tokWith(key)) + '&t=' + Date.now(), { cache: 'no-store' });
+    var r = await fetch(SAVE_URL + '?student=' + encodeURIComponent(tokWith(key)) + '&peek=1&t=' + Date.now(), { cache: 'no-store' });
     var j = await r.json(); return (j && j.rows) || [];
   }
 
@@ -92,6 +93,9 @@
     gFirst.perItem.forEach(function (p, i) { if (!p.ok && keyItems[i]) { curWrongCids[keyItems[i].c] = 1; curWrongStmts[CE.norm(keyItems[i].s)] = 1; } });
     keyItems.forEach(function (it) { seen[CE.norm(it.s)] = 1; });
     var co = null; try { co = await carryOf(rows, course, base); } catch (e) { co = null; }
+    /* 정답 O/X 반반 · 간격 복습 — «켜는 날» 이후 첫 응시분부터(ChemEngine.balanceOn). index.html enterRetake 와 같은 규칙·같은 입력. */
+    var bal = CE.balanceOn ? CE.balanceOn(first.date) : false;
+    var review = bal && CE.reviewCids ? CE.reviewCids(rows.filter(function (r) { return !!r.isTest === !!first.isTest; }), course, round, FORMS) : [];
     if (co) {
       Object.keys(co.seen).forEach(function (k) { seen[k] = 1; });
       Object.keys(co.wrongStmts).forEach(function (k) { curWrongStmts[k] = 1; });
@@ -100,7 +104,7 @@
     // 재시 레벨 2..attemptNo 를 순서대로 연쇄 재생성 (각 단계는 결정적)
     var curItems = null;
     for (var lvl = 2; lvl <= attemptNo; lvl++) {
-      var gen = CE.buildRetake(lvl, rd.retakeC, Object.keys(curWrongCids), FORMS, seen, curWrongStmts, CE.lvlOn(course, round) ? keyItems : false);  // seen 을 변형(누적) · 정시 문항 lvl 기준으로 쉬운 문장부터
+      var gen = CE.buildRetake(lvl, rd.retakeC, Object.keys(curWrongCids), FORMS, seen, curWrongStmts, CE.lvlOn(course, round) ? keyItems : false, { balance: bal, review: review });  // seen 을 변형(누적) · 정시 문항 lvl 기준으로 쉬운 문장부터
       curItems = (gen && gen.items) || [];
       if (!curItems.length) return null;
       if (lvl === attemptNo) break;                              // 목표 레벨 문항 = 이번에 볼 시험
@@ -116,7 +120,7 @@
       curWrongCids = nextWrongCids; curWrongStmts = nextWrongStmts;
       // seen 은 buildRetake 가 이미 이 레벨 문장까지 누적함
     }
-    return { items: curItems, first: first, wrongCids: Object.keys(curWrongCids), scoring: rd.scoring, attemptNo: attemptNo, carried: co ? co.rounds.length : 0 };
+    return { items: curItems, first: first, wrongCids: Object.keys(curWrongCids), scoring: rd.scoring, attemptNo: attemptNo, carried: co ? co.rounds.length : 0, balance: bal, review: review.length };
   }
 
   function keyString(its) { return (its || []).map(function (it) { return it.a === 'O' ? 'O' : 'X'; }).join(''); }
