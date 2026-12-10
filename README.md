@@ -68,6 +68,7 @@ NODE_PATH=tests/node_modules node tests/run.js
 | `tests/narrow.js` | 휴대폰 폭(360px)에서 화면이 옆으로 밀리는 것 |
 | `tools/pages_budget.py` | 배포 한도(1GB)에 벽으로 닿는 것 |
 | `tools/name_key.py` | 같은 학생이 앱마다 다른 이름으로 갈리는 것 (정한 뒤부터) |
+| `tools/stmt_lint.py` | 같은 문장이 파일마다 다른 답을 다는 것 · 반의어만 바꾼 두 문장이 둘 다 O 인 것 (CH2-179) |
 | `tools/store_ledger.py` | 브라우저에 무엇을 남기는지 적어 두지 않는 것 |
 | `tools/input_labels.py` | 입력칸에 이름이 없는 것 |
 | `tools/js_syntax.py` | 화면 안 자바스크립트가 깨진 채 나가는 것 |

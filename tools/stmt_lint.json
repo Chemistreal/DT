@@ -1,0 +1,95 @@
+{
+ "_": "점검 dt-content-7 · dt-data-3 — 지금 수를 박아 둔다. 늘어나면 stmt_lint.py --check 가 빨간불이다.",
+ "concentration": {
+  "round_ch1_05.json": [
+   "전자전이·스펙트럼 계열",
+   14
+  ],
+  "round_ch1_06.json": [
+   "오비탈 마디·양자수",
+   24
+  ],
+  "round_ch1_09.json": [
+   "확장옥텟·SN5,6",
+   17
+  ],
+  "round_ch1_10.json": [
+   "혼성오비탈·분자극성",
+   13
+  ],
+  "round_ch2_02.json": [
+   "기체·실제기체·반데르발스",
+   14
+  ],
+  "round_ch2_05.json": [
+   "고체 결정구조",
+   26
+  ],
+  "round_ch2_15.json": [
+   "적정·가수분해·다양성자",
+   18
+  ],
+  "round_ch2_17.json": [
+   "네른스트·농도차전지",
+   14
+  ]
+ },
+ "paper_pairs": {
+  "round_ch1_01.json": 4,
+  "round_ch1_02.json": 0,
+  "round_ch1_03.json": 0,
+  "round_ch1_04.json": 1,
+  "round_ch1_05.json": 2,
+  "round_ch1_06.json": 13,
+  "round_ch1_07.json": 4,
+  "round_ch1_08.json": 1,
+  "round_ch1_09.json": 8,
+  "round_ch1_10.json": 11,
+  "round_ch1_11.json": 1,
+  "round_ch1_12.json": 3,
+  "round_ch1_13.json": 5,
+  "round_ch1_14.json": 2,
+  "round_ch1_15.json": 1,
+  "round_ch1_16.json": 1,
+  "round_ch1_17.json": 1,
+  "round_ch1_18.json": 0,
+  "round_ch1s_01.json": 0,
+  "round_ch1s_02.json": 0,
+  "round_ch1s_03.json": 0,
+  "round_ch1s_04.json": 0,
+  "round_ch1s_05.json": 0,
+  "round_ch1s_06.json": 0,
+  "round_ch1s_07.json": 0,
+  "round_ch1s_08.json": 0,
+  "round_ch1s_09.json": 0,
+  "round_ch1s_10.json": 0,
+  "round_ch2_01.json": 1,
+  "round_ch2_02.json": 3,
+  "round_ch2_03.json": 1,
+  "round_ch2_04.json": 1,
+  "round_ch2_05.json": 11,
+  "round_ch2_06.json": 3,
+  "round_ch2_07.json": 2,
+  "round_ch2_08.json": 2,
+  "round_ch2_09.json": 1,
+  "round_ch2_10.json": 8,
+  "round_ch2_11.json": 2,
+  "round_ch2_12.json": 2,
+  "round_ch2_13.json": 2,
+  "round_ch2_14.json": 3,
+  "round_ch2_15.json": 3,
+  "round_ch2_16.json": 7,
+  "round_ch2_17.json": 5,
+  "round_ch2_18.json": 2,
+  "round_gc_01.json": 1,
+  "round_gc_02.json": 0,
+  "round_gc_03.json": 1,
+  "round_gc_04.json": 2,
+  "round_gc_05.json": 4,
+  "round_gc_06.json": 4,
+  "round_gc_07.json": 2,
+  "round_gc_08.json": 5,
+  "round_gc_09.json": 0,
+  "round_gc_10.json": 0
+ }
+}
