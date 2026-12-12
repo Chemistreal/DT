@@ -2875,7 +2875,28 @@ function sendNeeded_() {
    ⚠ 예전에는 탭을 clear() 로 비운 **다음** 썼다. 탭은 처음 만든 크기(새 탭 기본 1,000행) 그대로라 결과가 1,000줄에
      닿으면 비운 뒤 쓰기가 예외로 죽어 **빈 탭**이 남았을 것이다(2026-10-26 사고와 같은 종류). 이제
      ① 쓰기 전에 행을 늘리고(ensureRows_) ② 새 내용을 먼저 쓴 뒤 ③ 남는 아랫줄만 지운다 — 중간에 죽어도 옛 문자가 남는다. */
+/* ── 기록용 탭은 숨긴다 (2026-12-12 선생님: «알아서 숨겨») ─────────────────────
+   이름이 «_» 로 시작하는 탭(_오류 · _병합기록 · _링크별칭 · _옛링크 · _정리기록 · _roster · _이름코드 · _열람 ·
+   _안내기록 · _미룸 · _수입 · _meta …)은 서버가 쓰는 기록이다. 선생님이 보실 탭은 결과 · 문자발송 · 심화기록이다.
+   탭마다 **한 번만** 숨긴다 — 선생님이 일부러 다시 펼친 탭을 10분마다 도로 숨기면 안 된다(HID_TABS 에 이름을 적어 둔다).
+   새로 생긴 기록 탭은 다음 문자발송 갱신(저장 직후 또는 10분 트리거) 때 숨겨진다. 실패해도 본래 일은 막지 않는다. */
+function hideSystemTabs_() {
+  try {
+    var ss = ss_(); if (!ss || !ss.getSheets) return 0;
+    var props = PropertiesService.getScriptProperties(), done = {};
+    try { done = JSON.parse(props.getProperty('HID_TABS') || '{}') || {}; } catch (e0) { done = {}; }
+    var n = 0, changed = false;
+    ss.getSheets().forEach(function (sh) {
+      var nm = sh.getName();
+      if (nm.charAt(0) !== '_' || done[nm]) return;
+      try { if (!sh.isSheetHidden()) { sh.hideSheet(); n++; } done[nm] = 1; changed = true; } catch (e1) {}
+    });
+    if (changed) props.setProperty('HID_TABS', JSON.stringify(done));
+    return n;
+  } catch (e) { return 0; }
+}
 function buildSendSheet(e) {
+  hideSystemTabs_();
   if (e && e.triggerUid && !sendNeeded_()) return;               // 시간 트리거: 바뀐 것이 없으면 건너뛴다
   var ss = ss_();
   var src = ss.getSheetByName(TAB);                              // '결과'

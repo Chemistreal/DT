@@ -17,6 +17,7 @@ function makeSheet(name, rows, maxRows) {
   const sh = {
     _name: name, _rows: rows, _max: Math.max(maxRows || 0, rows.length), _reads: 0, _cleared: 0,
     getName() { return this._name; },
+    isSheetHidden() { return !!this._hidden; }, hideSheet() { this._hidden = true; return this; }, showSheet() { this._hidden = false; return this; },
     getLastRow() { let n = this._rows.length; while (n > 0 && (this._rows[n - 1] || []).every(v => v === '' || v == null)) n--; return n; },
     getLastColumn() { return this._rows.reduce((m, r) => Math.max(m, (r || []).length), 0); },
     getMaxRows() { return Math.max(this._max, this._rows.length); },
@@ -84,7 +85,8 @@ function fmt(d, fmtS) {
 const ctx = {
   console,
   SpreadsheetApp: {
-    openById: () => ({ getSheetByName: n => SHEETS[n] || null, insertSheet: n => (SHEETS[n] = makeSheet(n, [], 1000), SHEETS[n]) }),
+    openById: () => ({ getSheetByName: n => SHEETS[n] || null, insertSheet: n => (SHEETS[n] = makeSheet(n, [], 1000), SHEETS[n]),
+                       getSheets: () => Object.keys(SHEETS).map(k => SHEETS[k]) }),
     newConditionalFormatRule() { const b = new Proxy({}, { get: () => () => b }); return b; },
     flush() {}
   },
@@ -486,6 +488,21 @@ console.log('[백업] 싣는 것은 그대로(칸 목록이 바뀌지 않았다)
   T('이름은 안 싣는다', doc && !JSON.stringify(doc).includes('가상갑'));
   T('마지막 백업 날짜를 적어 둔다(아침 요약용)', PROPS.LAST_BACKUP === ctx.todayStr_());
   delete PROPS.GITHUB_TOKEN;
+}
+
+console.log('[기록 탭 숨기기] «_» 로 시작하는 탭만, 탭마다 한 번만');
+{
+  fresh([row('가상갑', '가나중', 'ch1', 1, '첫 응시', 85, DAY)]);
+  delete PROPS.HID_TABS;
+  ctx.logErr_('검사', new Error('일부러'), null, true);              // 「_오류」 탭을 만든다
+  SHEETS['_오류']._hidden = false;
+  ctx.buildSendSheet();
+  T('_오류 탭이 숨겨진다', SHEETS['_오류'].isSheetHidden() === true);
+  T('결과·문자발송 탭은 그대로 보인다', !SHEETS['결과'].isSheetHidden() && !SHEETS['문자발송'].isSheetHidden());
+  SHEETS['_오류'].showSheet();                                       // 선생님이 일부러 다시 펼쳤다
+  ctx.buildSendSheet();
+  T('다시 펼친 탭은 도로 숨기지 않는다', SHEETS['_오류'].isSheetHidden() === false);
+  SHEETS['_오류']._rows.splice(1);                                   // 일부러 낸 오류 줄은 지운다(아래 «삼켜진 예외» 감시용)
 }
 
 console.log('[삼켜진 예외] 일부러 일으킨 것 말고는 0건');
