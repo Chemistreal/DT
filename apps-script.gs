@@ -2802,7 +2802,7 @@ function shortOf_(score) { var g = PASS_SCORE - Number(score); return isFinite(g
 function sendRetakeMsg_(name, courseKo, round, firstScore, link) {
   return '[다원교육 영재관 · 화학] ' + name + ' 학생 재시 안내\n\n'
     + '안녕하세요, 화학 조준모입니다.\n\n'
-    + name + ' 학생이 ' + courseKo + ' ' + round + '회 첫 응시에서 ' + pt_(firstScore) + '점으로 통과선(' + PASS_SCORE + '점)에 ' + shortOf_(firstScore) + ' 저희 반은 틀린 개념을 다시 잡아 통과까지 마무리하는 재시 과정을 둡니다.\n\n'
+    + name + ' 학생이 ' + courseKo + ' ' + round + '회 첫 응시에서 ' + pt_(firstScore) + '점으로 통과선(' + PASS_SCORE + '점)에 ' + shortOf_(firstScore) + '. 저희 반은 틀린 개념을 다시 잡아 통과까지 마무리하는 재시 과정을 둡니다.\n\n'
     + '아래 링크에서 취약 개념을 강의록으로 보강한 뒤 재시를 보면 됩니다. 재시는 틀린 개념을 중심으로 60문항을 새로 내며, 처음 본 문항과 겹치지 않습니다.\n\n'
     + '▶ ' + link + '\n\n'
     + '이번 주 안에 마무리하면 다음 회차를 편하게 이어갈 수 있습니다. 감사합니다.\n\n조준모 드림';
