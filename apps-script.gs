@@ -1041,6 +1041,17 @@ function readOne_(action, e, token) {
     return { ok: true, snoozed: snoozeList_() }; }
   /* 갈라져 저장된 같은 학생을 **세기만** 한다. 여기서는 아무것도 안 쓴다 —
      쓰는 문은 doPost 의 'merge' 다(읽는 것은 조용해도 되고 쓰는 것은 안 된다). */
+  /* 「_오류」 탭의 최근 줄(시각 · 창구 · 오류 · 과목 · 회차 · 시도). 이름은 처음부터 안 적힌다(logErr_).
+     선생님이 탭을 열지 않아도 무엇이 났는지 볼 수 있게 — 2026-12-13. */
+  if (action === 'errors') { if (!adminOk_(token)) return deny;
+    var es = ss_().getSheetByName(ERR_TAB), out = [];
+    if (es && es.getLastRow() > 1) {
+      var nE = Math.min(50, es.getLastRow() - 1);
+      out = es.getRange(es.getLastRow() - nE + 1, 1, nE, ERR_HEAD.length).getValues().map(function (r) {
+        return { at: r[0] instanceof Date ? r[0].toISOString() : String(r[0] || ''), where: String(r[1] || ''), msg: String(r[2] || ''),
+                 course: String(r[3] || ''), round: String(r[4] || ''), attempt: String(r[5] || '') }; });
+    }
+    return { ok: true, errors: out }; }
   if (action === 'mergeplan') { if (!adminOk_(token)) return deny;
     return { ok: true, plan: mergeScan_() }; }
   /* 설문 행 전체(이름·답). 노출 폭은 pending·mistags 와 같다. */
