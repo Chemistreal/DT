@@ -854,7 +854,7 @@ function mergeHTML(M){
     + dp.map(function(x){ return '<div class="mggrp"><span class="mgnm">'+esc(x.name)+'</span> '+esc(x.label)+' — '+x.rows.map(function(r){ return esc(pt(r.score))+'점('+esc(mdOf(r.at))+' · '+r.row+'행)'; }).join(' / ')+'</div>'; }).join('')+'</div>';
   if(lg.length) extra+='<details class="mgcard"><summary><b>합친 기록</b> (최근 '+lg.length+'건)</summary>'
     + lg.map(function(x){ return '<div class="mggrp">'+esc(x.at)+' · <span class="mgk">'+esc(x.from)+'</span><span class="mgarrow">→</span><span class="mgk">'+esc(x.to)+'</span> · '+esc(x.state)
-      +(x.state==='합침'&&x.id?'<button class="mgsmall" data-id="'+escAttr(x.id)+'" onclick="undoMerge(this)">되돌리기</button>':'')+'</div>'; }).join('')+'</details>';
+      +((x.state==='합침'||x.state==='뺌')&&x.id?'<button class="mgsmall" data-id="'+escAttr(x.id)+'" onclick="undoMerge(this)">되돌리기</button>':'')+'</div>'; }).join('')+'</details>';
   if(!g.length && !f.length)
     return h+'<div class="mgquiet">합쳐도 되는 갈라진 학생은 없습니다. 학교 표기도 모두 한 가지입니다.</div>'+extra;
   var out='<div class="mgcard"><h4>이 학생들을 한 사람으로 봅니다</h4>';

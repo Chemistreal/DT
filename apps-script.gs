@@ -665,12 +665,7 @@ function mergeKeys_(d) {
   if (last < 2) return { ok: false, error: 'empty' };
   var data = sh.getRange(1, 1, last, HEADERS.length).getValues();
   var drops = d.drop || [];
-  function isDrop(r) {
-    return drops.some(function (x) {
-      return String(r[8]) === String(x.course) && Number(r[9]) === Number(x.round) && String(r[10]) === String(x.attempt)
-        && (x.score == null || Math.abs(Number(r[3]) - Number(x.score)) < 0.05);
-    });
-  }
+  function isDrop(r) { return dropMatch_(r, drops); }
   var nFrom = 0, nTo = 0, seen = {}, overlap = [], dropRows = [];
   for (var i = 1; i < data.length; i++) {
     var k = String(data[i][5] || '').trim(); if (k !== from && k !== to) continue;
@@ -687,7 +682,8 @@ function mergeKeys_(d) {
   if (overlap.length) return { ok: false, error: 'overlap', overlap: overlap,
     msg: '합치면 같은 칸이 두 줄이 됩니다: ' + overlap.join(', ') + ' — 어느 줄을 뺄지 drop 으로 정해 주세요.' };
   var school = d.school ? normSchool_(String(d.school)) : '', moved = [], links = {};
-  dropRows.forEach(function (ri) { sh.getRange(ri + 1, 16).setValue('TEST'); });
+  var gid = 'H' + Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMddHHmmss');
+  markDropped_(sh, data, dropRows, from, to, gid);
   for (var j = 1; j < data.length; j++) {
     if (String(data[j][5] || '').trim() !== from) continue;
     sh.getRange(j + 1, 6).setValue(to);
@@ -697,7 +693,6 @@ function mergeKeys_(d) {
     if (school) sh.getRange(j + 1, 7).setValue(school);
     moved.push([String(data[j][8]), String(data[j][9]), String(data[j][10]), (data[j][15] === 'TEST' || dropRows.indexOf(j) >= 0) ? 'T' : '']);
   }
-  var gid = 'H' + Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMddHHmmss');
   aliasAdd_(from, to, '선생님 병합');
   mergeLogAdd_([new Date(), gid, from, to, moved.length, '합침', dropRows.length ? '통계에서 뺀 줄 ' + dropRows.length : '', JSON.stringify(moved)]);
   SpreadsheetApp.flush();
@@ -705,6 +700,48 @@ function mergeKeys_(d) {
   markSendDirty_();
   trySend_('mergekeys');
   return { ok: true, moved: moved.length, dropped: dropRows.length, id: gid };
+}
+
+/* 뺄 줄 고르기: 과목·회차·시도가 같고, 점수를 주면 점수까지 같은 줄. */
+function dropMatch_(r, drops) {
+  return (drops || []).some(function (x) {
+    return String(r[8]) === String(x.course) && Number(r[9]) === Number(x.round) && String(r[10]) === String(x.attempt)
+      && (x.score == null || Math.abs(Number(r[3]) - Number(x.score)) < 0.05);
+  });
+}
+/* 고른 줄을 TEST 로 표시하고 «_병합기록» 에 '뺌' 으로 남긴다(지우지 않는다 · unmerge 가 표시를 걷는다). */
+function markDropped_(sh, data, rows, from, to, gid) {
+  if (!rows.length) return;
+  var list = rows.map(function (i) {
+    sh.getRange(i + 1, 16).setValue('TEST');
+    return [String(data[i][8]), String(data[i][9]), String(data[i][10]), Number(data[i][3])];
+  });
+  mergeLogAdd_([new Date(), gid, from, to, rows.length, '뺌', '', JSON.stringify(list)]);
+}
+/* 같은 학생의 같은 시험이 두 줄일 때(ping 의 dups) 선생님이 고른 줄을 통계에서 뺀다(dropdup).
+   { key, drop:[{course, round, attempt, score}] } — 그 시험의 마지막 한 줄은 못 뺀다. */
+function dropDup_(d) {
+  var key = String(d.key || '').trim(), drops = d.drop || [];
+  if (!key || !drops.length) return { ok: false, error: 'bad', msg: '학생키(key)와 뺄 줄(drop)이 필요합니다.' };
+  var hb = headerAlarm_(sheet_(), 'dropdup'); if (hb) return hb;
+  var sh = sheet_(), last = sh.getLastRow();
+  if (last < 2) return { ok: false, error: 'empty' };
+  var data = sh.getRange(1, 1, last, HEADERS.length).getValues(), left = {}, hit = [];
+  for (var i = 1; i < data.length; i++) {
+    var r = data[i]; if (String(r[5] || '').trim() !== key || r[15] === 'TEST') continue;
+    var id = slotOf_(r).id; left[id] = (left[id] || 0) + 1;
+    if (dropMatch_(r, drops)) hit.push(i);
+  }
+  if (!hit.length) return { ok: false, error: 'nomatch', msg: key + ' 에서 뺄 줄을 찾지 못했습니다.' };
+  hit.forEach(function (i) { left[slotOf_(data[i]).id]--; });
+  for (var k in left) if (left[k] < 1) return { ok: false, error: 'last', msg: '그 시험의 마지막 한 줄은 뺄 수 없습니다.' };
+  var gid = 'D' + Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMddHHmmss');
+  markDropped_(sh, data, hit, key, key, gid);
+  SpreadsheetApp.flush();
+  runDrop_('vals', 'sidx', 'mlog');
+  markSendDirty_();
+  trySend_('dropdup');
+  return { ok: true, dropped: hit.length, id: gid };
 }
 
 /* 편집기에서 부르던 이름은 그대로 둔다 — 선생님 손에 익은 문이다. 새벽 청소(dailyMaintenance)도 이것을 부른다. */
@@ -774,6 +811,23 @@ function undoMerge_(id) {
     }
     lsh.getRange(li + 2, 6).setValue('되돌림');
     done.push(from + ' <= ' + to);
+  });
+  /* '뺌' 은 '합침' 다음에 걷는다 — 합침을 되돌릴 때 TEST 표시까지 견주므로(data 는 손대기 전 값). */
+  var used = {};
+  L.forEach(function (lr, li) {
+    if (String(lr[1]) !== id || String(lr[5]) !== '뺌') return;
+    var keys = [String(lr[2]), String(lr[3])], list = [];
+    try { list = JSON.parse(String(lr[7] || '[]')); } catch (e) { list = []; }
+    list.forEach(function (x) {
+      for (var i = 1; i < data.length; i++) {
+        var r = data[i];
+        if (used[i] || r[15] !== 'TEST' || keys.indexOf(String(r[5] || '').trim()) < 0) continue;
+        if (String(r[8]) !== x[0] || String(r[9]) !== x[1] || String(r[10]) !== x[2] || Math.abs(Number(r[3]) - Number(x[3])) >= 0.05) continue;
+        used[i] = 1; sh.getRange(i + 1, 16).setValue(''); back++; break;
+      }
+    });
+    lsh.getRange(li + 2, 6).setValue('되돌림');
+    done.push('뺀 줄 ' + list.length + ' 되살림');
   });
   runDrop_('vals', 'sidx', 'mlog');
   if (back) { SpreadsheetApp.flush(); markSendDirty_(); trySend_('unmerge'); }
@@ -865,7 +919,7 @@ function adminKey_() { return runGet_('admkey', function () { try { return (Prop
 function lockOk_(t) { var need = adminKey_(); return !need || String(t || '').trim() === need; }
 function denied_() { return { ok: false, error: 'auth', needToken: true, msg: '관리 열쇠가 필요합니다. 선생님 화면에서 한 번 넣으면 그 기기는 기억합니다.' }; }
 
-var WRITE_ACTIONS = { exclude: 1, roster: 1, absentee_email: 1, marksent: 1, merge: 1, unmerge: 1, mergekeys: 1, snooze: 1, setround: 1 };
+var WRITE_ACTIONS = { exclude: 1, roster: 1, absentee_email: 1, marksent: 1, merge: 1, unmerge: 1, mergekeys: 1, dropdup: 1, snooze: 1, setround: 1 };
 /* 선생님 화면만 쓰는 쓰기 창구. 해당 없으면 null. */
 function writeAction_(d) {
   if (!WRITE_ACTIONS[d.action]) return null;
@@ -894,6 +948,7 @@ function writeAction_(d) {
   if (d.action === 'merge') return withLock_(function () { return applyMergeScan_(d.only || null); }, 'merge');
   if (d.action === 'unmerge') return withLock_(function () { return undoMerge_(d.id); }, 'unmerge');
   if (d.action === 'mergekeys') return withLock_(function () { return mergeKeys_(d); }, 'mergekeys');
+  if (d.action === 'dropdup') return withLock_(function () { return dropDup_(d); }, 'dropdup');
   /* 미루기도 같은 길이다 — 셸은 쓰지 않고 DT 의 pending.html 이 대신 부른다. */
   if (d.action === 'snooze') return withLock_(function () { return { ok: true, log: snooze_(d) }; }, 'snooze');
   /* 반 하나의 «이번 주 회차» 를 손으로 정한다(날짜를 같이 적어 6일 뒤 저절로 풀린다). round 가 비면 자동으로. */

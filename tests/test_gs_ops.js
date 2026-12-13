@@ -530,6 +530,29 @@ console.log('[선생님 병합] 닮지 않은 학교 표기를 사람이 정해 
   T('되돌리기로 옛 학생키가 돌아온다', u && u.ok && SHEETS['결과']._rows.slice(1).filter(x => x[5] === '바사초-가상을').length === 1, JSON.stringify(u));
 }
 
+console.log('[한 줄 빼기] 같은 시험이 두 줄일 때 고른 줄만 TEST 로 뺀다(dropdup)');
+{
+  const DAY1 = 86400000;
+  fresh([row('가상병', '차카초', 'ch1', 1, '첫 응시', 73.3, 4 * DAY1), row('가상병', '차카초', 'ch1', 1, '첫 응시', 83.3, 3 * DAY1),
+         row('가상병', '차카초', 'ch1', 2, '첫 응시', 90, DAY1)]);
+  const r = post({ action: 'dropdup', key: '차카초-가상병', drop: [{ course: 'ch1', round: 1, attempt: '첫 응시', score: 73.3 }] });
+  const R = SHEETS['결과']._rows.slice(1);
+  T('고른 줄 하나만 뺀다', r && r.ok && r.dropped === 1, JSON.stringify(r));
+  T('지우지 않고 TEST 로 표시(73.3만)', R.length === 3 && R.filter(x => x[15] === 'TEST').map(x => x[3]).join() === '73.3');
+  T('병합기록에 «뺌» 한 줄', SHEETS['_병합기록']._rows.filter(x => x[5] === '뺌').length === 1);
+  const l = post({ action: 'dropdup', key: '차카초-가상병', drop: [{ course: 'ch1', round: 1, attempt: '첫 응시', score: 83.3 }] });
+  T('그 시험의 마지막 한 줄은 못 뺀다', l && l.ok === false && l.error === 'last', JSON.stringify(l));
+  const u = post({ action: 'unmerge', id: r.id });
+  T('되돌리면 TEST 표시가 걷힌다', u && u.ok && SHEETS['결과']._rows.slice(1).every(x => x[15] !== 'TEST'), JSON.stringify(u));
+
+  fresh([row('가상정', '타파초', 'ch1', 1, '첫 응시', 70, 3 * DAY1), row('가상정', '하가초6', 'ch1', 1, '첫 응시', 78.3, 3 * DAY1 - 900000)]);
+  const m = post({ action: 'mergekeys', from: '타파초-가상정', to: '하가초6-가상정', drop: [{ course: 'ch1', round: 1, attempt: '첫 응시', score: 78.3 }] });
+  const um = post({ action: 'unmerge', id: m.id });
+  const R2 = SHEETS['결과']._rows.slice(1);
+  T('합치며 뺀 줄도 되돌리면 원래대로(키·TEST 둘 다)', m.ok && um.ok && R2.every(x => x[15] !== 'TEST')
+    && R2.filter(x => x[5] === '타파초-가상정').length === 1 && R2.filter(x => x[5] === '하가초6-가상정').length === 1, JSON.stringify(um));
+}
+
 console.log('[잠금 밀림] 보낸 표시·미루기는 «오류» 로 안 남기고, 답안 저장은 남긴다');
 {
   fresh([row('가상갑', '가나중', 'ch1', 1, '첫 응시', 85, DAY)]);
