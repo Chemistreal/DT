@@ -505,6 +505,31 @@ console.log('[기록 탭 숨기기] «_» 로 시작하는 탭만, 탭마다 한
   SHEETS['_오류']._rows.splice(1);                                   // 일부러 낸 오류 줄은 지운다(아래 «삼켜진 예외» 감시용)
 }
 
+console.log('[선생님 병합] 닮지 않은 학교 표기를 사람이 정해 합친다(mergekeys)');
+{
+  const DAY1 = 86400000;
+  fresh([row('가상갑', '나다초', 'ch1', 1, '첫 응시', 83.3, 5 * DAY1), row('가상갑', '라마초', 'ch1', 2, '첫 응시', 90, DAY1)]);
+  const r = post({ action: 'mergekeys', from: '나다초-가상갑', to: '라마초-가상갑', school: '라마초' });
+  const R = SHEETS['결과']._rows.slice(1);
+  T('합쳐진다(1줄 옮김)', r && r.ok && r.moved === 1, JSON.stringify(r));
+  T('모든 줄이 같은 학생키', R.every(x => x[5] === '라마초-가상갑'));
+  T('학교 칸도 고친 표기로', R.every(x => x[6] === '라마초'));
+  T('옛 키는 링크 별칭에 남는다', !!SHEETS['_링크별칭'] && SHEETS['_링크별칭']._rows.some(x => x[2] === '나다초-가상갑' && x[1] === '라마초-가상갑'));
+  T('병합기록에 «합침» 한 줄', SHEETS['_병합기록']._rows.filter(x => x[5] === '합침').length === 1);
+
+  fresh([row('가상을', '바사초', 'ch1', 1, '첫 응시', 70, 3 * DAY1), row('가상을', '아자초6', 'ch1', 1, '첫 응시', 78.3, 3 * DAY1 - 900000),
+         row('가상을', '아자초6', 'ch1', 1, '재시', 88.3, 3 * DAY1 - 1800000)]);
+  const o = post({ action: 'mergekeys', from: '바사초-가상을', to: '아자초6-가상을' });
+  T('같은 칸이 두 줄이 되면 합치지 않는다', o && o.ok === false && o.error === 'overlap', JSON.stringify(o));
+  T('아무것도 안 바뀌었다', SHEETS['결과']._rows.slice(1).filter(x => x[5] === '바사초-가상을').length === 1);
+  const o2 = post({ action: 'mergekeys', from: '바사초-가상을', to: '아자초6-가상을', drop: [{ course: 'ch1', round: 1, attempt: '첫 응시', score: 78.3 }] });
+  const R2 = SHEETS['결과']._rows.slice(1);
+  T('뺄 줄을 정하면 합쳐진다', o2 && o2.ok && o2.dropped === 1, JSON.stringify(o2));
+  T('뺀 줄은 지우지 않고 TEST 로 표시', R2.length === 3 && R2.filter(x => x[15] === 'TEST').length === 1 && R2.find(x => x[15] === 'TEST')[3] === 78.3);
+  const u = post({ action: 'unmerge', id: o2.id });
+  T('되돌리기로 옛 학생키가 돌아온다', u && u.ok && SHEETS['결과']._rows.slice(1).filter(x => x[5] === '바사초-가상을').length === 1, JSON.stringify(u));
+}
+
 console.log('[잠금 밀림] 보낸 표시·미루기는 «오류» 로 안 남기고, 답안 저장은 남긴다');
 {
   fresh([row('가상갑', '가나중', 'ch1', 1, '첫 응시', 85, DAY)]);

@@ -647,6 +647,66 @@ function applyMergeScan_(only) {
   return { ok: true, merged: todo.length, keys: keys, schoolFixed: fixed, log: log, review: scan.review };
 }
 
+/* ── 선생님이 «같은 학생» 이라고 정한 두 학생키를 합친다 (2026-12-13) ─────────────────
+   자동 병합(mergeScan_)은 학교 이름이 닮았을 때만 묶는다(schoolAkin_). «도성초 = 보성초»(잘못 적음),
+   «서울삼육초 = 서삼초»(줄임말)처럼 닮지 않은 표기는 사람이 정해야 한다 — 학교 이름을 통째로 같게 치면
+   진짜 그 학교 학생까지 묶이므로 표(normSchool_)에 넣지 않고 **학생키 둘** 을 직접 받는다.
+     d = { from:'도성초-권우진', to:'보성초-권우진', school:'보성초',
+           drop:[{course:'ch1', round:1, attempt:'첫 응시', score:78.3}] }
+   · from 의 줄을 to 로 옮긴다(학생키 · 성적표 링크 · school 을 주면 학교 칸). 옛 링크는 «_링크별칭» 으로 계속 열린다.
+   · 옮긴 뒤 같은 (과목·회차·시도)가 두 줄이 되면 **합치지 않고** 그 칸을 돌려준다 — 어느 줄을 셀지는 사람이 정한다.
+   · drop 에 적은 줄은 지우지 않고 «테스트» 칸에 TEST 를 적어 성적·석차·문자에서 뺀다(되돌리기: 그 칸을 비운다).
+   · «_병합기록» 에 남으므로 화면의 «되돌리기» 로 되돌릴 수 있다. */
+function mergeKeys_(d) {
+  var from = String(d.from || '').trim(), to = String(d.to || '').trim();
+  if (!from || !to || from === to) return { ok: false, error: 'bad', msg: '합칠 두 학생키(from · to)가 필요합니다.' };
+  var hb = headerAlarm_(sheet_(), 'mergekeys'); if (hb) return hb;
+  var sh = sheet_(), last = sh.getLastRow();
+  if (last < 2) return { ok: false, error: 'empty' };
+  var data = sh.getRange(1, 1, last, HEADERS.length).getValues();
+  var drops = d.drop || [];
+  function isDrop(r) {
+    return drops.some(function (x) {
+      return String(r[8]) === String(x.course) && Number(r[9]) === Number(x.round) && String(r[10]) === String(x.attempt)
+        && (x.score == null || Math.abs(Number(r[3]) - Number(x.score)) < 0.05);
+    });
+  }
+  var nFrom = 0, nTo = 0, seen = {}, overlap = [], dropRows = [];
+  for (var i = 1; i < data.length; i++) {
+    var k = String(data[i][5] || '').trim(); if (k !== from && k !== to) continue;
+    if (k === from) nFrom++; else nTo++;
+    var test = data[i][15] === 'TEST' || isDrop(data[i]);
+    if (isDrop(data[i]) && data[i][15] !== 'TEST') dropRows.push(i);
+    if (test || String(data[i][8] || '') === SV_COURSE) continue;
+    var sl = slotOf_(data[i]);
+    if (seen[sl.id] && overlap.indexOf(sl.label) < 0) overlap.push(sl.label);
+    seen[sl.id] = 1;
+  }
+  if (!nFrom) return { ok: false, error: 'nofrom', msg: from + ' 학생키의 줄이 없습니다.' };
+  if (!nTo) return { ok: false, error: 'noto', msg: to + ' 학생키의 줄이 없습니다.' };
+  if (overlap.length) return { ok: false, error: 'overlap', overlap: overlap,
+    msg: '합치면 같은 칸이 두 줄이 됩니다: ' + overlap.join(', ') + ' — 어느 줄을 뺄지 drop 으로 정해 주세요.' };
+  var school = d.school ? normSchool_(String(d.school)) : '', moved = [], links = {};
+  dropRows.forEach(function (ri) { sh.getRange(ri + 1, 16).setValue('TEST'); });
+  for (var j = 1; j < data.length; j++) {
+    if (String(data[j][5] || '').trim() !== from) continue;
+    sh.getRange(j + 1, 6).setValue(to);
+    var lk = to + '#' + (String(data[j][8] || '') === SV_COURSE ? 'sv' : '');
+    if (links[lk] == null) links[lk] = rowLinkOf_(to, data[j][8]);
+    sh.getRange(j + 1, 2).setValue(links[lk]);
+    if (school) sh.getRange(j + 1, 7).setValue(school);
+    moved.push([String(data[j][8]), String(data[j][9]), String(data[j][10]), (data[j][15] === 'TEST' || dropRows.indexOf(j) >= 0) ? 'T' : '']);
+  }
+  var gid = 'H' + Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMddHHmmss');
+  aliasAdd_(from, to, '선생님 병합');
+  mergeLogAdd_([new Date(), gid, from, to, moved.length, '합침', dropRows.length ? '통계에서 뺀 줄 ' + dropRows.length : '', JSON.stringify(moved)]);
+  SpreadsheetApp.flush();
+  runDrop_('vals', 'sidx');
+  markSendDirty_();
+  trySend_('mergekeys');
+  return { ok: true, moved: moved.length, dropped: dropRows.length, id: gid };
+}
+
 /* 편집기에서 부르던 이름은 그대로 둔다 — 선생님 손에 익은 문이다. 새벽 청소(dailyMaintenance)도 이것을 부른다. */
 function mergeSplitStudents() {
   var r = applyMergeScan_();
@@ -805,7 +865,7 @@ function adminKey_() { return runGet_('admkey', function () { try { return (Prop
 function lockOk_(t) { var need = adminKey_(); return !need || String(t || '').trim() === need; }
 function denied_() { return { ok: false, error: 'auth', needToken: true, msg: '관리 열쇠가 필요합니다. 선생님 화면에서 한 번 넣으면 그 기기는 기억합니다.' }; }
 
-var WRITE_ACTIONS = { exclude: 1, roster: 1, absentee_email: 1, marksent: 1, merge: 1, unmerge: 1, snooze: 1, setround: 1 };
+var WRITE_ACTIONS = { exclude: 1, roster: 1, absentee_email: 1, marksent: 1, merge: 1, unmerge: 1, mergekeys: 1, snooze: 1, setround: 1 };
 /* 선생님 화면만 쓰는 쓰기 창구. 해당 없으면 null. */
 function writeAction_(d) {
   if (!WRITE_ACTIONS[d.action]) return null;
@@ -833,6 +893,7 @@ function writeAction_(d) {
      only 를 주면 그 묶음(정규 키) 하나만 합친다. */
   if (d.action === 'merge') return withLock_(function () { return applyMergeScan_(d.only || null); }, 'merge');
   if (d.action === 'unmerge') return withLock_(function () { return undoMerge_(d.id); }, 'unmerge');
+  if (d.action === 'mergekeys') return withLock_(function () { return mergeKeys_(d); }, 'mergekeys');
   /* 미루기도 같은 길이다 — 셸은 쓰지 않고 DT 의 pending.html 이 대신 부른다. */
   if (d.action === 'snooze') return withLock_(function () { return { ok: true, log: snooze_(d) }; }, 'snooze');
   /* 반 하나의 «이번 주 회차» 를 손으로 정한다(날짜를 같이 적어 6일 뒤 저절로 풀린다). round 가 비면 자동으로. */
