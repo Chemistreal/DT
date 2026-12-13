@@ -228,11 +228,20 @@ function admAsk(){
   return true;
 }
 /* 쓰기 한 건. 답을 읽는다(예전에는 no-cors 로 던져서 됐는지 몰랐다). 열쇠가 필요하면 한 번 묻고 다시 보낸다. */
-function postJSON(body){
+/* 서버가 «busy»(채점 저장이 몰려 잠금을 못 얻음)를 주면 3초 · 8초 · 15초 뒤 저절로 다시 보낸다.
+   보낸 표시·미루기는 몇 초 늦어도 잃는 것이 없다 — 예전에는 한 번 밀리면 그대로 사라졌다(2026-12-12). */
+var BUSY_RETRY_MS=[3000,8000,15000];
+function postJSON(body,_try){
+  _try=_try||0;
   body.token=admTok();
   return fetch(STATUS_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)})
     .then(function(r){ return r.text(); }).then(function(t){ try{ return JSON.parse(t); }catch(e){ return null; } })
-    .then(function(j){ if(j&&j.needToken&&admAsk()){ body.token=admTok(); return postJSON(body); } return j; })
+    .then(function(j){
+      if(j&&j.needToken&&admAsk()){ body.token=admTok(); return postJSON(body,_try); }
+      if(j&&j.error==='busy'&&_try<BUSY_RETRY_MS.length){
+        return new Promise(function(res){ setTimeout(res,BUSY_RETRY_MS[_try]); }).then(function(){ return postJSON(body,_try+1); });
+      }
+      return j; })
     .catch(function(){ return null; });
 }
 

@@ -505,6 +505,20 @@ console.log('[기록 탭 숨기기] «_» 로 시작하는 탭만, 탭마다 한
   SHEETS['_오류']._rows.splice(1);                                   // 일부러 낸 오류 줄은 지운다(아래 «삼켜진 예외» 감시용)
 }
 
+console.log('[잠금 밀림] 보낸 표시·미루기는 «오류» 로 안 남기고, 답안 저장은 남긴다');
+{
+  fresh([row('가상갑', '가나중', 'ch1', 1, '첫 응시', 85, DAY)]);
+  LOCKFAIL = true;
+  const r1 = post({ action: 'marksent', kind: 'retake', name: '가상갑', course: 'ch1', round: 1 });
+  T('보낸 표시는 busy 로 답한다(화면이 다시 보낸다)', r1 && r1.error === 'busy', JSON.stringify(r1));
+  T('보낸 표시 밀림은 「_오류」 에 안 남는다', errRows().length === 0, JSON.stringify(errRows()));
+  const r2 = post(body('가상을', '가나중', 'ch1', 1, '첫 응시', 85));
+  T('답안 저장 밀림은 busy', r2 && r2.error === 'busy');
+  T('답안 저장 밀림은 「_오류」 에 남는다', errRows().length === 1);
+  LOCKFAIL = false;
+  SHEETS['_오류']._rows.splice(1);
+}
+
 console.log('[삼켜진 예외] 일부러 일으킨 것 말고는 0건');
 {
   fresh([row('가상갑', '가나중', 'ch1', 1, '첫 응시', 85, DAY)], [{ label: '화학1 토6-9', course: 'ch1', students: ['가상갑'] }]);

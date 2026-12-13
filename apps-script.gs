@@ -161,12 +161,16 @@ function trySend_(where) { try { buildSendSheet(); } catch (e) { logErr_('buildS
    써서 한 학생 줄이 사라지고 둘 다 ok:true 다(exam 저장소 2026-08-05 실사고: 채점 10명 중 3명 줄이 사라짐 —
    원인이 «잠금을 못 얻으면 잠금 없이 진행»). 그래서 **못 얻으면 진행하지 않는다** — busy 를 돌려주면
    학생 화면의 다시 보내기 단추가 받는다. */
+/* 잠금을 못 얻어도 «오류» 로 남기지 않는 가벼운 표시들. 보낸 표시·미루기는 선생님 화면(pending)이 busy 를 받으면
+   몇 초 뒤 저절로 다시 보낸다 — 채점 저장이 몰린 순간 한 번 밀린 것을 «서버 오류» 로 적고 메일까지 보내면
+   진짜 고장이 묻힌다(2026-12-12 20:39 «marksent» 1건이 그랬다). 학생 답안 저장(doPost)은 그대로 남긴다. */
+var LOCK_QUIET = { marksent: 1, snooze: 1 };
 function withLock_(fn, where, d) {
   if (typeof LockService === 'undefined') return fn();
   var lock = LockService.getScriptLock();
   try { lock.waitLock(30000); }
   catch (eL) {
-    logErr_(where || 'lock', '잠금을 30초 안에 못 얻음(동시 저장이 몰림)', d);
+    if (!LOCK_QUIET[where]) logErr_(where || 'lock', '잠금을 30초 안에 못 얻음(동시 저장이 몰림)', d);
     return { ok: false, error: 'busy', msg: '저장이 몰려 잠시 기다려야 합니다. 잠시 뒤 다시 보내 주세요.' };
   }
   try { return fn(); } finally { try { lock.releaseLock(); } catch (eR) {} }
