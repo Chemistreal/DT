@@ -472,15 +472,21 @@ function untagMistaggedJeongsi() {
   if (headerAlarm_(sh, 'untagMistaggedJeongsi')) return;
   var last = sh.getLastRow(); if (last < 2) { Logger.log('데이터 없음'); return; }
   var data = sh.getRange(1, 1, last, HEADERS.length).getValues();
-  var hasRealRetake = {};                                   // 그룹키 -> 비테스트 재시 존재
+  var hasRealRetake = {}, hasRealJeongsi = {};             // 그룹키 -> 비테스트 재시 / 비테스트 정시 존재
   for (var i = 1; i < data.length; i++) {
     var r = data[i]; var key = String(r[5] || '').trim(); if (!key) continue;
-    if (attOrd_(r[10]) >= 1 && r[15] !== 'TEST') hasRealRetake[key + '#' + r[8] + '#' + r[9]] = true;
+    var gk = key + '#' + r[8] + '#' + r[9];
+    if (attOrd_(r[10]) >= 1 && r[15] !== 'TEST') hasRealRetake[gk] = true;
+    if (attOrd_(r[10]) === 0 && r[15] !== 'TEST') hasRealJeongsi[gk] = true;
   }
   var fixed = [];
   for (var i = 1; i < data.length; i++) {
     var r = data[i]; var key = String(r[5] || '').trim(); if (!key) continue;
-    if (attOrd_(r[10]) === 0 && r[15] === 'TEST' && hasRealRetake[key + '#' + r[8] + '#' + r[9]]) {
+    var gk2 = key + '#' + r[8] + '#' + r[9];
+    /* 같은 회차에 진짜 정시가 이미 있으면 이 TEST 정시는 오태깅이 아니다 — 선생님이 겹친 줄을 뺀 것(dropdup·mergekeys)이다.
+       풀면 «같은 시험 두 줄» 이 되살아난다(2026-12 새벽 청소가 뺀 줄을 되살린 일). */
+    if (attOrd_(r[10]) === 0 && r[15] === 'TEST' && hasRealRetake[gk2] && !hasRealJeongsi[gk2]) {
+      hasRealJeongsi[gk2] = true;                           // 한 회차에 하나만 되돌린다
       sh.getRange(i + 1, 16).setValue('');                  // P열(테스트) 비우기 -> 실제 기록으로
       fixed.push((r[0] || '') + ' / ' + r[8] + ' ' + r[9] + '회 정시 ' + r[3] + '점 (TEST 해제)');
     }

@@ -553,6 +553,19 @@ console.log('[한 줄 빼기] 같은 시험이 두 줄일 때 고른 줄만 TEST
     && R2.filter(x => x[5] === '타파초-가상정').length === 1 && R2.filter(x => x[5] === '하가초6-가상정').length === 1, JSON.stringify(um));
 }
 
+console.log('[새벽 청소] 선생님이 뺀 정시는 오태깅으로 보고 되살리지 않는다');
+{
+  const DAY1 = 86400000;
+  fresh([row('가상무', '가나초', 'ch1', 1, '첫 응시', 70, 3 * DAY1), row('가상무', '가나초', 'ch1', 1, '첫 응시', 78.3, 3 * DAY1 - 900000),
+         row('가상무', '가나초', 'ch1', 1, '재시', 88.3, 3 * DAY1 - 1800000),
+         row('가상기', '가나초', 'ch1', 1, '첫 응시', 60, 2 * DAY1, { 15: 'TEST' }), row('가상기', '가나초', 'ch1', 1, '재시', 85, DAY1)]);
+  post({ action: 'dropdup', key: '가나초-가상무', drop: [{ course: 'ch1', round: 1, attempt: '첫 응시', score: 78.3 }] });
+  ctx.untagMistaggedJeongsi();
+  const R = SHEETS['결과']._rows.slice(1);
+  T('뺀 줄(진짜 정시가 따로 있음)은 TEST 그대로', R.find(x => x[0] === '가상무' && x[3] === 78.3)[15] === 'TEST');
+  T('진짜 오태깅(정시가 TEST 하나뿐)은 여전히 푼다', R.find(x => x[0] === '가상기' && x[3] === 60)[15] !== 'TEST');
+}
+
 console.log('[잠금 밀림] 보낸 표시·미루기는 «오류» 로 안 남기고, 답안 저장은 남긴다');
 {
   fresh([row('가상갑', '가나중', 'ch1', 1, '첫 응시', 85, DAY)]);
