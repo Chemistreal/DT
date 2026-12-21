@@ -1,0 +1,168 @@
+{
+ "round": 18,
+ "title": "총괄 평가 Ⅰ~Ⅶ",
+ "headline": [
+  "일곱 단원을 하나로,",
+  "변하지 않는 것부터 잡는다."
+ ],
+ "intro": [
+  "18회차는 **총괄 평가 Ⅰ~Ⅶ**이다. 60칸이 모두 복습이다. 기체, 물, 자발성, 반응 속도, 염의 액성, 전지 전위, 탄소 화합물에서 단원마다 가장 자주 틀리는 줄기를 하나씩 골라 일곱 걸음으로 다시 세운다.",
+  "줄기 하나만 잡아라. **무엇이 일정하고 무엇이 변하는지부터 본다.** 같은 T·P의 분자 수, 상태 변화 중의 온도, 1차 반응의 반감기, 계수와 무관한 E°처럼 변하지 않는 것을 잡으면 나머지가 풀린다. 그냥 끝까지 읽어라."
+ ],
+ "steps": [
+  {
+   "unit": "Ⅰ-2",
+   "tag": "기체",
+   "title": "PV = nRT · 분자 수와 밀도",
+   "trap": {
+    "q": "같은 온도와 압력에서 같은 부피의 CO₂는 He보다 분자 수가 많다.",
+    "a": "아보가드로 법칙에 따라 같은 온도·압력·부피의 기체는 **분자 수가 같다**. 다른 것은 질량(밀도)으로, CO₂가 He의 11배다.",
+    "fix": "분자 수는 같고 질량은 CO₂가 11배이다."
+   },
+   "truths": [
+    "같은 온도·압력에서 같은 부피의 기체는 **종류와 관계없이 분자 수가 같다**. 그래서 분자 사이의 평균 거리도 같다.",
+    "PV = nRT에 n = w/M을 넣으면 **M = dRT/P**이다. 같은 온도·압력에서 기체의 밀도는 분자량에 비례한다.",
+    "온도와 부피가 일정하면 압력은 몰수에 **비례**한다. 혼합 기체의 부분 압력은 몰 분율 × 전체 압력이다."
+   ],
+   "fig": {
+    "title": "같은 조건, 같은 분자 수",
+    "svg": "<svg viewBox='0 0 600 222' width='600' height='222'><rect x='30' y='14' width='140' height='116' fill='#fff' stroke='#222' stroke-width='1.4'/><circle cx='68' cy='44' r='5' fill='#999' stroke='#222' stroke-width='1'/><circle cx='123' cy='36' r='5' fill='#999' stroke='#222' stroke-width='1'/><circle cx='150' cy='76' r='5' fill='#999' stroke='#222' stroke-width='1'/><circle cx='86' cy='94' r='5' fill='#999' stroke='#222' stroke-width='1'/><circle cx='133' cy='110' r='5' fill='#999' stroke='#222' stroke-width='1'/><circle cx='62' cy='118' r='5' fill='#999' stroke='#222' stroke-width='1'/><text x='100' y='152' text-anchor='middle' font-size='14' fill='#222' font-weight='bold'>He · 분자량 4</text><text x='100' y='172' text-anchor='middle' font-size='13' fill='#222'>1 L의 질량 0.18 g</text><rect x='220' y='14' width='140' height='116' fill='#fff' stroke='#222' stroke-width='1.4'/><circle cx='254' cy='44' r='6' fill='#ccc' stroke='#222' stroke-width='1'/><circle cx='262' cy='44' r='6' fill='#ccc' stroke='#222' stroke-width='1'/><circle cx='309' cy='36' r='6' fill='#ccc' stroke='#222' stroke-width='1'/><circle cx='317' cy='36' r='6' fill='#ccc' stroke='#222' stroke-width='1'/><circle cx='336' cy='76' r='6' fill='#ccc' stroke='#222' stroke-width='1'/><circle cx='344' cy='76' r='6' fill='#ccc' stroke='#222' stroke-width='1'/><circle cx='272' cy='94' r='6' fill='#ccc' stroke='#222' stroke-width='1'/><circle cx='280' cy='94' r='6' fill='#ccc' stroke='#222' stroke-width='1'/><circle cx='319' cy='110' r='6' fill='#ccc' stroke='#222' stroke-width='1'/><circle cx='327' cy='110' r='6' fill='#ccc' stroke='#222' stroke-width='1'/><circle cx='248' cy='118' r='6' fill='#ccc' stroke='#222' stroke-width='1'/><circle cx='256' cy='118' r='6' fill='#ccc' stroke='#222' stroke-width='1'/><text x='290' y='152' text-anchor='middle' font-size='14' fill='#222' font-weight='bold'>N₂ · 분자량 28</text><text x='290' y='172' text-anchor='middle' font-size='13' fill='#222'>1 L의 질량 1.25 g</text><rect x='410' y='14' width='140' height='116' fill='#fff' stroke='#222' stroke-width='1.4'/><circle cx='439' cy='44' r='5.5' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='457' cy='44' r='5.5' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='448' cy='44' r='6' fill='#555' stroke='#222' stroke-width='1'/><circle cx='494' cy='36' r='5.5' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='512' cy='36' r='5.5' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='503' cy='36' r='6' fill='#555' stroke='#222' stroke-width='1'/><circle cx='521' cy='76' r='5.5' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='539' cy='76' r='5.5' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='530' cy='76' r='6' fill='#555' stroke='#222' stroke-width='1'/><circle cx='457' cy='94' r='5.5' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='475' cy='94' r='5.5' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='466' cy='94' r='6' fill='#555' stroke='#222' stroke-width='1'/><circle cx='504' cy='110' r='5.5' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='522' cy='110' r='5.5' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='513' cy='110' r='6' fill='#555' stroke='#222' stroke-width='1'/><circle cx='433' cy='118' r='5.5' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='451' cy='118' r='5.5' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='442' cy='118' r='6' fill='#555' stroke='#222' stroke-width='1'/><text x='480' y='152' text-anchor='middle' font-size='14' fill='#222' font-weight='bold'>CO₂ · 분자량 44</text><text x='480' y='172' text-anchor='middle' font-size='13' fill='#222'>1 L의 질량 1.97 g</text><text x='300' y='200' text-anchor='middle' font-size='12' fill='#555'>0 °C, 1 atm에서 1 L씩 · 분자 수(6개로 그림)와 분자 사이 거리는 모두 같다</text><text x='300' y='218' text-anchor='middle' font-size='13' fill='#222' font-weight='bold'>밀도 d = PM/RT → 분자량에 비례</text></svg>",
+    "cap": "1 L의 질량 = PM/RT (R = 0.082 atm·L/mol·K) · 분자가 무거울수록 밀도가 크다"
+   },
+   "deep": "27 °C, 1 atm에서 밀도가 1.3 g/L인 기체의 분자량은 1.3 × 0.082 × 300 ÷ 1 ≈ **32**이다. 온도는 K, 압력은 atm, 부피는 L로 맞추는 것이 계산의 절반이다.",
+   "next": "기체에서 액체로, 다음 걸음은 물의 특별한 성질이다."
+  },
+  {
+   "unit": "Ⅱ-1",
+   "tag": "물의 성질",
+   "title": "얼음에서 수증기까지 · 열의 몫",
+   "trap": {
+    "q": "얼음을 수증기로 바꿀 때는 얼음을 녹이는 단계에 열이 가장 많이 든다.",
+    "a": "융해는 수소 결합 일부만 끊지만 기화는 **수소 결합을 거의 모두 끊는다**. 물의 기화열(2260 J/g)은 융해열(334 J/g)의 약 7배다.",
+    "fix": "기화 단계에 열이 가장 많이 든다."
+   },
+   "truths": [
+    "물은 분자량이 비슷한 물질보다 **녹는점·끓는점이 높고 융해열·기화열·비열이 크다**. 분자 사이의 수소 결합 때문이다.",
+    "상태가 변하는 동안은 가한 열이 분자 사이 힘을 끊는 데 쓰여 **온도가 일정**하다. 가열은 질량 × 비열 × Δt, 상태 변화는 질량 × 융해열(기화열)이다.",
+    "얼음은 분자마다 수소 결합 4개로 육각 고리를 이뤄 **빈 공간이 많다**. 그래서 물보다 밀도가 작아 물에 뜬다."
+   ],
+   "fig": {
+    "title": "가열 곡선(가로축 비율 그대로)",
+    "svg": "<svg viewBox='0 0 600 218' width='600' height='218'><line x1='70' y1='162' x2='400' y2='162' stroke='#e6e6e6' stroke-width='1'/><line x1='70' y1='102' x2='400' y2='102' stroke='#e6e6e6' stroke-width='1'/><line x1='70' y1='42' x2='400' y2='42' stroke='#e6e6e6' stroke-width='1'/><text x='64' y='190' text-anchor='end' font-size='12' fill='#555'>−20</text><text x='64' y='166' text-anchor='end' font-size='12' fill='#555'>0</text><text x='64' y='106' text-anchor='end' font-size='12' fill='#555'>50</text><text x='64' y='46' text-anchor='end' font-size='12' fill='#555'>100</text><line x1='70' y1='186' x2='70' y2='190' stroke='#555' stroke-width='1'/><text x='70' y='203' text-anchor='middle' font-size='12' fill='#555'>0</text><line x1='173.1' y1='186' x2='173.1' y2='190' stroke='#555' stroke-width='1'/><text x='173.1' y='203' text-anchor='middle' font-size='12' fill='#555'>10</text><line x1='276.2' y1='186' x2='276.2' y2='190' stroke='#555' stroke-width='1'/><text x='276.2' y='203' text-anchor='middle' font-size='12' fill='#555'>20</text><line x1='379.4' y1='186' x2='379.4' y2='190' stroke='#555' stroke-width='1'/><text x='379.4' y='203' text-anchor='middle' font-size='12' fill='#555'>30</text><text x='406' y='203' text-anchor='start' font-size='12' fill='#555'>kJ</text><text x='64' y='18' text-anchor='start' font-size='12' fill='#555'>온도(°C)</text><polyline points='70,186 74.3,162 108.8,162 152.1,42 385.2,42' fill='none' stroke='#222' stroke-width='2.4'/><line x1='70' y1='186' x2='400' y2='186' stroke='#222' stroke-width='1.2'/><line x1='70' y1='186' x2='70' y2='30' stroke='#222' stroke-width='1.2'/><text x='116.8' y='179' text-anchor='start' font-size='12' fill='#222'>융해 3,340 J</text><text x='162.1' y='106' text-anchor='start' font-size='12' fill='#222'>물 가열 4,200 J</text><text x='268.6' y='32' text-anchor='middle' font-size='13' fill='#222' font-weight='bold'>기화 22,600 J</text><text x='425' y='50' text-anchor='start' font-size='13' fill='#222' font-weight='bold'>−20 °C 얼음 10 g</text><text x='425' y='68' text-anchor='start' font-size='13' fill='#222' font-weight='bold'>→ 100 °C 수증기</text><text x='425' y='98' text-anchor='start' font-size='12' fill='#555'>얼음 가열</text><text x='575' y='98' text-anchor='end' font-size='12' fill='#222'>420 J</text><text x='425' y='117' text-anchor='start' font-size='12' fill='#555'>융해</text><text x='575' y='117' text-anchor='end' font-size='12' fill='#222'>3,340 J</text><text x='425' y='136' text-anchor='start' font-size='12' fill='#555'>물 가열</text><text x='575' y='136' text-anchor='end' font-size='12' fill='#222'>4,200 J</text><text x='425' y='155' text-anchor='start' font-size='12' fill='#555'>기화</text><text x='575' y='155' text-anchor='end' font-size='12' fill='#222' font-weight='bold'>22,600 J</text><text x='425' y='184' text-anchor='start' font-size='13' fill='#222' font-weight='bold'>기화 ÷ 융해 ≈ 7배</text></svg>",
+    "cap": "비열 얼음 2.1, 물 4.2 J/g·°C · 융해열 334, 기화열 2260 J/g · 기화 구간이 전체 열의 약 3/4"
+   },
+   "deep": "같은 열을 받을 때 온도 변화는 열용량(비열 × 질량)에 반비례한다. 비열이 큰 바다는 육지보다 **천천히 데워지고 천천히 식어** 해안 지방의 기온 변화가 작다.",
+   "next": "열의 출입에서 자발성으로, 엔트로피와 ΔG로 간다."
+  },
+  {
+   "unit": "Ⅲ-2",
+   "tag": "엔트로피와 자발성",
+   "title": "ΔG = ΔH − TΔS로 자발성 읽기",
+   "trap": {
+    "q": "얼음이 녹으면 계의 엔트로피가 증가하므로 −10 °C에서도 저절로 녹는다.",
+    "a": "자발성은 계가 아니라 **우주(계 + 주위)의 엔트로피**로 정한다. −10 °C에서는 흡열로 주위 엔트로피가 더 크게 줄어 ΔG > 0이다.",
+    "fix": "−10 °C에서는 저절로 녹지 않는다."
+   },
+   "truths": [
+    "자발적 변화에서는 언제나 **ΔS계 + ΔS주위 > 0**이다. ΔS주위 = −ΔH ÷ T라 발열 반응은 주위의 엔트로피를 늘린다.",
+    "**ΔG = ΔH − TΔS < 0**이면 자발적, ΔG = 0이면 평형이다. 녹는점·끓는점에서는 ΔS = ΔH ÷ T이다.",
+    "ΔH < 0, ΔS > 0이면 모든 온도에서 자발적이고 그 반대면 어떤 온도에서도 비자발적이다. 두 부호가 같으면 **온도가 승부를 가른다**."
+   ],
+   "fig": {
+    "title": "얼음 융해의 ΔG",
+    "svg": "<svg viewBox='0 0 600 214' width='600' height='214'><line x1='70' y1='190' x2='370' y2='190' stroke='#e6e6e6' stroke-width='1'/><text x='64' y='194' text-anchor='end' font-size='12' fill='#555'>−0.8</text><line x1='70' y1='148.5' x2='370' y2='148.5' stroke='#e6e6e6' stroke-width='1'/><text x='64' y='152.5' text-anchor='end' font-size='12' fill='#555'>−0.4</text><line x1='70' y1='65.5' x2='370' y2='65.5' stroke='#e6e6e6' stroke-width='1'/><text x='64' y='69.5' text-anchor='end' font-size='12' fill='#555'>+0.4</text><line x1='70' y1='24' x2='370' y2='24' stroke='#e6e6e6' stroke-width='1'/><text x='64' y='28' text-anchor='end' font-size='12' fill='#555'>+0.8</text><line x1='70' y1='107' x2='370' y2='107' stroke='#555' stroke-width='1.2'/><text x='64' y='111' text-anchor='end' font-size='12' fill='#555'>0</text><line x1='70' y1='190' x2='70' y2='24' stroke='#222' stroke-width='1.2'/><line x1='70' y1='190' x2='370' y2='190' stroke='#222' stroke-width='1.2'/><line x1='120' y1='190' x2='120' y2='194' stroke='#555' stroke-width='1'/><text x='120' y='207' text-anchor='middle' font-size='12' fill='#555'>−20</text><line x1='170' y1='190' x2='170' y2='194' stroke='#555' stroke-width='1'/><text x='170' y='207' text-anchor='middle' font-size='12' fill='#555'>−10</text><line x1='220' y1='190' x2='220' y2='194' stroke='#555' stroke-width='1'/><text x='220' y='207' text-anchor='middle' font-size='12' fill='#555'>0</text><line x1='270' y1='190' x2='270' y2='194' stroke='#555' stroke-width='1'/><text x='270' y='207' text-anchor='middle' font-size='12' fill='#555'>10</text><line x1='320' y1='190' x2='320' y2='194' stroke='#555' stroke-width='1'/><text x='320' y='207' text-anchor='middle' font-size='12' fill='#555'>20</text><text x='374' y='207' text-anchor='start' font-size='12' fill='#555'>°C</text><text x='64' y='14' text-anchor='start' font-size='12' fill='#555'>ΔG(kJ/mol)</text><polyline points='70,38.1 370,175.1' fill='none' stroke='#222' stroke-width='2.4'/><circle cx='220.9' cy='107' r='4' fill='#fff' stroke='#222' stroke-width='1.6'/><text x='228.9' y='99' text-anchor='start' font-size='12' fill='#222'>273 K · ΔG = 0</text><circle cx='170' cy='83.8' r='3.5' fill='#222' stroke='#222' stroke-width='1.2'/><text x='170' y='73.8' text-anchor='middle' font-size='12' fill='#222'>+0.22</text><circle cx='270' cy='129.4' r='3.5' fill='#222' stroke='#222' stroke-width='1.2'/><text x='270' y='147.4' text-anchor='middle' font-size='12' fill='#222'>−0.22</text><text x='125' y='99' text-anchor='middle' font-size='12' fill='#555'>비자발적 ΔG &gt; 0</text><text x='320' y='125' text-anchor='middle' font-size='12' fill='#555'>자발적 ΔG &lt; 0</text><text x='491' y='40' text-anchor='middle' font-size='13' fill='#222' font-weight='bold'>ΔG = ΔH − TΔS</text><text x='425' y='78' text-anchor='middle' font-size='12' fill='#222' font-weight='bold'></text><text x='491' y='78' text-anchor='middle' font-size='12' fill='#222' font-weight='bold'>ΔS &gt; 0</text><text x='557' y='78' text-anchor='middle' font-size='12' fill='#222' font-weight='bold'>ΔS &lt; 0</text><line x1='392' y1='90' x2='590' y2='90' stroke='#ccc' stroke-width='1'/><text x='425' y='109' text-anchor='middle' font-size='12' fill='#222' font-weight='bold'>ΔH &lt; 0</text><text x='491' y='109' text-anchor='middle' font-size='12' fill='#222'>항상 자발</text><text x='557' y='109' text-anchor='middle' font-size='12' fill='#222'>저온 자발</text><line x1='392' y1='120' x2='590' y2='120' stroke='#ccc' stroke-width='1'/><text x='425' y='139' text-anchor='middle' font-size='12' fill='#222' font-weight='bold'>ΔH &gt; 0</text><text x='491' y='139' text-anchor='middle' font-size='12' fill='#222'>고온 자발</text><text x='557' y='139' text-anchor='middle' font-size='12' fill='#222'>항상 비자발</text><rect x='460' y='122' width='62' height='26' fill='none' stroke='#222' stroke-width='1.4'/><line x1='392' y1='150' x2='590' y2='150' stroke='#ccc' stroke-width='1'/><text x='491' y='172' text-anchor='middle' font-size='12' fill='#555'>굵은 칸 = 얼음의 융해</text></svg>",
+    "cap": "ΔH = +6.01 kJ/mol, ΔS = +22 J/mol·K · 273 K보다 높으면 ΔG < 0"
+   },
+   "deep": "ΔG < 0은 일어날 수 있다는 뜻일 뿐 **빠르기는 알려 주지 않는다**. 다이아몬드가 흑연으로 바뀌는 변화는 ΔG < 0이지만 너무 느려 눈에 띄지 않는다.",
+   "next": "그 빠르기를 다루는 것이 다음 걸음, 반응 속도다."
+  },
+  {
+   "unit": "Ⅳ",
+   "tag": "반응 속도",
+   "title": "반감기로 반응 차수 읽기",
+   "trap": {
+    "q": "1차 반응에서 반응물의 처음 농도를 2배로 하면 반감기도 2배가 된다.",
+    "a": "1차 반응의 반감기는 **t½ = 0.693/k**라 농도와 관계없이 일정하다. 농도에 따라 반감기가 달라지는 것은 0차·2차 반응이다.",
+    "fix": "1차 반응의 반감기는 처음 농도와 관계없이 일정하다."
+   },
+   "truths": [
+    "속도식 v = k[A]ᵐ[B]ⁿ의 **차수는 실험으로 정하며** 반응식의 계수와 같다는 보장이 없다. 전체 차수에 따라 k의 단위가 달라진다.",
+    "**1차 반응은 반감기가 일정**해 반감기 n번이 지나면 (1/2)ⁿ이 남는다. 75 %가 반응하는 데는 반감기 2번이 걸린다.",
+    "0차 반응은 농도-시간 그래프가 직선이라 속도가 일정하고 **반감기가 점점 짧아진다**. 2차 반응은 반감기가 점점 길어진다."
+   ],
+   "fig": {
+    "title": "1차와 0차의 농도 변화",
+    "svg": "<svg viewBox='0 0 600 218' width='600' height='218'><line x1='70' y1='146' x2='380' y2='146' stroke='#e6e6e6' stroke-width='1'/><text x='64' y='150' text-anchor='end' font-size='12' fill='#555'>0.2</text><line x1='70' y1='106' x2='380' y2='106' stroke='#e6e6e6' stroke-width='1'/><text x='64' y='110' text-anchor='end' font-size='12' fill='#555'>0.4</text><line x1='70' y1='66' x2='380' y2='66' stroke='#e6e6e6' stroke-width='1'/><text x='64' y='70' text-anchor='end' font-size='12' fill='#555'>0.6</text><line x1='70' y1='26' x2='380' y2='26' stroke='#e6e6e6' stroke-width='1'/><text x='64' y='30' text-anchor='end' font-size='12' fill='#555'>0.8</text><text x='64' y='190' text-anchor='end' font-size='12' fill='#555'>0</text><line x1='70' y1='186' x2='70' y2='190' stroke='#555' stroke-width='1'/><text x='70' y='203' text-anchor='middle' font-size='12' fill='#555'>0</text><line x1='147.5' y1='186' x2='147.5' y2='190' stroke='#555' stroke-width='1'/><text x='147.5' y='203' text-anchor='middle' font-size='12' fill='#555'>10</text><line x1='225' y1='186' x2='225' y2='190' stroke='#555' stroke-width='1'/><text x='225' y='203' text-anchor='middle' font-size='12' fill='#555'>20</text><line x1='302.5' y1='186' x2='302.5' y2='190' stroke='#555' stroke-width='1'/><text x='302.5' y='203' text-anchor='middle' font-size='12' fill='#555'>30</text><line x1='380' y1='186' x2='380' y2='190' stroke='#555' stroke-width='1'/><text x='380' y='203' text-anchor='middle' font-size='12' fill='#555'>40</text><text x='386' y='203' text-anchor='start' font-size='12' fill='#555'>분</text><text x='64' y='16' text-anchor='start' font-size='12' fill='#555'>[A](M)</text><polyline points='70,26 72.6,29.7 75.2,33.3 77.8,36.8 80.4,40.2 83,43.6 85.6,46.9 88.2,50.1 90.8,53.2 93.4,56.3 96.1,59.3 98.7,62.2 101.3,65 103.9,67.8 106.5,70.5 109.1,73.2 111.7,75.8 114.3,78.3 116.9,80.8 119.5,83.2 122.1,85.6 124.7,87.9 127.3,90.2 129.9,92.4 132.5,94.5 135.1,96.6 137.7,98.7 140.3,100.7 142.9,102.7 145.5,104.6 148.2,106.5 150.8,108.3 153.4,110.1 156,111.8 158.6,113.5 161.2,115.2 163.8,116.8 166.4,118.4 169,120 171.6,121.5 174.2,123 176.8,124.4 179.4,125.9 182,127.2 184.6,128.6 187.2,129.9 189.8,131.2 192.4,132.5 195,133.7 197.6,134.9 200.3,136.1 202.9,137.2 205.5,138.4 208.1,139.5 210.7,140.5 213.3,141.6 215.9,142.6 218.5,143.6 221.1,144.6 223.7,145.5 226.3,146.5 228.9,147.4 231.5,148.3 234.1,149.1 236.7,150 239.3,150.8 241.9,151.6 244.5,152.4 247.1,153.2 249.7,153.9 252.4,154.7 255,155.4 257.6,156.1 260.2,156.8 262.8,157.5 265.4,158.1 268,158.8 270.6,159.4 273.2,160 275.8,160.6 278.4,161.2 281,161.8 283.6,162.3 286.2,162.9 288.8,163.4 291.4,163.9 294,164.4 296.6,164.9 299.2,165.4 301.8,165.9 304.5,166.3 307.1,166.8 309.7,167.2 312.3,167.7 314.9,168.1 317.5,168.5 320.1,168.9 322.7,169.3 325.3,169.7 327.9,170.1 330.5,170.4 333.1,170.8 335.7,171.1 338.3,171.5 340.9,171.8 343.5,172.1 346.1,172.5 348.7,172.8 351.3,173.1 353.9,173.4 356.6,173.7 359.2,174 361.8,174.2 364.4,174.5 367,174.8 369.6,175 372.2,175.3 374.8,175.5 377.4,175.8 380,176' fill='none' stroke='#222' stroke-width='2.4'/><polyline points='70,26 380,186' fill='none' stroke='#555' stroke-width='2' stroke-dasharray='6 4'/><line x1='70' y1='186' x2='380' y2='186' stroke='#222' stroke-width='1.2'/><line x1='70' y1='186' x2='70' y2='26' stroke='#222' stroke-width='1.2'/><line x1='147.5' y1='106' x2='147.5' y2='186' stroke='#999' stroke-width='1' stroke-dasharray='3 3'/><circle cx='147.5' cy='106' r='3.5' fill='#222' stroke='#222' stroke-width='1.2'/><line x1='225' y1='146' x2='225' y2='186' stroke='#999' stroke-width='1' stroke-dasharray='3 3'/><circle cx='225' cy='146' r='3.5' fill='#222' stroke='#222' stroke-width='1.2'/><line x1='302.5' y1='166' x2='302.5' y2='186' stroke='#999' stroke-width='1' stroke-dasharray='3 3'/><circle cx='302.5' cy='166' r='3.5' fill='#222' stroke='#222' stroke-width='1.2'/><circle cx='225' cy='106' r='3.5' fill='#fff' stroke='#555' stroke-width='1.4'/><circle cx='302.5' cy='146' r='3.5' fill='#fff' stroke='#555' stroke-width='1.4'/><circle cx='341.2' cy='166' r='3.5' fill='#fff' stroke='#555' stroke-width='1.4'/><text x='153.5' y='100' text-anchor='start' font-size='12' fill='#222'>0.40</text><text x='231' y='140' text-anchor='start' font-size='12' fill='#222'>0.20</text><text x='294.5' y='184' text-anchor='end' font-size='12' fill='#222'>0.10</text><text x='256' y='74' text-anchor='middle' font-size='13' fill='#555' font-weight='bold'>0차</text><text x='93.2' y='126' text-anchor='middle' font-size='13' fill='#222' font-weight='bold'>1차</text><text x='410' y='46' text-anchor='start' font-size='13' fill='#222' font-weight='bold'>1차 (검은 점)</text><text x='410' y='64' text-anchor='start' font-size='12' fill='#222'>반감기 10 → 10 → 10분</text><text x='410' y='82' text-anchor='start' font-size='12' fill='#555'>t½ = 0.693/k, 농도와 무관</text><text x='410' y='116' text-anchor='start' font-size='13' fill='#222' font-weight='bold'>0차 (흰 점)</text><text x='410' y='134' text-anchor='start' font-size='12' fill='#222'>반감기 20 → 10 → 5분</text><text x='410' y='152' text-anchor='start' font-size='12' fill='#555'>직선, 속도 일정</text><text x='410' y='184' text-anchor='start' font-size='12' fill='#555'>2차는 반감기가 길어진다</text></svg>",
+    "cap": "[A]₀ = 0.80 M · 1차는 t½ = 10분, 0차는 k = 0.020 M/분"
+   },
+   "deep": "효소·고체 촉매 반응은 반응물 농도를 계속 높이면 **활성 자리가 모두 차서** 속도가 더 커지지 않고 일정해진다. 이때는 농도와 무관한 0차 반응처럼 보인다.",
+   "next": "속도에서 평형으로, 염 수용액의 액성을 본다."
+  },
+  {
+   "unit": "Ⅴ-3",
+   "tag": "염의 가수 분해",
+   "title": "염의 액성은 짝을 보고 정한다",
+   "trap": {
+    "q": "NH₄Cl은 산과 염기가 중화해 생긴 염이므로 수용액이 중성이다.",
+    "a": "NH₄Cl은 강산(HCl)과 약염기(NH₃)의 염이다. **NH₄⁺이 물에 H⁺을 내주어** 수용액은 산성이다.",
+    "fix": "NH₄Cl 수용액은 산성이다."
+   },
+   "truths": [
+    "강산 + 강염기의 염은 중성, **강산 + 약염기의 염은 산성**, 약산 + 강염기의 염은 염기성이다. 약한 쪽에서 온 이온이 물과 반응(가수 분해)한다.",
+    "같은 농도라면 **약한 산의 염일수록 pH가 크다**. 짝염기의 Kb = Kw ÷ Ka가 크기 때문이다.",
+    "NaHCO₃처럼 양쪽성 이온의 염은 Ka와 Kb를 비교한다. HCO₃⁻은 Kb가 Ka보다 커서 **약한 염기성**이다."
+   ],
+   "fig": {
+    "title": "산 × 염기로 본 염의 액성",
+    "svg": "<svg viewBox='0 0 600 214' width='600' height='214'><rect x='128' y='44' width='231' height='82' fill='#fff' stroke='none'/><rect x='359' y='44' width='231' height='82' fill='#e6e6e6' stroke='none'/><rect x='128' y='126' width='231' height='82' fill='#e6e6e6' stroke='none'/><line x1='128' y1='12' x2='128' y2='208' stroke='#222' stroke-width='1'/><line x1='359' y1='12' x2='359' y2='208' stroke='#222' stroke-width='1'/><line x1='590' y1='12' x2='590' y2='208' stroke='#222' stroke-width='1'/><line x1='14' y1='44' x2='590' y2='44' stroke='#222' stroke-width='1'/><line x1='14' y1='126' x2='590' y2='126' stroke='#222' stroke-width='1'/><line x1='14' y1='208' x2='590' y2='208' stroke='#222' stroke-width='1'/><line x1='14' y1='12' x2='590' y2='12' stroke='#222' stroke-width='1.4'/><line x1='14' y1='12' x2='14' y2='208' stroke='#222' stroke-width='1'/><text x='243.5' y='33' text-anchor='middle' font-size='13' fill='#222' font-weight='bold'>강염기 (NaOH)</text><text x='474.5' y='33' text-anchor='middle' font-size='13' fill='#222' font-weight='bold'>약염기 (NH₃)</text><text x='71' y='82' text-anchor='middle' font-size='13' fill='#222' font-weight='bold'>강산</text><text x='71' y='100' text-anchor='middle' font-size='12' fill='#555'>(HCl)</text><text x='71' y='164' text-anchor='middle' font-size='13' fill='#222' font-weight='bold'>약산</text><text x='71' y='182' text-anchor='middle' font-size='12' fill='#555'>(CH₃COOH)</text><text x='243.5' y='70' text-anchor='middle' font-size='13' fill='#222' font-weight='bold'>NaCl · 중성</text><text x='243.5' y='92' text-anchor='middle' font-size='12' fill='#222'>가수 분해 없음</text><text x='243.5' y='112' text-anchor='middle' font-size='12' fill='#555'>BTB 초록색</text><text x='474.5' y='70' text-anchor='middle' font-size='13' fill='#222' font-weight='bold'>NH₄Cl · 산성</text><text x='474.5' y='92' text-anchor='middle' font-size='12' fill='#222'>NH₄⁺ + H₂O ⇄ NH₃ + H₃O⁺</text><text x='474.5' y='112' text-anchor='middle' font-size='12' fill='#555'>BTB 노란색</text><text x='243.5' y='152' text-anchor='middle' font-size='13' fill='#222' font-weight='bold'>CH₃COONa · 염기성</text><text x='243.5' y='174' text-anchor='middle' font-size='12' fill='#222'>CH₃COO⁻ + H₂O ⇄ CH₃COOH + OH⁻</text><text x='243.5' y='194' text-anchor='middle' font-size='12' fill='#555'>BTB 파란색</text><text x='474.5' y='152' text-anchor='middle' font-size='13' fill='#222' font-weight='bold'>CH₃COONH₄ · Ka와 Kb 비교</text><text x='474.5' y='174' text-anchor='middle' font-size='12' fill='#222'>두 이온 모두 가수 분해</text><text x='474.5' y='194' text-anchor='middle' font-size='12' fill='#555'>Ka ≈ Kb라 중성에 가깝다</text></svg>",
+    "cap": "흰 칸 = 중성 · 회색 칸 = 가수 분해로 산성 또는 염기성"
+   },
+   "deep": "염 수용액을 묽히면 가수 분해하는 이온의 농도가 작아져 **pH가 7 쪽으로** 다가간다. 그러나 아무리 묽혀도 산성 용액이 염기성으로 바뀌지는 않는다.",
+   "next": "산 염기에서 전자로, 화학 전지의 전위를 본다."
+  },
+  {
+   "unit": "Ⅵ-3",
+   "tag": "전지 전위",
+   "title": "표준 환원 전위로 전지 읽기",
+   "trap": {
+    "q": "2Ag⁺ + Zn 전지의 E°전지는 Ag⁺/Ag의 E°에 계수 2를 곱해 구한다.",
+    "a": "E°는 물질의 양과 관계없는 **세기 성질**이라 계수를 곱하지 않는다. E°전지 = 0.80 − (−0.76) = +1.56 V이다.",
+    "fix": "계수와 관계없이 E°전지 = +1.56 V이다."
+   },
+   "truths": [
+    "E°가 큰 쪽이 환원 전극인 (+)극, 작은 쪽이 산화 전극인 (−)극이다. **E°전지 = E°환원 전극 − E°산화 전극**이다.",
+    "E°전지 > 0이면 **ΔG° = −nFE°전지 < 0**이라 자발적이다. 선 표시법은 왼쪽이 산화 전극이며, 값이 음수면 실제로는 반대로 일어난다.",
+    "전기 분해는 ΔG > 0인 반응을 전기로 일으킨다. **전자 1 mol = 96500 C**이므로 흐른 전하량으로 석출량을 센다."
+   ],
+   "fig": {
+    "title": "E° 눈금",
+    "svg": "<svg viewBox='0 0 600 214' width='600' height='214'><line x1='40' y1='98' x2='558' y2='98' stroke='#222' stroke-width='1.6'/><polygon points='566,98 558,93 558,103' fill='#222' stroke='none'/><text x='558' y='120' text-anchor='middle' font-size='12' fill='#555'>E°(V)</text><line x1='65.9' y1='92' x2='65.9' y2='104' stroke='#222' stroke-width='1.6'/><text x='65.9' y='84' text-anchor='middle' font-size='12' fill='#222' font-weight='bold'>Al³⁺/Al</text><text x='65.9' y='120' text-anchor='middle' font-size='12' fill='#555'>−1.66</text><line x1='232.4' y1='92' x2='232.4' y2='104' stroke='#222' stroke-width='1.6'/><text x='232.4' y='84' text-anchor='middle' font-size='12' fill='#222' font-weight='bold'>Zn²⁺/Zn</text><text x='232.4' y='120' text-anchor='middle' font-size='12' fill='#555'>−0.76</text><line x1='291.6' y1='92' x2='291.6' y2='104' stroke='#222' stroke-width='1.6'/><text x='291.6' y='84' text-anchor='middle' font-size='12' fill='#222' font-weight='bold'>Fe²⁺/Fe</text><text x='291.6' y='120' text-anchor='middle' font-size='12' fill='#555'>−0.44</text><line x1='373' y1='92' x2='373' y2='104' stroke='#222' stroke-width='1.6'/><text x='373' y='84' text-anchor='middle' font-size='12' fill='#222' font-weight='bold'>H⁺/H₂</text><text x='373' y='120' text-anchor='middle' font-size='12' fill='#555'>0.00</text><line x1='435.9' y1='92' x2='435.9' y2='104' stroke='#222' stroke-width='1.6'/><text x='435.9' y='84' text-anchor='middle' font-size='12' fill='#222' font-weight='bold'>Cu²⁺/Cu</text><text x='435.9' y='120' text-anchor='middle' font-size='12' fill='#555'>+0.34</text><line x1='521' y1='92' x2='521' y2='104' stroke='#222' stroke-width='1.6'/><text x='521' y='84' text-anchor='middle' font-size='12' fill='#222' font-weight='bold'>Ag⁺/Ag</text><text x='521' y='120' text-anchor='middle' font-size='12' fill='#555'>+0.80</text><line x1='188' y1='34' x2='478.4' y2='34' stroke='#555' stroke-width='1.2'/><polygon points='484,34 477,37.1 477,30.9' fill='#555' stroke='none'/><text x='336' y='26' text-anchor='middle' font-size='12' fill='#555'>오른쪽일수록 환원되기 쉽다 (산화제 세기 ↑)</text><line x1='232.4' y1='126' x2='232.4' y2='146' stroke='#ccc' stroke-width='1' stroke-dasharray='3 3'/><line x1='435.9' y1='126' x2='435.9' y2='146' stroke='#ccc' stroke-width='1' stroke-dasharray='3 3'/><line x1='238' y1='146' x2='430.3' y2='146' stroke='#222' stroke-width='1.4'/><polygon points='435.9,146 428.9,149.2 428.9,142.8' fill='#222' stroke='none'/><polygon points='232.4,146 239.4,142.8 239.4,149.2' fill='#222' stroke='none'/><text x='334.2' y='140' text-anchor='middle' font-size='12' fill='#222'>Zn–Cu 전지 E°전지 = 0.34 − (−0.76) = 1.10 V</text><line x1='232.4' y1='126' x2='232.4' y2='186' stroke='#ccc' stroke-width='1' stroke-dasharray='3 3'/><line x1='521' y1='126' x2='521' y2='186' stroke='#ccc' stroke-width='1' stroke-dasharray='3 3'/><line x1='238' y1='186' x2='515.4' y2='186' stroke='#222' stroke-width='1.4'/><polygon points='521,186 514,189.2 514,182.8' fill='#222' stroke='none'/><polygon points='232.4,186 239.4,182.8 239.4,189.2' fill='#222' stroke='none'/><text x='376.7' y='180' text-anchor='middle' font-size='12' fill='#222'>Zn–Ag 전지 E°전지 = 0.80 − (−0.76) = 1.56 V</text><text x='132.5' y='166' text-anchor='middle' font-size='12' fill='#555'>(−)극 = E° 작은 쪽</text><text x='132.5' y='184' text-anchor='middle' font-size='12' fill='#555'>(+)극 = E° 큰 쪽</text></svg>",
+    "cap": "E°전지는 두 반쪽 반응 사이의 거리다 · 계수를 곱해도 거리는 그대로"
+   },
+   "deep": "농도가 표준과 다르면 **네른스트 식** E = E° − (0.0592 ÷ n) log Q를 쓴다. 다니엘 전지에서 [Cu²⁺]를 키우면 Q가 작아져 전지 전위가 커진다.",
+   "next": "마지막 단원, 탄소 화합물에서 분자식을 다시 읽는다."
+  },
+  {
+   "unit": "Ⅶ-1",
+   "tag": "불포화도 · 이성질체",
+   "title": "분자식 하나, 구조는 여럿",
+   "trap": {
+    "q": "분자식이 C₄H₆인 탄화수소는 불포화도가 2이므로 C=C를 2개 가진다.",
+    "a": "불포화도 2는 **고리·이중·삼중 결합을 합한 값**이다. 뷰타인(C≡C 1개)이나 사이클로뷰텐(고리 1 + C=C 1)일 수도 있다.",
+    "fix": "C≡C 1개, 고리 + C=C 등 여러 경우가 있다."
+   },
+   "truths": [
+    "불포화도 = (2n + 2 − H 수) ÷ 2로, **고리·이중 결합은 1, 삼중 결합은 2**로 센다. 할로젠은 H로 바꾸고 O는 세지 않는다.",
+    "CₙH₂ₙ은 알켄 또는 사이클로알케인이다. **분자식만으로는 물질이 정해지지 않으므로** 구조식이나 성질 자료로 좁혀야 한다.",
+    "분자식이 같고 작용기가 다르면 작용기 이성질체다. **에탄올과 다이메틸 에터**는 C₂H₆O로 같지만 에터만 분자끼리 수소 결합을 못 한다."
+   ],
+   "fig": {
+    "title": "C₄H₈의 여섯 구조",
+    "svg": "<svg viewBox='0 0 600 214' width='600' height='214'><polyline points='66.2,46.5 88.7,33.5 111.3,46.5 133.8,33.5' fill='none' stroke='#222' stroke-width='2.2'/><line x1='72.2' y1='48.8' x2='87.8' y2='39.8' stroke='#222' stroke-width='2'/><polyline points='264.5,27 287,40 313,40 335.5,27' fill='none' stroke='#222' stroke-width='2.2'/><line x1='291' y1='45' x2='309' y2='45' stroke='#222' stroke-width='2'/><polyline points='464.5,31 487,44 513,44 535.5,57' fill='none' stroke='#222' stroke-width='2.2'/><line x1='491' y1='49' x2='509' y2='49' stroke='#222' stroke-width='2'/><line x1='100' y1='134' x2='77.5' y2='147' stroke='#222' stroke-width='2.2'/><line x1='100' y1='134' x2='122.5' y2='147' stroke='#222' stroke-width='2.2'/><polyline points='100,134 100,108' fill='none' stroke='#222' stroke-width='2.2'/><line x1='105' y1='130' x2='105' y2='112' stroke='#222' stroke-width='2'/><polygon points='285,115 315,115 315,145 285,145' fill='none' stroke='#222' stroke-width='2.2'/><polygon points='490,117 503,140 477,140' fill='none' stroke='#222' stroke-width='2.2'/><line x1='503' y1='140' x2='529' y2='136' stroke='#222' stroke-width='2.2'/><text x='100' y='77' text-anchor='middle' font-size='13' fill='#222' font-weight='bold'>1-뷰텐</text><text x='100' y='93' text-anchor='middle' font-size='12' fill='#555'>C=C · 사슬</text><text x='300' y='77' text-anchor='middle' font-size='13' fill='#222' font-weight='bold'>cis-2-뷰텐</text><text x='300' y='93' text-anchor='middle' font-size='12' fill='#555'>C=C · 기하 이성질체</text><text x='500' y='77' text-anchor='middle' font-size='13' fill='#222' font-weight='bold'>trans-2-뷰텐</text><text x='500' y='93' text-anchor='middle' font-size='12' fill='#555'>C=C · 기하 이성질체</text><text x='100' y='167' text-anchor='middle' font-size='13' fill='#222' font-weight='bold'>2-메틸프로펜</text><text x='100' y='183' text-anchor='middle' font-size='12' fill='#555'>C=C · 가지</text><text x='300' y='167' text-anchor='middle' font-size='13' fill='#222' font-weight='bold'>사이클로뷰테인</text><text x='300' y='183' text-anchor='middle' font-size='12' fill='#555'>고리</text><text x='500' y='167' text-anchor='middle' font-size='13' fill='#222' font-weight='bold'>메틸사이클로프로페인</text><text x='500' y='183' text-anchor='middle' font-size='12' fill='#555'>고리</text><line x1='200' y1='12' x2='200' y2='190' stroke='#e6e6e6' stroke-width='1'/><line x1='400' y1='12' x2='400' y2='190' stroke='#e6e6e6' stroke-width='1'/><line x1='20' y1='101' x2='580' y2='101' stroke='#e6e6e6' stroke-width='1'/><text x='300' y='208' text-anchor='middle' font-size='12' fill='#555'>모두 C₄H₈ · 불포화도 (10 − 8) ÷ 2 = 1 → C=C 1개 또는 고리 1개</text></svg>",
+    "cap": "C=C가 있는 사슬형 4가지(cis·trans 포함) + 고리형 2가지 = 6가지"
+   },
+   "deep": "선 구조식은 선의 끝과 꼭짓점마다 C를 두고, 각 C에 4 − (결합선 수)만큼 H를 채워 센다. 선분 5개가 지그재그로 이어진 알케인은 **C₆H₁₄**이다.",
+   "next": "Ⅰ단원의 분자 사이 힘이 Ⅶ단원의 끓는점까지 이어진다."
+  }
+ ]
+}

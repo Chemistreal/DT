@@ -1,0 +1,169 @@
+{
+ "round": 2,
+ "title": "기체 ❷",
+ "headline": [
+  "이상 기체에서 벗어나고,",
+  "섞여도 제 몫의 압력을 낸다."
+ ],
+ "intro": [
+  "2회차는 **실제 기체와 혼합 기체**다. 실제 기체가 이상 기체에서 벗어나는 까닭을 압축 인자와 반데르발스 식으로 보고, 확산·분출의 속도와 부분 압력·몰 분율을 계산한다.",
+  "줄기 하나만 잡아라. **실제 기체는 분자의 크기와 인력 때문에 벗어나고, 혼합 기체의 각 성분은 혼자 있을 때처럼 제 부분 압력을 낸다.** 그냥 끝까지 읽어라."
+ ],
+ "steps": [
+  {
+   "unit": "Ⅰ-2",
+   "tag": "실제 기체",
+   "title": "이상 기체와 실제 기체",
+   "trap": {
+    "q": "실제 기체를 식히면 분자 운동이 느려져 이상 기체에 가까워진다.",
+    "a": "온도를 낮추면 분자 사이 인력의 영향이 커져 **오히려 멀어진다.** 이상 기체에 가까우려면 **온도는 높고 압력은 낮아야** 한다.",
+    "fix": "고온·저압일수록 이상 기체에 가깝다."
+   },
+   "truths": [
+    "실제 기체 분자는 **자체 크기**가 있고 **분자 사이 인력·반발력**도 작용한다. 이상 기체는 이 둘을 모두 없다고 놓은 약속이다.",
+    "**온도가 높고 압력이 낮으면** 분자 사이가 멀어져 인력과 분자 크기의 영향이 줄어 이상 기체에 가까워진다.",
+    "분자량이 작고 인력이 약한 **H₂·He**이 이상 기체에 가장 가깝다. 상온·1 atm 근처에서는 실제 기체도 PV = nRT로 계산한다."
+   ],
+   "fig": {
+    "title": "분자 사이 거리가 가른다",
+    "svg": "<svg viewBox='0 0 600 190' width='600' height='190'><rect x='30' y='16' width='240' height='124' fill='#fff' stroke='#222' stroke-width='1.4'/><rect x='330' y='16' width='240' height='124' fill='#fff' stroke='#222' stroke-width='1.4'/><circle cx='97.2' cy='43.1' r='3.5' fill='#555' stroke='#222' stroke-width='1'/><circle cx='233.6' cy='104.4' r='3.5' fill='#555' stroke='#222' stroke-width='1'/><circle cx='203' cy='53.5' r='3.5' fill='#555' stroke='#222' stroke-width='1'/><circle cx='92.9' cy='115.6' r='3.5' fill='#555' stroke='#222' stroke-width='1'/><circle cx='174.1' cy='106' r='3.5' fill='#555' stroke='#222' stroke-width='1'/><circle cx='52.8' cy='76.5' r='3.5' fill='#555' stroke='#222' stroke-width='1'/><circle cx='151.5' cy='34.2' r='3.5' fill='#555' stroke='#222' stroke-width='1'/><line x1='383.9' y1='33.9' x2='415.8' y2='32.9' stroke='#999' stroke-width='1' stroke-dasharray='2 2'/><line x1='383.9' y1='33.9' x2='393.9' y2='62.8' stroke='#999' stroke-width='1' stroke-dasharray='2 2'/><line x1='483' y1='32.7' x2='516.7' y2='33.9' stroke='#999' stroke-width='1' stroke-dasharray='2 2'/><line x1='483' y1='32.7' x2='491.3' y2='64.4' stroke='#999' stroke-width='1' stroke-dasharray='2 2'/><line x1='355.2' y1='64.3' x2='352.6' y2='90.8' stroke='#999' stroke-width='1' stroke-dasharray='2 2'/><line x1='456.1' y1='64.8' x2='447.9' y2='93.7' stroke='#999' stroke-width='1' stroke-dasharray='2 2'/><line x1='553.1' y1='61.6' x2='545.8' y2='93.9' stroke='#999' stroke-width='1' stroke-dasharray='2 2'/><line x1='418' y1='92.6' x2='447.9' y2='93.7' stroke='#999' stroke-width='1' stroke-dasharray='2 2'/><line x1='418' y1='92.6' x2='424.9' y2='121' stroke='#999' stroke-width='1' stroke-dasharray='2 2'/><line x1='512' y1='92.8' x2='545.8' y2='93.9' stroke='#999' stroke-width='1' stroke-dasharray='2 2'/><line x1='512' y1='92.8' x2='521.4' y2='119.7' stroke='#999' stroke-width='1' stroke-dasharray='2 2'/><line x1='488.3' y1='119.1' x2='521.4' y2='119.7' stroke='#999' stroke-width='1' stroke-dasharray='2 2'/><circle cx='350.2' cy='33.4' r='9.5' fill='#ccc' stroke='#222' stroke-width='1.1'/><circle cx='383.9' cy='33.9' r='9.5' fill='#ccc' stroke='#222' stroke-width='1.1'/><circle cx='415.8' cy='32.9' r='9.5' fill='#ccc' stroke='#222' stroke-width='1.1'/><circle cx='449.5' cy='35.8' r='9.5' fill='#ccc' stroke='#222' stroke-width='1.1'/><circle cx='483' cy='32.7' r='9.5' fill='#ccc' stroke='#222' stroke-width='1.1'/><circle cx='516.7' cy='33.9' r='9.5' fill='#ccc' stroke='#222' stroke-width='1.1'/><circle cx='547.1' cy='34' r='9.5' fill='#ccc' stroke='#222' stroke-width='1.1'/><circle cx='355.2' cy='64.3' r='9.5' fill='#ccc' stroke='#222' stroke-width='1.1'/><circle cx='393.9' cy='62.8' r='9.5' fill='#ccc' stroke='#222' stroke-width='1.1'/><circle cx='421.5' cy='64.4' r='9.5' fill='#ccc' stroke='#222' stroke-width='1.1'/><circle cx='456.1' cy='64.8' r='9.5' fill='#ccc' stroke='#222' stroke-width='1.1'/><circle cx='491.3' cy='64.4' r='9.5' fill='#ccc' stroke='#222' stroke-width='1.1'/><circle cx='523' cy='63.9' r='9.5' fill='#ccc' stroke='#222' stroke-width='1.1'/><circle cx='553.1' cy='61.6' r='9.5' fill='#ccc' stroke='#222' stroke-width='1.1'/><circle cx='352.6' cy='90.8' r='9.5' fill='#ccc' stroke='#222' stroke-width='1.1'/><circle cx='383.1' cy='91.4' r='9.5' fill='#ccc' stroke='#222' stroke-width='1.1'/><circle cx='418' cy='92.6' r='9.5' fill='#ccc' stroke='#222' stroke-width='1.1'/><circle cx='447.9' cy='93.7' r='9.5' fill='#ccc' stroke='#222' stroke-width='1.1'/><circle cx='481.4' cy='93.1' r='9.5' fill='#ccc' stroke='#222' stroke-width='1.1'/><circle cx='512' cy='92.8' r='9.5' fill='#ccc' stroke='#222' stroke-width='1.1'/><circle cx='545.8' cy='93.9' r='9.5' fill='#ccc' stroke='#222' stroke-width='1.1'/><circle cx='356.1' cy='120.9' r='9.5' fill='#ccc' stroke='#222' stroke-width='1.1'/><circle cx='390.7' cy='122.9' r='9.5' fill='#ccc' stroke='#222' stroke-width='1.1'/><circle cx='424.9' cy='121' r='9.5' fill='#ccc' stroke='#222' stroke-width='1.1'/><circle cx='458.4' cy='122.9' r='9.5' fill='#ccc' stroke='#222' stroke-width='1.1'/><circle cx='488.3' cy='119.1' r='9.5' fill='#ccc' stroke='#222' stroke-width='1.1'/><circle cx='521.4' cy='119.7' r='9.5' fill='#ccc' stroke='#222' stroke-width='1.1'/><circle cx='553.4' cy='119.9' r='9.5' fill='#ccc' stroke='#222' stroke-width='1.1'/><text x='150' y='160' text-anchor='middle' font-size='13' fill='#222'>고온 · 저압 · 분자 사이가 멀다</text><text x='150' y='180' text-anchor='middle' font-size='13' fill='#555'>→ 이상 기체에 가깝다</text><text x='450' y='160' text-anchor='middle' font-size='13' fill='#222'>저온 · 고압 · 분자 사이가 가깝다</text><text x='450' y='180' text-anchor='middle' font-size='13' fill='#555'>→ 크기와 인력이 드러난다</text></svg>",
+    "cap": "분자 사이가 멀면 분자의 크기와 인력이 묻힌다"
+   },
+   "deep": "같은 기체도 조건에 따라 달라진다. 0 °C, 1 atm의 N₂는 거의 이상 기체지만, 수백 atm으로 누르면 분자 자체 부피가 무시 못 할 만큼 커져 PV = nRT에서 벗어난다.",
+   "next": "이상 기체에서 얼마나 벗어났는지는 압축 인자 Z로 잰다."
+  },
+  {
+   "unit": "Ⅰ-2",
+   "tag": "압축 인자",
+   "title": "압축 인자 Z 읽기",
+   "trap": {
+    "q": "어떤 압력에서 Z = 1인 실제 기체는 그 압력에서 분자 사이 힘이 전혀 없다.",
+    "a": "Z = 1은 **인력과 반발력의 효과가 상쇄**된 것일 뿐이다. 그 압력을 넘어 더 누르면 반발력이 이겨 Z > 1이 된다.",
+    "fix": "인력과 반발력이 상쇄되어 Z = 1이 된 것이다."
+   },
+   "truths": [
+    "**Z = PV/nRT = 실제 부피 ÷ 같은 조건의 이상 기체 부피**이다. 이상 기체는 압력과 관계없이 언제나 Z = 1이다.",
+    "**Z < 1이면 인력이 우세**해 이상 기체보다 부피가 작고, **Z > 1이면 분자 크기(반발력)가 우세**해 부피가 크다.",
+    "압력이 0에 가까우면 모든 기체가 Z → 1이고, 온도가 높을수록 1에 가깝다. Z < 1 구간에서는 **인력이 큰 기체일수록 Z가 작다.**"
+   ],
+   "fig": {
+    "title": "같은 온도의 압축 인자",
+    "svg": "<svg viewBox='0 0 600 205' width='600' height='205'><line x1='70' y1='178' x2='560' y2='178' stroke='#222' stroke-width='1.2'/><line x1='70' y1='22' x2='70' y2='178' stroke='#222' stroke-width='1.2'/><line x1='70' y1='178' x2='70' y2='183' stroke='#222' stroke-width='1.2'/><text x='70' y='197' text-anchor='middle' font-size='12' fill='#555'>0</text><line x1='230' y1='178' x2='230' y2='183' stroke='#222' stroke-width='1.2'/><text x='230' y='197' text-anchor='middle' font-size='12' fill='#555'>200</text><line x1='390' y1='178' x2='390' y2='183' stroke='#222' stroke-width='1.2'/><text x='390' y='197' text-anchor='middle' font-size='12' fill='#555'>400</text><line x1='550' y1='178' x2='550' y2='183' stroke='#222' stroke-width='1.2'/><text x='550' y='197' text-anchor='middle' font-size='12' fill='#555'>600</text><line x1='66' y1='128' x2='70' y2='128' stroke='#222' stroke-width='1.2'/><text x='62' y='132' text-anchor='end' font-size='12' fill='#555'>0.5</text><line x1='66' y1='78' x2='70' y2='78' stroke='#222' stroke-width='1.2'/><text x='62' y='82' text-anchor='end' font-size='12' fill='#555'>1.0</text><line x1='66' y1='28' x2='70' y2='28' stroke='#222' stroke-width='1.2'/><text x='62' y='32' text-anchor='end' font-size='12' fill='#555'>1.5</text><text x='470' y='197' text-anchor='middle' font-size='12' fill='#555'>P (atm)</text><text x='74' y='16' text-anchor='start' font-size='12' fill='#555'>Z = PV/nRT</text><line x1='70' y1='78' x2='560' y2='78' stroke='#999' stroke-width='1.2' stroke-dasharray='5 4'/><polyline points='70,78 78,77.5 86,77 94,76.5 102,76 110,75.5 118,75 126,74.5 134,74 142,73.5 150,73 158,72.5 166,72 174,71.5 182,71 190,70.5 198,70 206,69.5 214,69 222,68.5 230,68 238,67.5 246,67 254,66.5 262,66 270,65.5 278,65 286,64.5 294,64 302,63.5 310,63 318,62.5 326,62 334,61.5 342,61 350,60.5 358,60 366,59.5 374,59 382,58.5 390,58 398,57.5 406,57 414,56.5 422,56 430,55.5 438,55 446,54.5 454,54 462,53.5 470,53 478,52.5 486,52 494,51.5 502,51 510,50.5 518,50 526,49.5 534,49 542,48.5 550,48' fill='none' stroke='#222' stroke-width='1.8' stroke-dasharray='7 4'/><polyline points='70,78 78,79.2 86,80.5 94,81.8 102,83 110,84.3 118,85.5 126,86.8 134,87.9 142,89 150,90 158,91 166,92.1 174,93.1 182,94.2 190,95.2 198,96.1 206,96.9 214,97.5 222,97.9 230,98 238,97.9 246,97.6 254,97.2 262,96.7 270,96 278,95.3 286,94.5 294,93.7 302,92.8 310,92 318,91 326,89.8 334,88.5 342,87 350,85.4 358,83.8 366,82.2 374,80.7 382,79.3 390,78 398,76.8 406,75.7 414,74.6 422,73.5 430,72.5 438,71.4 446,70.4 454,69.5 462,68.5 470,67.5 478,66.6 486,65.6 494,64.7 502,63.8 510,62.8 518,61.9 526,60.9 534,60 542,59 550,58' fill='none' stroke='#555' stroke-width='2'/><polyline points='70,78 78,82.1 86,86.4 94,90.8 102,95.3 110,99.7 118,103.9 126,108 134,111.7 142,115.1 150,118 158,120.7 166,123.5 174,126.2 182,128.9 190,131.3 198,133.5 206,135.4 214,136.8 222,137.7 230,138 238,137.8 246,137.4 254,136.6 262,135.7 270,134.6 278,133.4 286,132.1 294,130.7 302,129.3 310,128 318,126.6 326,125 334,123.3 342,121.4 350,119.5 358,117.5 366,115.5 374,113.6 382,111.7 390,110 398,108.4 406,106.8 414,105.2 422,103.6 430,102.1 438,100.5 446,99 454,97.6 462,96.1 470,94.6 478,93.2 486,91.7 494,90.3 502,88.8 510,87.4 518,85.9 526,84.4 534,83 542,81.5 550,80' fill='none' stroke='#222' stroke-width='2.4'/><circle cx='230' cy='98' r='4' fill='#fff' stroke='#222' stroke-width='1.3'/><circle cx='390' cy='78' r='4' fill='#fff' stroke='#222' stroke-width='1.3'/><circle cx='230' cy='138' r='4' fill='#fff' stroke='#222' stroke-width='1.3'/><circle cx='390' cy='58' r='4' fill='#fff' stroke='#222' stroke-width='1.3'/><text x='384' y='50' text-anchor='end' font-size='13' fill='#222'>He  1.2</text><text x='230' y='88' text-anchor='middle' font-size='13' fill='#555'>CH₄  0.8</text><text x='244' y='150' text-anchor='start' font-size='13' fill='#222'>CO₂  0.4</text><text x='398' y='96' text-anchor='start' font-size='12' fill='#555'>1.0</text><text x='552' y='30' text-anchor='end' font-size='12' fill='#222'>Z &gt; 1 · 반발력(크기) 우세</text><text x='552' y='168' text-anchor='end' font-size='12' fill='#222'>Z &lt; 1 · 인력 우세</text></svg>",
+    "cap": "점선은 이상 기체(Z = 1) · 인력이 큰 CO₂일수록 깊이 내려간다"
+   },
+   "deep": "Z로 실제 부피를 구한다. 같은 온도에서 CH₄ 1 mol이 600 atm(Z = 1.2)에서 0.4 L이면, 200 atm(Z = 0.8)에서는 0.4 × 3 × 0.8/1.2 = 0.8 L이다.",
+   "next": "Z가 1에서 벗어나는 두 원인을 식으로 고친다."
+  },
+  {
+   "unit": "Ⅰ-2",
+   "tag": "반데르발스 식",
+   "title": "반데르발스 식 · a와 b",
+   "trap": {
+    "q": "CH₃OH는 O₂와 분자량이 32로 같으니 반데르발스 상수 a도 비슷하다.",
+    "a": "a는 **분자 사이 인력**을 고치는 값이다. CH₃OH는 극성이고 수소 결합까지 하므로 무극성 O₂보다 a가 훨씬 크다.",
+    "fix": "CH₃OH의 a가 O₂보다 크다."
+   },
+   "truths": [
+    "반데르발스 식은 **(P + an²/V²)(V − nb) = nRT**이다. 이상 기체 방정식에 인력(a)과 분자 크기(b)를 보정했다.",
+    "인력 때문에 실제 압력이 작아지므로 **압력 항에 더하고**, 분자 자체 부피만큼 움직일 공간이 줄므로 **부피 항에서 뺀다.**",
+    "**a는 분자량이 크거나 극성·수소 결합이 있을수록**, **b는 원자가 크고 원자 수가 많을수록** 크다. 이상 기체는 a = b = 0이다."
+   ],
+   "fig": {
+    "title": "두 가지 보정",
+    "svg": "<svg viewBox='0 0 600 205' width='600' height='205'><line x1='270' y1='20' x2='270' y2='150' stroke='#222' stroke-width='3'/><text x='282' y='90' text-anchor='start' font-size='12' fill='#555'>벽</text><circle cx='238' cy='85' r='11' fill='#999' stroke='#222' stroke-width='1.2'/><line x1='250' y1='85' x2='262.4' y2='85' stroke='#222' stroke-width='1.5'/><polygon points='266,85 260,87.7 260,82.3' fill='#222' stroke='none'/><circle cx='176' cy='52' r='11' fill='#ccc' stroke='#222' stroke-width='1.2'/><line x1='228' y1='85' x2='196.3' y2='63.3' stroke='#555' stroke-width='1.3' stroke-dasharray='3 2'/><polygon points='193.4,61.2 199.8,62.4 196.8,66.9' fill='#555' stroke='none'/><circle cx='170' cy='118' r='11' fill='#ccc' stroke='#222' stroke-width='1.2'/><line x1='228' y1='85' x2='192.1' y2='106.9' stroke='#555' stroke-width='1.3' stroke-dasharray='3 2'/><polygon points='189,108.8 192.8,103.3 195.6,107.9' fill='#555' stroke='none'/><circle cx='150' cy='85' r='11' fill='#ccc' stroke='#222' stroke-width='1.2'/><line x1='228' y1='85' x2='178.2' y2='85' stroke='#555' stroke-width='1.3' stroke-dasharray='3 2'/><polygon points='174.6,85 180.6,82.3 180.6,87.7' fill='#555' stroke='none'/><text x='150' y='14' text-anchor='middle' font-size='13' fill='#555'>(가) 인력 → a</text><text x='150' y='172' text-anchor='middle' font-size='12' fill='#222'>안쪽 분자가 뒤로 당겨 벽을 약하게 친다</text><text x='150' y='192' text-anchor='middle' font-size='12' fill='#222'>실제 압력이 작다 → P에 an²/V²를 더한다</text><text x='450' y='14' text-anchor='middle' font-size='13' fill='#555'>(나) 크기 → b</text><rect x='345' y='24' width='210' height='124' fill='#fff' stroke='#222' stroke-width='1.4'/><circle cx='380' cy='55' r='15' fill='#ccc' stroke='#222' stroke-width='1.1'/><circle cx='450' cy='50' r='15' fill='#ccc' stroke='#222' stroke-width='1.1'/><circle cx='520' cy='66' r='15' fill='#ccc' stroke='#222' stroke-width='1.1'/><circle cx='400' cy='116' r='15' fill='#ccc' stroke='#222' stroke-width='1.1'/><circle cx='478' cy='108' r='15' fill='#ccc' stroke='#222' stroke-width='1.1'/><circle cx='530' cy='124' r='15' fill='#ccc' stroke='#222' stroke-width='1.1'/><circle cx='430' cy='82' r='15' fill='#ccc' stroke='#222' stroke-width='1.1'/><text x='450' y='172' text-anchor='middle' font-size='12' fill='#222'>분자 자체가 자리를 차지한다</text><text x='450' y='192' text-anchor='middle' font-size='12' fill='#222'>움직일 공간이 작다 → V에서 nb를 뺀다</text><line x1='310' y1='18' x2='310' y2='195' stroke='#ccc' stroke-width='1'/></svg>",
+    "cap": "a는 압력을, b는 부피를 고친다"
+   },
+   "deep": "a와 b는 따로 판단한다. C₃H₈은 CO₂보다 분산력이 크고 원자 수도 많아 a와 b가 모두 크다. a와 b가 모두 가장 작은 He이 상온·1 atm에서 이상 기체에 가장 가깝다.",
+   "next": "분자 속력의 차이는 확산과 분출에서 드러난다."
+  },
+  {
+   "unit": "Ⅰ-2",
+   "tag": "확산과 분출",
+   "title": "확산·분출과 그레이엄 법칙",
+   "trap": {
+    "q": "같은 조건에서 분자량이 4배인 기체는 분출 속도가 1/4배이다.",
+    "a": "분출 속도는 **분자량의 제곱근에 반비례**한다. 분자량이 4배면 속도는 **1/2배**이고, 같은 양이 빠져나가는 시간은 2배다.",
+    "fix": "분출 속도는 1/2배이다."
+   },
+   "truths": [
+    "**확산**은 다른 분자와 부딪치며 퍼지는 것, **분출**은 작은 구멍을 지나 진공이나 압력이 낮은 곳으로 빠져나가는 것이다.",
+    "같은 온도·압력에서 확산·분출 속도는 **√M에 반비례**한다(그레이엄 법칙). 같은 양이 빠져나가는 시간은 반대로 √M에 비례한다.",
+    "유리관 양 끝에서 동시에 넣으면 **간 거리의 비 = 속도 비**이다. 온도를 높이면 만나는 곳은 그대로이고 만나는 시간만 짧아진다."
+   ],
+   "fig": {
+    "title": "120 cm 유리관",
+    "svg": "<svg viewBox='0 0 600 180' width='600' height='180'><rect x='40' y='74' width='520' height='30' fill='#fff' stroke='#222' stroke-width='1.4'/><circle cx='343.1' cy='97.1' r='2.6' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='65.5' cy='81.5' r='2.6' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='307.2' cy='93.2' r='2.6' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='256.3' cy='85.5' r='2.6' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='237' cy='90.9' r='2.6' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='229.7' cy='82.9' r='2.6' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='183' cy='87.1' r='2.6' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='275.2' cy='97.9' r='2.6' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='347.1' cy='89.8' r='2.6' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='188.5' cy='84.8' r='2.6' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='59.4' cy='80.5' r='2.6' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='195.6' cy='85.7' r='2.6' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='168.9' cy='96.1' r='2.6' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='215.8' cy='90.1' r='2.6' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='123.5' cy='80.4' r='2.6' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='152.3' cy='82.5' r='2.6' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='212' cy='98' r='2.6' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='265.4' cy='83.3' r='2.6' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='336.7' cy='94.3' r='2.6' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='285.8' cy='96.3' r='2.6' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='295.7' cy='94.2' r='2.6' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='163.1' cy='97.7' r='2.6' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='361.8' cy='82.9' r='2.6' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='294.6' cy='92.9' r='2.6' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='199.3' cy='89.5' r='2.6' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='209.1' cy='96.6' r='2.6' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='475.5' cy='93.6' r='5' fill='#999' stroke='#222' stroke-width='1'/><circle cx='452.9' cy='94.4' r='5' fill='#999' stroke='#222' stroke-width='1'/><circle cx='536.6' cy='88.5' r='5' fill='#999' stroke='#222' stroke-width='1'/><circle cx='485.7' cy='94.9' r='5' fill='#999' stroke='#222' stroke-width='1'/><circle cx='509.6' cy='88.8' r='5' fill='#999' stroke='#222' stroke-width='1'/><circle cx='432.7' cy='86.5' r='5' fill='#999' stroke='#222' stroke-width='1'/><circle cx='505.9' cy='84.3' r='5' fill='#999' stroke='#222' stroke-width='1'/><circle cx='537.9' cy='85.8' r='5' fill='#999' stroke='#222' stroke-width='1'/><circle cx='538.4' cy='86.3' r='5' fill='#999' stroke='#222' stroke-width='1'/><circle cx='545.5' cy='91.9' r='5' fill='#999' stroke='#222' stroke-width='1'/><circle cx='476' cy='89.2' r='5' fill='#999' stroke='#222' stroke-width='1'/><circle cx='498.6' cy='90.2' r='5' fill='#999' stroke='#222' stroke-width='1'/><line x1='386.7' y1='56' x2='386.7' y2='122' stroke='#222' stroke-width='1.5' stroke-dasharray='4 3'/><text x='386.7' y='50' text-anchor='middle' font-size='12' fill='#222'>처음 만나는 곳</text><line x1='44' y1='36' x2='376.5' y2='36' stroke='#222' stroke-width='1.5'/><polygon points='380.7,36 373.7,39.1 373.7,32.9' fill='#222' stroke='none'/><text x='213.3' y='28' text-anchor='middle' font-size='13' fill='#222'>He 80 cm</text><line x1='556' y1='36' x2='396.9' y2='36' stroke='#555' stroke-width='1.5'/><polygon points='392.7,36 399.7,32.9 399.7,39.1' fill='#555' stroke='none'/><text x='473.3' y='28' text-anchor='middle' font-size='13' fill='#555'>CH₄ 40 cm</text><text x='40' y='122' text-anchor='start' font-size='13' fill='#222'>He (4)</text><text x='560' y='122' text-anchor='end' font-size='13' fill='#222'>CH₄ (16)</text><line x1='40' y1='140' x2='40' y2='146' stroke='#222' stroke-width='1'/><text x='40' y='162' text-anchor='middle' font-size='12' fill='#555'>0 cm</text><line x1='213.3' y1='140' x2='213.3' y2='146' stroke='#222' stroke-width='1'/><text x='213.3' y='162' text-anchor='middle' font-size='12' fill='#555'>40 cm</text><line x1='386.7' y1='140' x2='386.7' y2='146' stroke='#222' stroke-width='1'/><text x='386.7' y='162' text-anchor='middle' font-size='12' fill='#555'>80 cm</text><line x1='560' y1='140' x2='560' y2='146' stroke='#222' stroke-width='1'/><text x='560' y='162' text-anchor='middle' font-size='12' fill='#555'>120 cm</text><line x1='40' y1='143' x2='560' y2='143' stroke='#999' stroke-width='1'/></svg>",
+    "cap": "He : CH₄ = √16 : √4 = 2 : 1 → 120 cm를 2 : 1로 나눈다"
+   },
+   "deep": "같은 온도에서 구멍으로 처음 빠져나오는 분자 수는 P/√M에 비례한다. CH₄ 1 atm과 SO₂ 4 atm이면 1/4 : 4/8 = 1 : 2로, 무거운 SO₂가 오히려 더 많이 나온다.",
+   "next": "분출로 기체를 나누는 법과 분자의 충돌을 센다."
+  },
+  {
+   "unit": "Ⅰ-2",
+   "tag": "평균 자유 행로",
+   "title": "기체 분리와 평균 자유 행로",
+   "trap": {
+    "q": "부피가 일정한 용기를 가열하면 분자가 빨라져 평균 자유 행로가 길어진다.",
+    "a": "평균 자유 행로는 **부피 ÷ (지름² × 분자 수)**로 정해진다. 빨라지면 충돌 빈도만 늘고 **자유 행로는 그대로**다.",
+    "fix": "평균 자유 행로는 변하지 않는다."
+   },
+   "truths": [
+    "혼합 기체를 분출시키면 **가벼운 분자가 더 빨리 빠져나가** 남은 기체에는 무거운 분자의 비율이 커진다. 우라늄 농축이 이 원리다.",
+    "**충돌 빈도 ∝ 지름² × (분자 수 ÷ 부피) × 평균 속력**이다. 온도·분자량처럼 속력을 바꾸는 조건은 충돌 빈도만 바꾼다.",
+    "**평균 자유 행로**는 충돌과 충돌 사이의 평균 거리다. 온도 일정에서 부피를 4배로 늘리면 충돌 빈도는 1/4배, 자유 행로는 4배다."
+   ],
+   "fig": {
+    "title": "무엇이 무엇을 바꾸나",
+    "svg": "<svg viewBox='0 0 600 212' width='600' height='212'><rect x='20' y='10' width='560' height='30' fill='#e6e6e6' stroke='none'/><text x='165' y='30' text-anchor='middle' font-size='13' fill='#222'>바꾼 조건 (나머지 그대로)</text><text x='390' y='30' text-anchor='middle' font-size='13' fill='#222'>충돌 빈도</text><text x='515' y='30' text-anchor='middle' font-size='13' fill='#222'>평균 자유 행로</text><text x='36' y='61' text-anchor='start' font-size='13' fill='#222'>분자 지름 2배</text><text x='390' y='61' text-anchor='middle' font-size='13' fill='#222'>4배</text><text x='515' y='61' text-anchor='middle' font-size='13' fill='#222'>1/4배</text><line x1='20' y1='72' x2='580' y2='72' stroke='#ccc' stroke-width='1'/><text x='36' y='93' text-anchor='start' font-size='13' fill='#222'>부피 2배 (온도 일정)</text><text x='390' y='93' text-anchor='middle' font-size='13' fill='#222'>1/2배</text><text x='515' y='93' text-anchor='middle' font-size='13' fill='#222'>2배</text><line x1='20' y1='104' x2='580' y2='104' stroke='#ccc' stroke-width='1'/><text x='36' y='125' text-anchor='start' font-size='13' fill='#222'>분자 수 2배 (온도·부피 일정)</text><text x='390' y='125' text-anchor='middle' font-size='13' fill='#222'>2배</text><text x='515' y='125' text-anchor='middle' font-size='13' fill='#222'>1/2배</text><line x1='20' y1='136' x2='580' y2='136' stroke='#ccc' stroke-width='1'/><rect x='450' y='137' width='130' height='30' fill='#e6e6e6' stroke='none'/><text x='36' y='157' text-anchor='start' font-size='13' fill='#222'>분자량 2배</text><text x='390' y='157' text-anchor='middle' font-size='13' fill='#222'>1/√2배</text><text x='515' y='157' text-anchor='middle' font-size='13' fill='#222' font-weight='bold'>그대로</text><line x1='20' y1='168' x2='580' y2='168' stroke='#ccc' stroke-width='1'/><rect x='450' y='169' width='130' height='30' fill='#e6e6e6' stroke='none'/><text x='36' y='189' text-anchor='start' font-size='13' fill='#222'>절대 온도 2배 (부피 일정)</text><text x='390' y='189' text-anchor='middle' font-size='13' fill='#222'>√2배</text><text x='515' y='189' text-anchor='middle' font-size='13' fill='#222' font-weight='bold'>그대로</text><line x1='20' y1='200' x2='580' y2='200' stroke='#ccc' stroke-width='1'/><line x1='320' y1='10' x2='320' y2='200' stroke='#ccc' stroke-width='1'/><line x1='450' y1='10' x2='450' y2='200' stroke='#ccc' stroke-width='1'/><rect x='20' y='10' width='560' height='190' fill='none' stroke='#555' stroke-width='1'/></svg>",
+    "cap": "속력을 바꾸는 조건(분자량·온도)은 자유 행로를 못 바꾼다"
+   },
+   "deep": "UF₆의 분자량은 ²³⁵U일 때 349, ²³⁸U일 때 352라 한 번 분출할 때 속도 비는 √(352/349) ≈ 1.004에 그친다. 그래서 분출 장치를 수천 번 이어 붙여 농축한다.",
+   "next": "이제 여러 기체가 섞인 용기 속 압력을 따져 본다."
+  },
+  {
+   "unit": "Ⅰ-2",
+   "tag": "부분 압력",
+   "title": "부분 압력과 몰 분율",
+   "trap": {
+    "q": "같은 질량의 H₂와 He을 한 용기에 섞으면 두 기체의 부분 압력이 같다.",
+    "a": "부분 압력은 **질량이 아니라 몰수**에 비례한다. 같은 질량이면 H₂의 몰수가 He의 2배라 부분 압력도 **2배**다.",
+    "fix": "H₂의 부분 압력이 He의 2배이다."
+   },
+   "truths": [
+    "**돌턴 법칙**: 혼합 기체의 전체 압력은 성분 기체 부분 압력의 합이다. 각 성분은 혼자 그 용기를 채운 것처럼 압력을 낸다.",
+    "**몰 분율 = 그 성분의 몰수 ÷ 전체 몰수**이고 모두 더하면 1이다. **부분 압력 = 몰 분율 × 전체 압력**이다.",
+    "섞기 전 압력·부피를 알면 성분마다 보일 법칙을 쓴다. 온도·부피가 일정한 용기에 다른 기체를 넣어도 **원래 기체의 부분 압력은 그대로**다."
+   ],
+   "fig": {
+    "title": "칸막이를 없애면",
+    "svg": "<svg viewBox='0 0 600 215' width='600' height='215'><rect x='20' y='40' width='60' height='100' fill='#fff' stroke='#222' stroke-width='1.4'/><rect x='80' y='40' width='180' height='100' fill='#fff' stroke='#222' stroke-width='1.4'/><line x1='80' y1='40' x2='80' y2='140' stroke='#222' stroke-width='3.5'/><circle cx='54.9' cy='90.1' r='3.2' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='61.8' cy='100.9' r='3.2' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='31.2' cy='75.1' r='3.2' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='67.7' cy='85' r='3.2' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='66' cy='56.1' r='3.2' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='48.8' cy='63.3' r='3.2' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='30.5' cy='61.7' r='3.2' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='41.2' cy='99.5' r='3.2' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='211.5' cy='58.6' r='4.5' fill='#999' stroke='#222' stroke-width='1'/><circle cx='188.3' cy='56.8' r='4.5' fill='#999' stroke='#222' stroke-width='1'/><circle cx='92.3' cy='97.1' r='4.5' fill='#999' stroke='#222' stroke-width='1'/><circle cx='124.7' cy='61.6' r='4.5' fill='#999' stroke='#222' stroke-width='1'/><circle cx='245.3' cy='97.1' r='4.5' fill='#999' stroke='#222' stroke-width='1'/><circle cx='137.1' cy='101.9' r='4.5' fill='#999' stroke='#222' stroke-width='1'/><circle cx='176.1' cy='86.6' r='4.5' fill='#999' stroke='#222' stroke-width='1'/><circle cx='199.7' cy='102.2' r='4.5' fill='#999' stroke='#222' stroke-width='1'/><circle cx='231.4' cy='66.1' r='4.5' fill='#999' stroke='#222' stroke-width='1'/><circle cx='148.3' cy='59' r='4.5' fill='#999' stroke='#222' stroke-width='1'/><circle cx='149.1' cy='81.2' r='4.5' fill='#999' stroke='#222' stroke-width='1'/><circle cx='93.4' cy='52.5' r='4.5' fill='#999' stroke='#222' stroke-width='1'/><text x='50' y='124' text-anchor='middle' font-size='12' fill='#222'>He</text><text x='170' y='124' text-anchor='middle' font-size='12' fill='#222'>Ne 3 mol · 2 atm</text><text x='50' y='158' text-anchor='middle' font-size='12' fill='#555'>2 mol</text><text x='50' y='174' text-anchor='middle' font-size='12' fill='#555'>4 atm</text><text x='140' y='28' text-anchor='middle' font-size='13' fill='#555'>섞기 전 · 부피 1 : 3</text><line x1='272' y1='90' x2='313.8' y2='90' stroke='#222' stroke-width='2'/><polygon points='318,90 311,93.2 311,86.8' fill='#222' stroke='none'/><rect x='330' y='40' width='240' height='100' fill='#fff' stroke='#222' stroke-width='1.4'/><circle cx='379.8' cy='126.4' r='3.2' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='544.5' cy='125.4' r='3.2' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='415.8' cy='78.4' r='3.2' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='455.4' cy='112' r='3.2' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='363.8' cy='109.9' r='3.2' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='515.4' cy='118.8' r='3.2' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='348.1' cy='125.7' r='3.2' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='360.1' cy='77.3' r='3.2' fill='#fff' stroke='#222' stroke-width='1'/><circle cx='474.4' cy='123.4' r='4.5' fill='#999' stroke='#222' stroke-width='1'/><circle cx='414.8' cy='123.9' r='4.5' fill='#999' stroke='#222' stroke-width='1'/><circle cx='459.9' cy='75' r='4.5' fill='#999' stroke='#222' stroke-width='1'/><circle cx='375.5' cy='53.9' r='4.5' fill='#999' stroke='#222' stroke-width='1'/><circle cx='557.1' cy='92.7' r='4.5' fill='#999' stroke='#222' stroke-width='1'/><circle cx='524.5' cy='60.4' r='4.5' fill='#999' stroke='#222' stroke-width='1'/><circle cx='482.9' cy='96.5' r='4.5' fill='#999' stroke='#222' stroke-width='1'/><circle cx='342.5' cy='93.8' r='4.5' fill='#999' stroke='#222' stroke-width='1'/><circle cx='395.2' cy='103.7' r='4.5' fill='#999' stroke='#222' stroke-width='1'/><circle cx='500.7' cy='63.7' r='4.5' fill='#999' stroke='#222' stroke-width='1'/><circle cx='511.7' cy='96.5' r='4.5' fill='#999' stroke='#222' stroke-width='1'/><circle cx='478.8' cy='53.3' r='4.5' fill='#999' stroke='#222' stroke-width='1'/><text x='450' y='28' text-anchor='middle' font-size='13' fill='#555'>칸막이를 없앤 뒤 · 같은 온도</text><text x='450' y='162' text-anchor='middle' font-size='13' fill='#222'>He  4 × 1/4 = 1 atm</text><text x='450' y='182' text-anchor='middle' font-size='13' fill='#222'>Ne  2 × 3/4 = 1.5 atm</text><text x='450' y='204' text-anchor='middle' font-size='13' fill='#222' font-weight='bold'>전체 압력 2.5 atm</text><circle cx='140' cy='160' r='3.2' fill='#fff' stroke='#222' stroke-width='1'/><text x='148' y='164' text-anchor='start' font-size='12' fill='#222'>He</text><circle cx='190' cy='160' r='4.5' fill='#999' stroke='#222' stroke-width='1'/><text x='198' y='164' text-anchor='start' font-size='12' fill='#222'>Ne</text></svg>",
+    "cap": "섞은 뒤 부분 압력 = 처음 압력 × 처음 부피 ÷ 전체 부피",
+    "cap2": "몰 분율로 검산하면 2.5 atm × 2/5 = 1 atm이다."
+   },
+   "deep": "반응하는 기체는 반응 뒤 몰수로 다시 센다. 한 용기에서 NO 2 atm과 O₂ 2 atm이 2NO + O₂ → 2NO₂로 완결되면 O₂ 1 atm, NO₂ 2 atm이 남아 전체 3 atm이다.",
+   "next": "물 위에서 모은 기체에는 수증기가 섞여 있다."
+  },
+  {
+   "unit": "Ⅰ-2",
+   "tag": "수상 치환",
+   "title": "물 위에서 모은 기체",
+   "trap": {
+    "q": "물 위에서 모은 산소의 압력은 수면 높이를 맞추면 대기압과 같다.",
+    "a": "대기압과 같아지는 것은 **전체 압력**이다. 수증기가 섞여 있으므로 산소의 부분 압력은 **대기압 − 수증기압**이다.",
+    "fix": "산소의 부분 압력은 대기압 − 수증기압이다."
+   },
+   "truths": [
+    "눈금실린더 안팎의 **수면 높이를 맞추면** 안쪽 전체 압력이 대기압과 같다. 안쪽 수면이 더 높으면 안쪽 압력은 대기압보다 작다.",
+    "물의 온도가 높을수록 수증기압이 커서 모은 기체의 부분 압력은 작아진다. 수증기압을 빼지 않으면 **몰수가 실제보다 크게** 나온다.",
+    "생활 속 혼합 기체로 **공기, 잠수용 기체(O₂ + He), 마취용 기체(N₂O + O₂)**, LPG, 식품 포장용 기체(N₂ + CO₂)가 있다."
+   ],
+   "fig": {
+    "title": "수상 치환",
+    "svg": "<svg viewBox='0 0 600 215' width='600' height='215'><rect x='30' y='140' width='290' height='60' fill='#e6e6e6' stroke='none'/><polyline points='30,100 30,200 320,200 320,100' fill='none' stroke='#222' stroke-width='1.4'/><line x1='30' y1='140' x2='320' y2='140' stroke='#555' stroke-width='1'/><rect x='150' y='30' width='60' height='110' fill='#fff' stroke='none'/><rect x='150' y='140' width='60' height='40' fill='#e6e6e6' stroke='none'/><polyline points='150,180 150,30 210,30 210,180' fill='none' stroke='#222' stroke-width='1.4'/><line x1='200' y1='44' x2='210' y2='44' stroke='#999' stroke-width='1'/><line x1='200' y1='58' x2='210' y2='58' stroke='#999' stroke-width='1'/><line x1='200' y1='72' x2='210' y2='72' stroke='#999' stroke-width='1'/><line x1='200' y1='86' x2='210' y2='86' stroke='#999' stroke-width='1'/><line x1='200' y1='100' x2='210' y2='100' stroke='#999' stroke-width='1'/><line x1='200' y1='114' x2='210' y2='114' stroke='#999' stroke-width='1'/><line x1='200' y1='128' x2='210' y2='128' stroke='#999' stroke-width='1'/><circle cx='174.8' cy='74.9' r='3' fill='#999' stroke='#222' stroke-width='0.8'/><circle cx='164.4' cy='118.3' r='3' fill='#999' stroke='#222' stroke-width='0.8'/><circle cx='160.2' cy='86.2' r='3' fill='#999' stroke='#222' stroke-width='0.8'/><circle cx='188.7' cy='49.1' r='3' fill='#999' stroke='#222' stroke-width='0.8'/><circle cx='177.7' cy='96.3' r='3' fill='#999' stroke='#222' stroke-width='0.8'/><circle cx='161.3' cy='75.4' r='3' fill='#999' stroke='#222' stroke-width='0.8'/><circle cx='182.5' cy='81.8' r='3' fill='#999' stroke='#222' stroke-width='0.8'/><circle cx='183.2' cy='55.8' r='3' fill='#999' stroke='#222' stroke-width='0.8'/><circle cx='167.6' cy='51.8' r='3' fill='#999' stroke='#222' stroke-width='0.8'/><circle cx='164' cy='86' r='3' fill='#fff' stroke='#222' stroke-width='0.8'/><circle cx='186' cy='116' r='3' fill='#fff' stroke='#222' stroke-width='0.8'/><polyline points='20,70 70,70 70,192 180,192 180,166' fill='none' stroke='#555' stroke-width='2.5'/><text x='20' y='62' text-anchor='start' font-size='12' fill='#555'>기체</text><line x1='100' y1='140' x2='260' y2='140' stroke='#222' stroke-width='1.2' stroke-dasharray='4 3'/><text x='268' y='132' text-anchor='start' font-size='12' fill='#222'>수면 높이</text><text x='268' y='148' text-anchor='start' font-size='12' fill='#222'>맞춤</text><text x='142' y='52' text-anchor='end' font-size='12' fill='#222'>기체 + 수증기</text><rect x='430' y='29.8' width='50' height='156.2' fill='#999' stroke='#222' stroke-width='1'/><rect x='430' y='26' width='50' height='3.8' fill='#222' stroke='#222' stroke-width='1'/><line x1='480' y1='28' x2='496' y2='22' stroke='#222' stroke-width='1'/><text x='500' y='26' text-anchor='start' font-size='12' fill='#222'>수증기 18</text><text x='455' y='111.9' text-anchor='middle' font-size='13' fill='#222'>732</text><text x='500' y='101.9' text-anchor='start' font-size='12' fill='#222'>모은 기체</text><text x='500' y='117.9' text-anchor='start' font-size='12' fill='#222'>732 mmHg</text><line x1='418' y1='26' x2='418' y2='186' stroke='#555' stroke-width='1'/><line x1='414' y1='26' x2='422' y2='26' stroke='#555' stroke-width='1'/><line x1='414' y1='186' x2='422' y2='186' stroke='#555' stroke-width='1'/><text x='412' y='100' text-anchor='end' font-size='12' fill='#555'>대기압</text><text x='412' y='116' text-anchor='end' font-size='12' fill='#555'>750 mmHg</text><text x='455' y='206' text-anchor='middle' font-size='12' fill='#555'>전체 = 기체 + 수증기</text></svg>",
+    "cap": "수면을 맞추면 P전체 = 대기압 · P기체 = P전체 − P수증기"
+   },
+   "deep": "27 °C에서 물 위에 모은 가스라이터 기체가 수증기압을 뺀 1.00 atm에서 0.492 L, 줄어든 질량이 0.88 g이면 0.02 mol이라 분자량 44, 곧 C₃H₈이다.",
+   "next": "3회차는 분자가 붙잡힌 상태, 액체와 고체로 간다."
+  }
+ ]
+}

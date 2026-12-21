@@ -1,0 +1,175 @@
+{
+ "round": 7,
+ "title": "엔트로피와 자발성",
+ "headline": [
+  "우주의 엔트로피가 늘 때,",
+  "변화는 스스로 일어난다."
+ ],
+ "intro": [
+  "7회차는 **엔트로피와 자발성**이다. 엔트로피는 무질서한 정도의 척도이고, 어떤 변화가 저절로 일어나는지는 계의 엔탈피 변화와 엔트로피 변화, 그리고 온도가 함께 정한다.",
+  "줄기 하나만 잡아라. **자발적 변화에서는 우주의 엔트로피가 늘고, 이를 계의 말로 바꾸면 ΔG = ΔH − TΔS < 0이다.** 그냥 끝까지 읽어라."
+ ],
+ "steps": [
+  {
+   "unit": "Ⅲ-2",
+   "tag": "엔트로피",
+   "title": "엔트로피 · 고체 < 액체 ≪ 기체",
+   "trap": {
+    "q": "드라이아이스가 승화해도 CO₂ 분자 수가 그대로이므로 엔트로피는 변하지 않는다.",
+    "a": "분자 수가 같아도 **고체가 기체로** 바뀌면 분자가 넓은 공간을 자유롭게 움직여 무질서도가 크게 는다. ΔS > 0이다.",
+    "fix": "기체가 되므로 엔트로피가 크게 증가한다."
+   },
+   "truths": [
+    "**엔트로피(S)**는 무질서한 정도를 나타내는 상태 함수이고, **ΔS = S나중 − S처음**이다. ΔS > 0이면 무질서도가 늘어난 것이다.",
+    "같은 물질의 엔트로피는 **고체 < 액체 ≪ 기체**다. 그래서 융해·기화는 ΔS > 0, 응고·응결은 ΔS < 0이고, 기화의 ΔS가 융해보다 훨씬 크다.",
+    "같은 상태에서도 **온도가 높을수록** 분자 운동이 활발해 엔트로피가 크다. 25 °C의 물보다 50 °C의 물의 S가 크다."
+   ],
+   "fig": {
+    "title": "온도에 따른 엔트로피",
+    "svg": "<svg viewBox='0 0 600 200' width='600' height='200'><line x1='60' y1='172' x2='392' y2='172' stroke='#555' stroke-width='1.2'/><line x1='388' y1='172' x2='392.4' y2='172' stroke='#555' stroke-width='1.2'/><polygon points='398,172 391,168.8 391,175.2' fill='#555' stroke='none'/><line x1='60' y1='172' x2='60' y2='22' stroke='#555' stroke-width='1.2'/><line x1='60' y1='28' x2='60' y2='21.6' stroke='#555' stroke-width='1.2'/><polygon points='60,16 56.9,23 63.1,23' fill='#555' stroke='none'/><text x='52' y='26' text-anchor='end' font-size='14' fill='#555' font-style='italic'>S</text><text x='398' y='190' text-anchor='end' font-size='12' fill='#555'>온도</text><polyline points='60,172 65.2,163.9 70.5,160.5 75.8,157.9 81,155.7 86.2,153.8 91.5,152.1 96.8,150.5 102,149 107.2,147.6 112.5,146.3 117.8,145 123,143.8 128.2,142.7 133.5,141.5 138.8,140.5 144,139.4 149.2,138.4 154.5,137.5 159.8,136.5 165,135.6' fill='none' stroke='#222' stroke-width='2.2'/><polyline points='165,114.8 171,113.1 177,111.9 183,110.8 189,109.8 195,108.8 201,107.9 207,106.9 213,106.1 219,105.2 225,104.3 231,103.5 237,102.7 243,101.9 249,101.1 255,100.3 261,99.6 267,98.8 273,98.1 279,97.3 285,96.6' fill='none' stroke='#222' stroke-width='2.2'/><polyline points='285,29 289.8,28.1 294.5,27.4 299.2,26.7 304,26.1 308.8,25.6 313.5,25 318.2,24.5 323,24 327.8,23.5 332.5,23 337.2,22.6 342,22.1 346.8,21.6 351.5,21.2 356.2,20.7 361,20.3 365.8,19.9 370.5,19.4 375.2,19 380,18.6' fill='none' stroke='#222' stroke-width='2.2'/><line x1='165' y1='135.6' x2='165' y2='114.8' stroke='#222' stroke-width='2.2' stroke-dasharray='4 3'/><line x1='285' y1='96.6' x2='285' y2='29' stroke='#222' stroke-width='2.2' stroke-dasharray='4 3'/><line x1='165' y1='172' x2='165' y2='135.6' stroke='#ccc' stroke-width='1' stroke-dasharray='3 3'/><line x1='285' y1='172' x2='285' y2='96.6' stroke='#ccc' stroke-width='1' stroke-dasharray='3 3'/><text x='165' y='190' text-anchor='middle' font-size='12' fill='#555'>녹는점</text><text x='285' y='190' text-anchor='middle' font-size='12' fill='#555'>끓는점</text><text x='110' y='125.6' text-anchor='middle' font-size='13' fill='#222'>고체</text><text x='225' y='84.6' text-anchor='middle' font-size='13' fill='#222'>액체</text><text x='338' y='8.6' text-anchor='middle' font-size='13' fill='#222'>기체</text><text x='171' y='129.2' text-anchor='start' font-size='12' fill='#555'>융해</text><text x='291' y='66.8' text-anchor='start' font-size='12' fill='#555'>기화</text><text x='291' y='82.8' text-anchor='start' font-size='12' fill='#555'>큰 계단</text><rect x='425' y='58' width='46' height='46' fill='#fff' stroke='#222' stroke-width='1.2'/><text x='448' y='122' text-anchor='middle' font-size='13' fill='#222'>고체</text><rect x='482' y='58' width='46' height='46' fill='#fff' stroke='#222' stroke-width='1.2'/><text x='505' y='122' text-anchor='middle' font-size='13' fill='#222'>액체</text><rect x='539' y='58' width='46' height='46' fill='#fff' stroke='#222' stroke-width='1.2'/><text x='562' y='122' text-anchor='middle' font-size='13' fill='#222'>기체</text><circle cx='433' cy='66' r='3.6' fill='#222' stroke='none'/><circle cx='433' cy='76' r='3.6' fill='#222' stroke='none'/><circle cx='433' cy='86' r='3.6' fill='#222' stroke='none'/><circle cx='433' cy='96' r='3.6' fill='#222' stroke='none'/><circle cx='443' cy='66' r='3.6' fill='#222' stroke='none'/><circle cx='443' cy='76' r='3.6' fill='#222' stroke='none'/><circle cx='443' cy='86' r='3.6' fill='#222' stroke='none'/><circle cx='443' cy='96' r='3.6' fill='#222' stroke='none'/><circle cx='453' cy='66' r='3.6' fill='#222' stroke='none'/><circle cx='453' cy='76' r='3.6' fill='#222' stroke='none'/><circle cx='453' cy='86' r='3.6' fill='#222' stroke='none'/><circle cx='453' cy='96' r='3.6' fill='#222' stroke='none'/><circle cx='463' cy='66' r='3.6' fill='#222' stroke='none'/><circle cx='463' cy='76' r='3.6' fill='#222' stroke='none'/><circle cx='463' cy='86' r='3.6' fill='#222' stroke='none'/><circle cx='463' cy='96' r='3.6' fill='#222' stroke='none'/><circle cx='490' cy='98' r='3.6' fill='#222' stroke='none'/><circle cx='500' cy='96' r='3.6' fill='#222' stroke='none'/><circle cx='510' cy='99' r='3.6' fill='#222' stroke='none'/><circle cx='520' cy='95' r='3.6' fill='#222' stroke='none'/><circle cx='494' cy='88' r='3.6' fill='#222' stroke='none'/><circle cx='505' cy='87' r='3.6' fill='#222' stroke='none'/><circle cx='516' cy='89' r='3.6' fill='#222' stroke='none'/><circle cx='489' cy='79' r='3.6' fill='#222' stroke='none'/><circle cx='499' cy='78' r='3.6' fill='#222' stroke='none'/><circle cx='511' cy='79' r='3.6' fill='#222' stroke='none'/><circle cx='521' cy='84' r='3.6' fill='#222' stroke='none'/><circle cx='504' cy='70' r='3.6' fill='#222' stroke='none'/><circle cx='548' cy='68' r='3.6' fill='#222' stroke='none'/><circle cx='574' cy='73' r='3.6' fill='#222' stroke='none'/><circle cx='559' cy='85' r='3.6' fill='#222' stroke='none'/><circle cx='577' cy='96' r='3.6' fill='#222' stroke='none'/><circle cx='548' cy='95' r='3.6' fill='#222' stroke='none'/><text x='507' y='36' text-anchor='middle' font-size='13' fill='#222' font-weight='bold'>S : 고체 &lt; 액체 ≪ 기체</text></svg>",
+    "cap": "녹는점·끓는점에서 S가 계단처럼 뛴다 · 끓는점의 계단이 훨씬 높다",
+    "cap2": "같은 상태 안에서도 온도가 오르면 S는 계속 커진다."
+   },
+   "deep": "엔트로피는 **S = k ln W**로, W는 입자들이 놓일 수 있는 경우의 수다. 기체 분자는 놓일 자리가 압도적으로 많아 W가 크므로, 기화의 ΔS가 융해의 ΔS보다 몇 배 크다.",
+   "next": "반응의 ΔS 부호는 기체의 양으로 먼저 어림한다."
+  },
+  {
+   "unit": "Ⅲ-2",
+   "tag": "ΔS 부호 예측",
+   "title": "기체의 양으로 ΔS 부호 읽기",
+   "trap": {
+    "q": "C₂H₄ + 3O₂ → 2CO₂ + 2H₂O(l)은 분자 수가 같아 ΔS ≈ 0이다.",
+    "a": "**기체만 센다**. H₂O(l)은 빼므로 기체가 4 mol에서 2 mol로 줄어 ΔS < 0이다.",
+    "fix": "기체가 4 → 2 mol로 줄어 ΔS < 0이다."
+   },
+   "truths": [
+    "반응의 ΔS 부호는 엔트로피가 훨씬 큰 기체로 어림한다. **Δn(기체) = 생성물 기체 계수 합 − 반응물 기체 계수 합**이다.",
+    "**Δn > 0이면 ΔS > 0, Δn < 0이면 ΔS < 0**이다. CaCO₃(s) → CaO(s) + CO₂(g)는 기체가 0 → 1이라 ΔS > 0이다.",
+    "**다른 기체가 섞일 때, 용질이 녹을 때, 물질이 쪼개질 때**도 엔트로피가 커진다. H₂(g) → 2H(g)는 ΔS > 0이다."
+   ],
+   "fig": {
+    "title": "기체 mol 세기",
+    "svg": "<svg viewBox='0 0 600 196' width='600' height='196'><text x='12' y='22' text-anchor='start' font-size='12' fill='#555'>반응</text><text x='392' y='22' text-anchor='middle' font-size='12' fill='#555'>기체 mol  전 → 후</text><text x='530' y='22' text-anchor='middle' font-size='12' fill='#555'>Δn</text><text x='575' y='22' text-anchor='middle' font-size='12' fill='#555'>ΔS</text><line x1='10' y1='32' x2='592' y2='32' stroke='#999' stroke-width='1'/><text x='12' y='65' text-anchor='start' font-size='13' fill='#222'>CaCO₃(s) → CaO(s) + CO₂(g)</text><text x='300' y='65' text-anchor='middle' font-size='13' fill='#999'>0</text><line x1='372' y1='60' x2='387.2' y2='60' stroke='#555' stroke-width='1.2'/><polygon points='392,60 386,57.3 386,62.7' fill='#555' stroke='none'/><circle cx='402' cy='60' r='4.6' fill='#222' stroke='none'/><text x='530' y='65' text-anchor='middle' font-size='14' fill='#222' font-weight='bold'>+1</text><text x='575' y='65' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>+</text><text x='12' y='103' text-anchor='start' font-size='13' fill='#222'>2Mg(s) + O₂(g) → 2MgO(s)</text><circle cx='296' cy='98' r='4.6' fill='#222' stroke='none'/><line x1='372' y1='98' x2='387.2' y2='98' stroke='#555' stroke-width='1.2'/><polygon points='392,98 386,95.3 386,100.7' fill='#555' stroke='none'/><text x='406' y='103' text-anchor='middle' font-size='13' fill='#999'>0</text><text x='530' y='103' text-anchor='middle' font-size='14' fill='#222' font-weight='bold'>−1</text><text x='575' y='103' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>−</text><text x='12' y='141' text-anchor='start' font-size='13' fill='#222'>C₃H₈(g) + 5O₂(g) → 3CO₂(g) + 4H₂O(g)</text><circle cx='296' cy='136' r='4.6' fill='#222' stroke='none'/><circle cx='308' cy='136' r='4.6' fill='#222' stroke='none'/><circle cx='320' cy='136' r='4.6' fill='#222' stroke='none'/><circle cx='332' cy='136' r='4.6' fill='#222' stroke='none'/><circle cx='344' cy='136' r='4.6' fill='#222' stroke='none'/><circle cx='356' cy='136' r='4.6' fill='#222' stroke='none'/><line x1='372' y1='136' x2='387.2' y2='136' stroke='#555' stroke-width='1.2'/><polygon points='392,136 386,133.3 386,138.7' fill='#555' stroke='none'/><circle cx='402' cy='136' r='4.6' fill='#222' stroke='none'/><circle cx='414' cy='136' r='4.6' fill='#222' stroke='none'/><circle cx='426' cy='136' r='4.6' fill='#222' stroke='none'/><circle cx='438' cy='136' r='4.6' fill='#222' stroke='none'/><circle cx='450' cy='136' r='4.6' fill='#222' stroke='none'/><circle cx='462' cy='136' r='4.6' fill='#222' stroke='none'/><circle cx='474' cy='136' r='4.6' fill='#222' stroke='none'/><text x='530' y='141' text-anchor='middle' font-size='14' fill='#222' font-weight='bold'>+1</text><text x='575' y='141' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>+</text><rect x='6' y='154' width='588' height='32' fill='#e6e6e6' stroke='none'/><text x='12' y='179' text-anchor='start' font-size='13' fill='#222'>C₃H₈(g) + 5O₂(g) → 3CO₂(g) + 4H₂O(l)</text><circle cx='296' cy='174' r='4.6' fill='#222' stroke='none'/><circle cx='308' cy='174' r='4.6' fill='#222' stroke='none'/><circle cx='320' cy='174' r='4.6' fill='#222' stroke='none'/><circle cx='332' cy='174' r='4.6' fill='#222' stroke='none'/><circle cx='344' cy='174' r='4.6' fill='#222' stroke='none'/><circle cx='356' cy='174' r='4.6' fill='#222' stroke='none'/><line x1='372' y1='174' x2='387.2' y2='174' stroke='#555' stroke-width='1.2'/><polygon points='392,174 386,171.3 386,176.7' fill='#555' stroke='none'/><circle cx='402' cy='174' r='4.6' fill='#222' stroke='none'/><circle cx='414' cy='174' r='4.6' fill='#222' stroke='none'/><circle cx='426' cy='174' r='4.6' fill='#222' stroke='none'/><text x='530' y='179' text-anchor='middle' font-size='14' fill='#222' font-weight='bold'>−3</text><text x='575' y='179' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>−</text></svg>",
+    "cap": "검은 점 = 기체 1 mol · 고체와 액체는 세지 않는다",
+    "cap2": "물이 기체냐 액체냐에 따라 같은 연소의 ΔS 부호가 뒤집힌다."
+   },
+   "deep": "몰 엔트로피에 양을 곱해야 한다. O₂(g) 3 mol은 약 615 J/K, O₃(g) 2 mol은 약 478 J/K라, O₃의 몰 엔트로피가 더 커도 3O₂(g) → 2O₃(g)는 **ΔS < 0**이다.",
+   "next": "ΔS 부호를 알았으면, 이제 저절로 일어나는지를 묻는다."
+  },
+  {
+   "unit": "Ⅲ-2",
+   "tag": "자발적 과정",
+   "title": "자발적 과정 · 계의 종류 · 두 요인",
+   "trap": {
+    "q": "1기압, 5 °C에서 얼음이 녹는 변화는 흡열이므로 비자발적이다.",
+    "a": "흡열은 불리하지만 융해는 **ΔS > 0**이라 유리하다. 0 °C보다 높으면 엔트로피 쪽이 이겨 **자발적**이다.",
+    "fix": "0 °C보다 높으므로 자발적이다."
+   },
+   "truths": [
+    "**자발적 과정**은 저절로 일어나는 변화이고 그 역과정은 비자발적이다. 1기압에서 얼음의 융해는 25 °C에서 자발적, −20 °C에서 비자발적이다.",
+    "**열린계**는 물질·에너지를 모두, **닫힌계**는 에너지만 주고받고, **고립계**는 둘 다 주고받지 않는다. 마개를 닫은 병 속의 물은 닫힌계다.",
+    "계의 **ΔH < 0과 ΔS > 0은 자발성에 유리**하다. 둘 다 유리하면 자발적, 둘 다 불리하면 비자발적이고, 엇갈리면 온도가 판가름한다."
+   ],
+   "fig": {
+    "title": "계의 종류",
+    "svg": "<svg viewBox='0 0 600 206' width='600' height='206'><polyline points='66,52 70,128 130,128 134,52' fill='none' stroke='#222' stroke-width='1.8'/><rect x='71' y='80' width='58' height='47' fill='#e6e6e6' stroke='none'/><line x1='100' y1='76' x2='100' y2='35.6' stroke='#222' stroke-width='1.6'/><polygon points='100,30 96.8,37 103.2,37' fill='#222' stroke='none'/><text x='106' y='36' text-anchor='start' font-size='12' fill='#222'>물질</text><line x1='145.6' y1='100' x2='166.4' y2='100' stroke='#555' stroke-width='1.6'/><polygon points='172,100 165,96.8 165,103.2' fill='#555' stroke='none'/><polygon points='140,100 147,103.2 147,96.8' fill='#555' stroke='none'/><text x='156' y='90' text-anchor='middle' font-size='12' fill='#555'>에너지</text><rect x='268' y='60' width='64' height='68' fill='#fff' stroke='#222' stroke-width='1.8'/><rect x='264' y='50' width='72' height='10' fill='#222' stroke='none'/><rect x='270' y='84' width='60' height='42' fill='#e6e6e6' stroke='none'/><line x1='292' y1='34' x2='308' y2='22' stroke='#222' stroke-width='1.6'/><line x1='292' y1='22' x2='308' y2='34' stroke='#222' stroke-width='1.6'/><text x='314' y='33' text-anchor='start' font-size='12' fill='#999'>물질</text><line x1='345.6' y1='100' x2='366.4' y2='100' stroke='#555' stroke-width='1.6'/><polygon points='372,100 365,96.8 365,103.2' fill='#555' stroke='none'/><polygon points='340,100 347,103.2 347,96.8' fill='#555' stroke='none'/><text x='356' y='90' text-anchor='middle' font-size='12' fill='#555'>에너지</text><rect x='464' y='56' width='72' height='74' rx='6' fill='#ccc' stroke='#222' stroke-width='1.8'/><rect x='473' y='64' width='54' height='58' rx='3' fill='#fff' stroke='#222' stroke-width='1.2'/><rect x='475' y='88' width='50' height='32' fill='#e6e6e6' stroke='none'/><rect x='462' y='46' width='76' height='10' fill='#222' stroke='none'/><line x1='492' y1='34' x2='508' y2='22' stroke='#222' stroke-width='1.6'/><line x1='492' y1='22' x2='508' y2='34' stroke='#222' stroke-width='1.6'/><text x='514' y='33' text-anchor='start' font-size='12' fill='#999'>물질</text><line x1='550' y1='94' x2='564' y2='108' stroke='#222' stroke-width='1.6'/><line x1='550' y1='108' x2='564' y2='94' stroke='#222' stroke-width='1.6'/><text x='557' y='88' text-anchor='middle' font-size='12' fill='#999'>에너지</text><text x='100' y='156' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>열린계</text><text x='100' y='176' text-anchor='middle' font-size='13' fill='#222'>물질 ○ · 에너지 ○</text><text x='100' y='195' text-anchor='middle' font-size='12' fill='#555'>뚜껑 없는 컵의 커피</text><text x='300' y='156' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>닫힌계</text><text x='300' y='176' text-anchor='middle' font-size='13' fill='#222'>물질 × · 에너지 ○</text><text x='300' y='195' text-anchor='middle' font-size='12' fill='#555'>마개 닫은 병 속의 물</text><text x='500' y='156' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>고립계</text><text x='500' y='176' text-anchor='middle' font-size='13' fill='#222'>물질 × · 에너지 ×</text><text x='500' y='195' text-anchor='middle' font-size='12' fill='#555'>단열 보온병 · 우주 전체</text></svg>",
+    "cap": "화살표 = 주위와 주고받는 것 · × = 막힌 것",
+    "cap2": "계와 주위를 합친 우주 전체는 고립계다."
+   },
+   "deep": "같은 현상도 계를 어디까지로 잡느냐에 따라 엔트로피 판단이 달라진다. 계 + 주위 = 우주는 바깥과 아무것도 주고받지 않는 고립계라, 자발성의 마지막 판정은 우주를 놓고 한다.",
+   "next": "ΔH와 ΔS를 한 잣대로 묶는 것이 우주의 엔트로피다."
+  },
+  {
+   "unit": "Ⅲ-2",
+   "tag": "열역학 제2법칙",
+   "title": "우주의 엔트로피는 늘어난다",
+   "trap": {
+    "q": "−10 °C에서 물이 얼면 ΔS계 < 0이므로 우주의 엔트로피도 줄어든다.",
+    "a": "어는 변화는 발열이라 주위가 열을 얻어 **ΔS주위 > 0**이고, 0 °C보다 낮으면 이 증가가 더 크다. **ΔS전체 > 0**이다.",
+    "fix": "ΔS전체 > 0이라 우주의 엔트로피는 늘어난다."
+   },
+   "truths": [
+    "**열역학 제2법칙**: 자발적 변화에서는 **우주(계 + 주위)의 엔트로피가 증가**한다. 늘어야 하는 것은 계가 아니라 우주의 S다.",
+    "**ΔS전체 = ΔS계 + ΔS주위**다. 둘 다 +면 언제나 자발적, 둘 다 −면 언제나 비자발적이고, 부호가 다르면 크기를 비교한다.",
+    "**ΔS주위의 부호는 ΔH계와 반대**다. 계가 열을 내면(발열) 주위가 열을 얻어 S가 늘고, 흡열이면 주위의 S가 준다."
+   ],
+   "fig": {
+    "title": "계는 줄어도 우주는 는다",
+    "svg": "<svg viewBox='0 0 600 204' width='600' height='204'><line x1='40' y1='130.2' x2='430' y2='130.2' stroke='#555' stroke-width='1.2'/><rect x='70' y='130.2' width='70' height='51.2' fill='#999' stroke='#222' stroke-width='1.2'/><text x='105' y='197.4' text-anchor='middle' font-size='14' fill='#222' font-weight='bold'>−285</text><text x='105' y='122.2' text-anchor='middle' font-size='13' fill='#222'>ΔS계</text><rect x='200' y='23.9' width='70' height='106.3' fill='#ccc' stroke='#222' stroke-width='1.2'/><text x='235' y='17.9' text-anchor='middle' font-size='14' fill='#222' font-weight='bold'>+590</text><text x='235' y='146.2' text-anchor='middle' font-size='13' fill='#222'>ΔS주위</text><rect x='330' y='75.2' width='70' height='55' fill='#222' stroke='#222' stroke-width='1.2'/><text x='365' y='69.2' text-anchor='middle' font-size='14' fill='#222' font-weight='bold'>+306</text><text x='365' y='146.2' text-anchor='middle' font-size='13' fill='#222'>ΔS전체</text><text x='170' y='100.2' text-anchor='middle' font-size='15' fill='#555' font-weight='bold'>+</text><text x='300' y='100.2' text-anchor='middle' font-size='15' fill='#555' font-weight='bold'>=</text><text x='36' y='134.2' text-anchor='end' font-size='12' fill='#555'>0</text><text x='30' y='16' text-anchor='start' font-size='12' fill='#555'>J/K</text><text x='452' y='52' text-anchor='start' font-size='13' fill='#222'>ΔH = −176 kJ (발열)</text><text x='452' y='74' text-anchor='start' font-size='12' fill='#555'>→ 주위가 열을 얻는다</text><text x='452' y='104' text-anchor='start' font-size='13' fill='#222'>ΔS계 &lt; 0</text><text x='452' y='126' text-anchor='start' font-size='12' fill='#555'>기체 2 mol → 고체</text><text x='452' y='158' text-anchor='start' font-size='13' fill='#222' font-weight='bold'>ΔS전체 &gt; 0</text><text x='452' y='180' text-anchor='start' font-size='12' fill='#555'>→ 자발적</text></svg>",
+    "cap": "NH₃(g) + HCl(g) → NH₄Cl(s), 25 °C · 단위 J/K",
+    "cap2": "ΔH = −176 kJ, ΔS계 = −285 J/K로 계산한 값이다."
+   },
+   "deep": "정반응과 역반응은 **ΔH, ΔS계, ΔS주위의 부호가 모두 반대**다. 그래서 어떤 변화가 ΔS전체 > 0으로 자발적이면, 같은 조건에서 그 역반응은 ΔS전체 < 0으로 반드시 비자발적이다.",
+   "next": "주위의 엔트로피 변화는 크기까지 −ΔH ÷ T로 구한다."
+  },
+  {
+   "unit": "Ⅲ-2",
+   "tag": "ΔS주위 · ΔG",
+   "title": "ΔS주위 = −ΔH/T, 그리고 ΔG",
+   "trap": {
+    "q": "ΔH = −30 kJ인 반응이 300 K에서 일어나면 ΔS주위는 +0.1 J/K다.",
+    "a": "**kJ을 J로** 바꿔야 한다. ΔS주위 = −(−30000 J) ÷ 300 K = **+100 J/K**이다.",
+    "fix": "ΔS주위는 +100 J/K이다."
+   },
+   "truths": [
+    "**ΔS주위 = −ΔH계 ÷ T**(ΔH는 J, T는 K)다. 같은 양의 열이라도 **온도가 낮은 주위일수록** 엔트로피 변화가 크다.",
+    "**ΔG = ΔH − TΔS**(모두 계의 값)는 자발성을 계의 성질만으로 나타낸다. ΔG = −TΔS전체라서 부호가 ΔS전체와 반대다.",
+    "**ΔG < 0 자발적, ΔG = 0 평형, ΔG > 0 비자발적**이다. ΔH = +30 kJ, ΔS = +120 J/K, 400 K면 ΔG = −18 kJ이다."
+   ],
+   "fig": {
+    "title": "같은 열, 다른 온도",
+    "svg": "<svg viewBox='0 0 600 226' width='600' height='226'><line x1='30' y1='96' x2='430' y2='96' stroke='#555' stroke-width='1.2'/><text x='26' y='100' text-anchor='end' font-size='12' fill='#555'>0</text><text x='97' y='18' text-anchor='middle' font-size='14' fill='#222' font-weight='bold'>250 K</text><rect x='50' y='44' width='28' height='52' fill='#ccc' stroke='#222' stroke-width='1'/><text x='64' y='39' text-anchor='middle' font-size='12' fill='#222'>+20</text><rect x='82' y='96' width='28' height='62.4' fill='#999' stroke='#222' stroke-width='1'/><text x='96' y='172.4' text-anchor='middle' font-size='12' fill='#222'>−24</text><rect x='114' y='96' width='28' height='10.4' fill='#222' stroke='#222' stroke-width='1'/><text x='128' y='120.4' text-anchor='middle' font-size='12' fill='#222'>−4</text><text x='97' y='198' text-anchor='middle' font-size='13' fill='#222'>ΔG = +1.0 kJ</text><text x='97' y='217' text-anchor='middle' font-size='13' fill='#222' font-weight='bold'>비자발적</text><text x='227' y='18' text-anchor='middle' font-size='14' fill='#222' font-weight='bold'>300 K</text><rect x='180' y='44' width='28' height='52' fill='#ccc' stroke='#222' stroke-width='1'/><text x='194' y='39' text-anchor='middle' font-size='12' fill='#222'>+20</text><rect x='212' y='96' width='28' height='52' fill='#999' stroke='#222' stroke-width='1'/><text x='226' y='162' text-anchor='middle' font-size='12' fill='#222'>−20</text><line x1='244' y1='96' x2='272' y2='96' stroke='#222' stroke-width='3'/><text x='258' y='90' text-anchor='middle' font-size='12' fill='#222' font-weight='bold'>0</text><text x='227' y='198' text-anchor='middle' font-size='13' fill='#222'>ΔG = 0 kJ</text><text x='227' y='217' text-anchor='middle' font-size='13' fill='#222' font-weight='bold'>평형</text><text x='357' y='18' text-anchor='middle' font-size='14' fill='#222' font-weight='bold'>400 K</text><rect x='310' y='44' width='28' height='52' fill='#ccc' stroke='#222' stroke-width='1'/><text x='324' y='39' text-anchor='middle' font-size='12' fill='#222'>+20</text><rect x='342' y='96' width='28' height='39' fill='#999' stroke='#222' stroke-width='1'/><text x='356' y='149' text-anchor='middle' font-size='12' fill='#222'>−15</text><rect x='374' y='83' width='28' height='13' fill='#222' stroke='#222' stroke-width='1'/><text x='388' y='78' text-anchor='middle' font-size='12' fill='#222'>+5</text><text x='357' y='198' text-anchor='middle' font-size='13' fill='#222'>ΔG = −2.0 kJ</text><text x='357' y='217' text-anchor='middle' font-size='13' fill='#222' font-weight='bold'>자발적</text><rect x='456' y='44' width='16' height='14' fill='#ccc' stroke='#222' stroke-width='1'/><text x='480' y='56' text-anchor='start' font-size='12' fill='#222'>ΔS계</text><rect x='456' y='70' width='16' height='14' fill='#999' stroke='#222' stroke-width='1'/><text x='480' y='82' text-anchor='start' font-size='12' fill='#222'>ΔS주위 = −ΔH/T</text><rect x='456' y='96' width='16' height='14' fill='#222' stroke='#222' stroke-width='1'/><text x='480' y='108' text-anchor='start' font-size='12' fill='#222'>ΔS전체</text><text x='456' y='140' text-anchor='start' font-size='12' fill='#555'>단위 J/K</text><text x='456' y='162' text-anchor='start' font-size='12' fill='#555'>ΔH = +6.0 kJ</text><text x='456' y='180' text-anchor='start' font-size='12' fill='#555'>ΔS계 = +20 J/K</text></svg>",
+    "cap": "물질 X의 융해 · 주위의 몫 −ΔH/T가 온도에 따라 달라진다",
+    "cap2": "300 K에서 ΔS전체 = 0, ΔG = 0이다. 이 온도가 X의 녹는점이다."
+   },
+   "deep": "ΔS전체 = ΔS계 + ΔS주위 = ΔS − ΔH/T에 −T를 곱하면 **−TΔS전체 = ΔH − TΔS = ΔG**다. 주위의 몫이 ΔH 속에 들어 있어, 계의 값만으로 자발성을 판단할 수 있다.",
+   "next": "ΔH와 ΔS의 부호 조합이 자발적인 온도 범위를 가른다."
+  },
+  {
+   "unit": "Ⅲ-2",
+   "tag": "온도와 자발성",
+   "title": "부호 조합 · ΔG–T 직선 · 경계 온도",
+   "trap": {
+    "q": "ΔH > 0, ΔS > 0인 반응은 온도가 낮을수록 자발적으로 일어나기 쉽다.",
+    "a": "−TΔS 항이 음수라 **T가 커야** ΔG < 0이 된다. 그래서 T > ΔH ÷ ΔS인 **높은 온도**에서 자발적이다.",
+    "fix": "높은 온도에서 자발적이다."
+   },
+   "truths": [
+    "**ΔH < 0, ΔS > 0이면 모든 온도에서 자발적**, 반대 부호면 언제나 비자발적이다. 둘 다 −면 낮은 온도, 둘 다 +면 높은 온도에서 자발적이다.",
+    "경계 온도는 ΔG = 0인 **T = ΔH ÷ ΔS**(J로 맞춤)다. 녹는점·끓는점에서는 두 상이 평형이라 **ΔS = ΔH ÷ T**로 상변화의 ΔS를 구한다.",
+    "ΔG–T 그래프는 **절편 ΔH, 기울기 −ΔS**인 직선이고, 가로축 아래(ΔG < 0)에 있는 온도 범위에서 자발적이다."
+   ],
+   "fig": {
+    "title": "ΔG–T 직선 네 가지",
+    "svg": "<svg viewBox='0 0 600 224' width='600' height='224'><rect x='50' y='112' width='330' height='89.2' fill='#e6e6e6' stroke='none'/><text x='58' y='195.2' text-anchor='start' font-size='12' fill='#555'>자발적 (ΔG &lt; 0)</text><line x1='50' y1='112' x2='388' y2='112' stroke='#555' stroke-width='1.2'/><line x1='384' y1='112' x2='388.4' y2='112' stroke='#555' stroke-width='1.2'/><polygon points='394,112 387,108.8 387,115.2' fill='#555' stroke='none'/><text x='398' y='117' text-anchor='start' font-size='13' fill='#555' font-style='italic'>T</text><line x1='50' y1='201.2' x2='50' y2='22' stroke='#555' stroke-width='1.2'/><line x1='50' y1='26' x2='50' y2='19.6' stroke='#555' stroke-width='1.2'/><polygon points='50,14 46.9,21 53.1,21' fill='#555' stroke='none'/><text x='44' y='24' text-anchor='end' font-size='13' fill='#555'>ΔG</text><text x='44' y='116' text-anchor='end' font-size='12' fill='#555'>0</text><line x1='50' y1='154' x2='370' y2='196' stroke='#222' stroke-width='2'/><text x='378' y='201' text-anchor='start' font-size='14' fill='#222' font-weight='bold'>A</text><line x1='50' y1='175' x2='370' y2='49' stroke='#222' stroke-width='2' stroke-dasharray='6 4'/><text x='378' y='54' text-anchor='start' font-size='14' fill='#222' font-weight='bold'>B</text><line x1='50' y1='49' x2='370' y2='133' stroke='#555' stroke-width='2'/><text x='378' y='138' text-anchor='start' font-size='14' fill='#222' font-weight='bold'>C</text><line x1='50' y1='91' x2='370' y2='70' stroke='#555' stroke-width='2' stroke-dasharray='6 4'/><text x='378' y='75' text-anchor='start' font-size='14' fill='#222' font-weight='bold'>D</text><circle cx='210' cy='112' r='3.5' fill='#fff' stroke='#222' stroke-width='1.4'/><text x='210' y='102' text-anchor='middle' font-size='13' fill='#222'>T₁</text><circle cx='290' cy='112' r='3.5' fill='#fff' stroke='#222' stroke-width='1.4'/><text x='290' y='102' text-anchor='middle' font-size='13' fill='#222'>T₂</text><text x='431' y='36' text-anchor='middle' font-size='12' fill='#222'> </text><text x='425' y='40' text-anchor='middle' font-size='12' fill='#555'></text><text x='455' y='40' text-anchor='middle' font-size='12' fill='#555'>ΔH</text><text x='487' y='40' text-anchor='middle' font-size='12' fill='#555'>ΔS</text><text x='545' y='40' text-anchor='middle' font-size='12' fill='#555'>자발적인 온도</text><line x1='413' y1='48' x2='592' y2='48' stroke='#999' stroke-width='1'/><text x='425' y='72' text-anchor='middle' font-size='14' fill='#222' font-weight='bold'>A</text><text x='455' y='72' text-anchor='middle' font-size='14' fill='#222'>−</text><text x='487' y='72' text-anchor='middle' font-size='14' fill='#222'>+</text><text x='545' y='72' text-anchor='middle' font-size='13' fill='#222'>모든 온도</text><text x='425' y='100' text-anchor='middle' font-size='14' fill='#222' font-weight='bold'>B</text><text x='455' y='100' text-anchor='middle' font-size='14' fill='#222'>−</text><text x='487' y='100' text-anchor='middle' font-size='14' fill='#222'>−</text><text x='545' y='100' text-anchor='middle' font-size='13' fill='#222'>T &lt; T₁</text><text x='425' y='128' text-anchor='middle' font-size='14' fill='#222' font-weight='bold'>C</text><text x='455' y='128' text-anchor='middle' font-size='14' fill='#222'>+</text><text x='487' y='128' text-anchor='middle' font-size='14' fill='#222'>+</text><text x='545' y='128' text-anchor='middle' font-size='13' fill='#222'>T &gt; T₂</text><text x='425' y='156' text-anchor='middle' font-size='14' fill='#222' font-weight='bold'>D</text><text x='455' y='156' text-anchor='middle' font-size='14' fill='#222'>+</text><text x='487' y='156' text-anchor='middle' font-size='14' fill='#222'>−</text><text x='545' y='156' text-anchor='middle' font-size='13' fill='#222'>없음</text><text x='485' y='196' text-anchor='middle' font-size='12' fill='#555'>절편 = ΔH, 기울기 = −ΔS</text></svg>",
+    "cap": "회색 영역 = 자발적 · T₁, T₂에서 ΔG = 0(평형)",
+    "cap2": "오른쪽 아래로 내려가는 직선(A, C)은 ΔS > 0이다."
+   },
+   "deep": "2SO₂ + O₂ → 2SO₃는 ΔH = −198 kJ, ΔS = −187 J/K라 경계 온도가 198000 ÷ 187 ≈ 1059 K(786 °C)다. 둘 다 −라 이보다 **낮은 온도**에서만 자발적이다.",
+   "next": "마지막 걸음, ΔG를 더하고 빼며 안정성과 빠르기를 가른다."
+  },
+  {
+   "unit": "Ⅲ-2",
+   "tag": "상태 함수 · 열역학 법칙",
+   "title": "ΔG는 방향만 말한다",
+   "trap": {
+    "q": "가장 안정한 원소인 흑연은 25 °C에서 ΔHf°와 S°가 모두 0이다.",
+    "a": "ΔHf° = 0은 정해 둔 기준이지만, S는 제3법칙으로 **절댓값을 정할 수 있어** S°는 0이 아니다.",
+    "fix": "ΔHf°는 0이지만 S°는 0이 아니다."
+   },
+   "truths": [
+    "**H, S, G는 상태 함수**라 ΔG도 반응식을 더하고 빼서 구한다. A → B가 −30 kJ, B → C가 +12 kJ이면 A → C는 −18 kJ이다.",
+    "**G가 낮은 쪽이 안정**하다. 다이아몬드 → 흑연은 ΔG° = −2.9 kJ이라 흑연이 안정하지만 매우 느리다. **ΔG는 방향만** 알려 준다.",
+    "제3법칙은 **0 K에서 완전한 결정의 S = 0**이라는 것이다. 그래서 절댓값을 정할 수 있는 것은 S뿐이고, E·H·G는 변화량만 다룬다."
+   ],
+   "fig": {
+    "title": "더하는 ΔG, 느린 자발",
+    "svg": "<svg viewBox='0 0 600 214' width='600' height='214'><line x1='30' y1='26' x2='30' y2='196' stroke='#555' stroke-width='1.2'/><line x1='30' y1='30' x2='30' y2='21.6' stroke='#555' stroke-width='1.2'/><polygon points='30,16 26.9,23 33.1,23' fill='#555' stroke='none'/><text x='24' y='22' text-anchor='end' font-size='13' fill='#555' font-style='italic'>G</text><line x1='36' y1='40' x2='84' y2='40' stroke='#222' stroke-width='2.4'/><text x='60' y='32' text-anchor='middle' font-size='14' fill='#222' font-weight='bold'>A</text><line x1='116' y1='166' x2='164' y2='166' stroke='#222' stroke-width='2.4'/><text x='140' y='158' text-anchor='middle' font-size='14' fill='#222' font-weight='bold'>B</text><line x1='196' y1='115.6' x2='244' y2='115.6' stroke='#222' stroke-width='2.4'/><text x='220' y='107.6' text-anchor='middle' font-size='14' fill='#222' font-weight='bold'>C</text><line x1='68' y1='44' x2='125.5' y2='157' stroke='#222' stroke-width='1.4'/><polygon points='128,162 127.6,154.3 122,157.2' fill='#222' stroke='none'/><text x='84' y='106' text-anchor='end' font-size='13' fill='#222'>−30</text><line x1='150' y1='162' x2='205.4' y2='124.7' stroke='#222' stroke-width='1.4'/><polygon points='210,121.6 202.4,122.9 206,128.1' fill='#222' stroke='none'/><text x='192' y='148' text-anchor='start' font-size='13' fill='#222'>+12</text><line x1='84' y1='40' x2='191.4' y2='112.5' stroke='#555' stroke-width='1.4' stroke-dasharray='5 4'/><polygon points='196,115.6 192,109.1 188.4,114.3' fill='#555' stroke='none'/><text x='152' y='72' text-anchor='start' font-size='13' fill='#555' font-weight='bold'>−18</text><text x='140' y='206' text-anchor='middle' font-size='12' fill='#555'>경로와 무관 · 단위 kJ</text><line x1='330' y1='26' x2='330' y2='196' stroke='#555' stroke-width='1.2'/><line x1='330' y1='30' x2='330' y2='21.6' stroke='#555' stroke-width='1.2'/><polygon points='330,16 326.9,23 333.1,23' fill='#555' stroke='none'/><text x='324' y='22' text-anchor='end' font-size='13' fill='#555' font-style='italic'>G</text><polyline points='350,120 400,120 403.1,119.4 406.1,117.6 409.2,114.6 412.2,110.6 415.3,105.7 418.3,100 421.4,93.7 424.4,86.9 427.5,80 430.6,73.1 433.6,66.3 436.7,60 439.7,54.3 442.8,49.4 445.8,45.4 448.9,42.4 451.9,40.6 455,40 458.1,40.8 461.1,43.3 464.2,47.4 467.2,52.9 470.3,59.6 473.3,67.5 476.4,76.2 479.4,85.4 482.5,95 485.6,104.6 488.6,113.8 491.7,122.5 494.7,130.4 497.8,137.1 500.8,142.6 503.9,146.7 506.9,149.2 510,150 560,150' fill='none' stroke='#222' stroke-width='2'/><text x='375' y='110' text-anchor='middle' font-size='13' fill='#222'>다이아몬드</text><text x='535' y='170' text-anchor='middle' font-size='13' fill='#222' font-weight='bold'>흑연</text><line x1='400' y1='150' x2='510' y2='150' stroke='#ccc' stroke-width='1' stroke-dasharray='3 3'/><line x1='395' y1='120' x2='395' y2='144.4' stroke='#222' stroke-width='1.4'/><polygon points='395,150 398.1,143 391.9,143' fill='#222' stroke='none'/><text x='402' y='170' text-anchor='start' font-size='12' fill='#222'>ΔG° = −2.9 kJ</text><text x='470' y='34' text-anchor='start' font-size='12' fill='#555'>높은 언덕</text><text x='470' y='50' text-anchor='start' font-size='12' fill='#555'>→ 매우 느리다</text><text x='455' y='206' text-anchor='middle' font-size='12' fill='#999'>G 차이는 과장해 그렸다</text></svg>",
+    "cap": "왼쪽 · A → C는 어느 길로 가도 −18 kJ · 오른쪽 · G가 낮은 흑연이 안정",
+    "cap2": "ΔG < 0이어도 다이아몬드는 실온에서 그대로 남는다."
+   },
+   "deep": "제1법칙은 에너지 보존이다. **내부 에너지 E**는 절댓값을 모르고 ΔE만 재는데, 부피가 일정하면 출입한 열이 ΔE(봄 열량계), 압력이 일정하면 ΔH(간이 열량계)다.",
+   "next": "8회차, 얼마나 빨리 일어나는지는 반응 속도가 말한다."
+  }
+ ]
+}

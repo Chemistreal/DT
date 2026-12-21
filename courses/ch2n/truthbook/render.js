@@ -27,7 +27,7 @@ const esc = s => nbsp(String(s == null ? '' : s)).replace(/&/g, '&amp;').replace
 /* 인쇄 활자 다듬기(make_print.py typeset 와 같다): Ka·Kb·Kw·pKa 아래첨자 · 기호/첨자/닫는 괄호 뒤 조사에 낱말 잇개(U+2060) · 한글-한글 하이픈 말은 안 끊기 */
 const SUBN = { '₁': '1', '₂': '2', '₃': '3' };
 const typeset = h => h
-  .replace(/(^|[^A-Za-z])(p?)K([abw])([₁₂₃]?)(?![A-Za-z])/g, (m, pre, p, k, n) => `${pre}${p}K<sub>${k}${n ? SUBN[n] : ''}</sub>`)
+  .replace(/(^|[^A-Za-z])(p?)K([abwf])([₁₂₃]?)(?![A-Za-z])/g, (m, pre, p, k, n) => `${pre}${p}K<sub>${k}${n ? SUBN[n] : ''}</sub>`)
   .replace(/([)\]⁺⁻⁰¹²³⁴⁵⁶⁷⁸⁹₀-₉])(?=[가-힣])/g, '$1\u2060')
   .replace(/([가-힣]+-[가-힣]+)/g, '<span style="white-space:nowrap">$1</span>');
 const md = s => typeset(esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'));

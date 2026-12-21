@@ -96,7 +96,7 @@ SUBN = str.maketrans('₁₂₃', '123')
 
 
 def typeset(h):
-    h = re.sub(r'(?<![A-Za-z])(p?)K([abw])([₁₂₃]?)(?![A-Za-z])',
+    h = re.sub(r'(?<![A-Za-z])(p?)K([abwf])([₁₂₃]?)(?![A-Za-z])',
                lambda m: '%sK<sub>%s%s</sub>' % (m.group(1), m.group(2), m.group(3).translate(SUBN)), h)
     h = re.sub(r'([)\]⁺⁻⁰¹²³⁴⁵⁶⁷⁸⁹₀-₉])(?=[가-힣])', '\\1\u2060', h)
     return re.sub(r'([가-힣]+-[가-힣]+)', r'<span style="white-space:nowrap">\1</span>', h)

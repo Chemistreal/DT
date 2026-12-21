@@ -1,0 +1,168 @@
+{
+ "round": 6,
+ "title": "반응 엔탈피",
+ "headline": [
+  "열은 계를 기준으로 적고,",
+  "경로가 달라도 ΔH는 같다."
+ ],
+ "intro": [
+  "6회차는 **반응 엔탈피**다. 반응이 일어나면 계와 주위 사이에 열이 드나들고, 그 출입을 ΔH로 적는다. 열화학 반응식과 생성·연소·중화 엔탈피를 익히고, 열량계·헤스 법칙·결합 에너지로 ΔH를 구한다.",
+  "줄기 하나만 잡아라. **ΔH는 나중에서 처음을 뺀 값이고, 엔탈피는 상태 함수다.** 그래서 식을 뒤집으면 부호가, n배 하면 값이 바뀌고, 경로를 바꿔도 값은 그대로다. 그냥 끝까지 읽어라."
+ ],
+ "steps": [
+  {
+   "unit": "Ⅲ-1",
+   "tag": "엔탈피",
+   "title": "계와 주위, ΔH = 나중 − 처음",
+   "trap": {
+    "q": "반응 뒤 계의 엔탈피가 150 kJ 줄었다면 ΔH는 +150 kJ이다.",
+    "a": "ΔH는 **나중 − 처음**이라 계의 엔탈피가 줄면 음수다. 줄어든 150 kJ은 열로 주위에 나갔으니 ΔH = −150 kJ인 발열이다.",
+    "fix": "ΔH는 −150 kJ이다."
+   },
+   "truths": [
+    "**계**는 반응이 직접 일어나는 물질(반응물·생성물)이고 **주위**는 계를 뺀 나머지 전부다. 계와 주위를 합하면 우주다.",
+    "**엔탈피(H)**는 물질이 가진 총에너지로, 물질의 종류와 상태에 따라 다르다. 절댓값 대신 그 변화량을 다룬다.",
+    "반응 엔탈피는 나중 상태에서 처음 상태를 뺀 **ΔH = H(생성물) − H(반응물)**이다. 음수면 발열, 양수면 흡열이다."
+   ],
+   "fig": {
+    "title": "발열과 흡열의 엔탈피",
+    "svg": "<svg viewBox='0 0 600 206' width='600' height='206'><line x1='40' y1='20' x2='40' y2='198' stroke='#222' stroke-width='1.2'/><line x1='40' y1='26' x2='40' y2='19.6' stroke='#222' stroke-width='1.2'/><polygon points='40,14 43.5,21 36.5,21' fill='#222' stroke='none' stroke-width='1'/><text x='48' y='22' text-anchor='start' font-size='13' fill='#555'>H</text><line x1='70' y1='36' x2='220' y2='36' stroke='#222' stroke-width='2.4'/><text x='145' y='29' text-anchor='middle' font-size='13' fill='#222'>C(s, 흑연) + O₂(g)</text><line x1='70' y1='193.6' x2='220' y2='193.6' stroke='#222' stroke-width='2.4'/><text x='228' y='198.6' text-anchor='start' font-size='13' fill='#222'>CO₂(g)</text><line x1='145' y1='40' x2='145' y2='183.2' stroke='#222' stroke-width='1.6'/><polygon points='145,189.6 141,181.6 149,181.6' fill='#222' stroke='none' stroke-width='1'/><text x='153' y='118.8' text-anchor='start' font-size='13' fill='#222'>ΔH = −394 kJ</text><text x='153' y='138.8' text-anchor='start' font-size='13' fill='#555'>발열</text><line x1='330' y1='20' x2='330' y2='198' stroke='#222' stroke-width='1.2'/><line x1='330' y1='26' x2='330' y2='19.6' stroke='#222' stroke-width='1.2'/><polygon points='330,14 333.5,21 326.5,21' fill='#222' stroke='none' stroke-width='1'/><text x='338' y='22' text-anchor='start' font-size='13' fill='#555'>H</text><line x1='360' y1='170' x2='510' y2='170' stroke='#222' stroke-width='2.4'/><text x='435' y='188' text-anchor='middle' font-size='13' fill='#222'>N₂(g) + O₂(g)</text><line x1='360' y1='98' x2='510' y2='98' stroke='#222' stroke-width='2.4'/><text x='435' y='91' text-anchor='middle' font-size='13' fill='#222'>2NO(g)</text><line x1='435' y1='166' x2='435' y2='108.4' stroke='#222' stroke-width='1.6'/><polygon points='435,102 439,110 431,110' fill='#222' stroke='none' stroke-width='1'/><text x='443' y='138' text-anchor='start' font-size='13' fill='#222'>ΔH = +180 kJ</text><text x='443' y='158' text-anchor='start' font-size='13' fill='#555'>흡열</text></svg>",
+    "cap": "세로 길이는 같은 축척 · 아래로 내려가면 발열, 위로 올라가면 흡열이다"
+   },
+   "deep": "비커 속 중화 반응을 계로 잡으면 비커와 공기, 열을 받아 데워지는 용액의 물은 주위로 본다. 주위의 온도 변화로 계가 내놓은 열을 거꾸로 셈하는 것이 열량계의 원리다.",
+   "next": "ΔH의 부호와 주위가 느끼는 열은 다음 걸음이다."
+  },
+  {
+   "unit": "Ⅲ-1",
+   "tag": "발열 · 흡열",
+   "title": "ΔH와 Q, 발열과 흡열",
+   "trap": {
+    "q": "물이 얼 때는 냉동실의 찬 기운을 흡수하므로 흡열 변화이다.",
+    "a": "물이 얼 때는 수소 결합이 새로 생기며 **열을 내놓는 발열 변화**다. 냉동실은 그 열을 빼앗아 갈 뿐이다.",
+    "fix": "물이 어는 변화는 발열이다."
+   },
+   "truths": [
+    "**ΔH는 계의 입장, Q는 주위의 입장**에서 본 열이라 Q = −ΔH다. 발열은 ΔH < 0(Q > 0), 흡열은 ΔH > 0(Q < 0)이다.",
+    "발열 반응은 주위의 온도를 올리고 **엔탈피가 낮은 생성물이 더 안정**하다. 흡열 반응은 주위의 온도를 내리고 반응물이 더 안정하다.",
+    "결합이나 인력을 **끊으면 흡열, 새로 생기면 발열**이다. 기화·승화·열분해·광합성은 흡열, 응고·연소·중화·금속과 산의 반응은 발열이다."
+   ],
+   "fig": {
+    "title": "계와 주위 사이의 열",
+    "svg": "<svg viewBox='0 0 600 206' width='600' height='206'><rect x='95' y='86' width='110' height='70' fill='#e6e6e6' stroke='none' stroke-width='0'/><polyline points='95,60 95,156 205,156 205,60' fill='none' stroke='#222' stroke-width='1.8'/><text x='150' y='126' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>계</text><line x1='88' y1='118' x2='57.2' y2='118' stroke='#222' stroke-width='2'/><polygon points='50,118 59,113.5 59,122.5' fill='#222' stroke='none' stroke-width='1'/><line x1='212' y1='118' x2='242.8' y2='118' stroke='#222' stroke-width='2'/><polygon points='250,118 241,122.5 241,113.5' fill='#222' stroke='none' stroke-width='1'/><line x1='150' y1='66' x2='150' y2='37.2' stroke='#222' stroke-width='2'/><polygon points='150,30 154.5,39 145.5,39' fill='#222' stroke='none' stroke-width='1'/><text x='50' y='36' text-anchor='middle' font-size='13' fill='#555'>주위</text><rect x='395' y='86' width='110' height='70' fill='#e6e6e6' stroke='none' stroke-width='0'/><polyline points='395,60 395,156 505,156 505,60' fill='none' stroke='#222' stroke-width='1.8'/><text x='450' y='126' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>계</text><line x1='350' y1='118' x2='380.8' y2='118' stroke='#222' stroke-width='2'/><polygon points='388,118 379,122.5 379,113.5' fill='#222' stroke='none' stroke-width='1'/><line x1='550' y1='118' x2='519.2' y2='118' stroke='#222' stroke-width='2'/><polygon points='512,118 521,113.5 521,122.5' fill='#222' stroke='none' stroke-width='1'/><line x1='450' y1='30' x2='450' y2='58.8' stroke='#222' stroke-width='2'/><polygon points='450,66 445.5,57 454.5,57' fill='#222' stroke='none' stroke-width='1'/><text x='350' y='36' text-anchor='middle' font-size='13' fill='#555'>주위</text><text x='150' y='182' text-anchor='middle' font-size='13' fill='#222' font-weight='bold'>발열 · 열이 주위로</text><text x='150' y='200' text-anchor='middle' font-size='12' fill='#555'>ΔH &lt; 0, Q &gt; 0 · 주위 온도 ↑</text><text x='450' y='182' text-anchor='middle' font-size='13' fill='#222' font-weight='bold'>흡열 · 열이 계로</text><text x='450' y='200' text-anchor='middle' font-size='12' fill='#555'>ΔH &gt; 0, Q &lt; 0 · 주위 온도 ↓</text><line x1='300' y1='20' x2='300' y2='196' stroke='#ccc' stroke-width='1' stroke-dasharray='4 4'/></svg>",
+    "cap": "ΔH는 계가, Q는 주위가 받은 열로 센다 · 둘은 크기가 같고 부호가 반대다"
+   },
+   "deep": "냉각 팩은 질산 암모늄이 물에 녹는 흡열 용해로 주위의 열을 빼앗아 차가워진다. 같은 용해라도 NaOH나 진한 황산이 녹을 때는 열이 나 주위가 뜨거워진다.",
+   "next": "ΔH를 반응식에 붙여 쓰는 법은 다음 걸음이다."
+  },
+  {
+   "unit": "Ⅲ-1",
+   "tag": "열화학 반응식",
+   "title": "계수 · 방향 · 상태와 한 묶음",
+   "trap": {
+    "q": "H₂O(l) 1몰이 기화하는 변화의 ΔH는 −44 kJ이다.",
+    "a": "기화는 수소 결합을 끊는 흡열이라 **ΔH = +44 kJ**이다. −44 kJ은 거꾸로 수증기가 응결할 때의 값이다.",
+    "fix": "ΔH는 +44 kJ이다."
+   },
+   "truths": [
+    "열화학 반응식은 반응식에 **ΔH와 상태 (s)·(l)·(g)·(aq)**를 함께 쓴다. 25 °C, 1기압 표준 상태의 값은 ΔH°로 나타낸다.",
+    "엔탈피는 양에 비례하는 **크기 성질**이라 계수를 n배 하면 ΔH도 n배이고, **역반응의 ΔH는 부호만 반대**다.",
+    "열은 반응한 몰수에 비례한다. CH₄ + 2O₂ → CO₂ + 2H₂O(l)의 ΔH가 −890 kJ이면 CH₄ 8.0 g(0.50몰)이 탈 때 445 kJ이 나온다."
+   ],
+   "fig": {
+    "title": "물의 상태와 엔탈피",
+    "svg": "<svg viewBox='0 0 600 216' width='600' height='216'><line x1='60' y1='14' x2='60' y2='206' stroke='#222' stroke-width='1.2'/><text x='52' y='20' text-anchor='end' font-size='13' fill='#555'>H</text><line x1='90' y1='24' x2='310' y2='24' stroke='#222' stroke-width='2.4'/><text x='318' y='29' text-anchor='start' font-size='13' fill='#222'>H₂(g) + ½O₂(g)</text><line x1='90' y1='169.1' x2='310' y2='169.1' stroke='#222' stroke-width='2.4'/><text x='318' y='174.1' text-anchor='start' font-size='13' fill='#222'>H₂O(g)</text><line x1='90' y1='195.5' x2='310' y2='195.5' stroke='#222' stroke-width='2.4'/><text x='318' y='200.5' text-anchor='start' font-size='13' fill='#222'>H₂O(l)</text><line x1='140' y1='28' x2='140' y2='159.7' stroke='#222' stroke-width='1.6'/><polygon points='140,166.1 136,158.1 144,158.1' fill='#222' stroke='none' stroke-width='1'/><text x='132' y='100.5' text-anchor='end' font-size='13' fill='#222'>−241.8</text><line x1='220' y1='28' x2='220' y2='186.1' stroke='#222' stroke-width='1.6'/><polygon points='220,192.5 216,184.5 224,184.5' fill='#222' stroke='none' stroke-width='1'/><text x='228' y='113.7' text-anchor='start' font-size='13' fill='#222'>−285.8</text><line x1='290' y1='171.1' x2='290' y2='187.7' stroke='#555' stroke-width='1.4'/><polygon points='290,192.5 287,186.5 293,186.5' fill='#555' stroke='none' stroke-width='1'/><text x='282' y='187.3' text-anchor='end' font-size='12' fill='#555'>−44</text><text x='430' y='74' text-anchor='start' font-size='13' fill='#222'>같은 물질이라도</text><text x='430' y='94' text-anchor='start' font-size='13' fill='#222' font-weight='bold'>H(s) &lt; H(l) &lt; H(g)</text><text x='430' y='132' text-anchor='start' font-size='13' fill='#555'>기화 +44 kJ/mol</text><text x='430' y='152' text-anchor='start' font-size='13' fill='#555'>응결 −44 kJ/mol</text></svg>",
+    "cap": "단위 kJ/mol, 같은 축척 · 수소가 타서 H₂O(l)이 되면 H₂O(g)보다 44 kJ 더 나온다"
+   },
+   "deep": "2H₂ + O₂ → 2H₂O(l)이 −571.6 kJ이면 H₂O(l) 1몰 기준은 −285.8 kJ, 거꾸로 H₂O(l) 2몰의 분해는 +571.6 kJ이다. 계수·방향·상태 가운데 하나만 바뀌어도 ΔH가 바뀐다.",
+   "next": "기준 물질 1몰로 정한 ΔH의 이름들은 다음 걸음이다."
+  },
+  {
+   "unit": "Ⅲ-1",
+   "tag": "반응 엔탈피의 종류",
+   "title": "생성 · 연소 · 용해 · 중화 엔탈피",
+   "trap": {
+    "q": "H₂O(l) 2몰이 생기는 식의 ΔH −572 kJ이 곧 H₂O(l)의 생성 엔탈피다.",
+    "a": "생성 엔탈피는 **화합물 1몰** 기준이다. H₂O(l)이 2몰 생기는 식이므로 2로 나눈 −286 kJ/mol이다.",
+    "fix": "생성 엔탈피는 −286 kJ/mol이다."
+   },
+   "truths": [
+    "**생성 엔탈피**는 가장 안정한 홑원소 물질로부터 화합물 1몰이 생길 때의 ΔH다. 분해 엔탈피는 부호만 반대이고, 가장 안정한 원소는 **0**이다.",
+    "**연소 엔탈피**는 물질 1몰이 완전 연소할 때의 ΔH로 늘 음수다. C(s, 흑연)의 연소 엔탈피는 CO₂(g)의 생성 엔탈피와 같다.",
+    "**용해 엔탈피**는 물질 1몰이 다량의 용매에 녹을 때, **중화 엔탈피**는 H₂O(l) 1몰이 생길 때의 ΔH다(약 −57.7 kJ)."
+   ],
+   "fig": {
+    "title": "표준 생성 엔탈피",
+    "svg": "<svg viewBox='0 0 600 226' width='600' height='226'><line x1='250' y1='16.1' x2='250' y2='208.1' stroke='#222' stroke-width='1.2'/><line x1='215' y1='20' x2='285' y2='20' stroke='#222' stroke-width='2'/><text x='294' y='25' text-anchor='start' font-size='13' fill='#222'>C₂H₂(g)</text><text x='206' y='25' text-anchor='end' font-size='13' fill='#555'>+227</text><line x1='215' y1='61.1' x2='285' y2='61.1' stroke='#222' stroke-width='2'/><text x='206' y='66.1' text-anchor='end' font-size='13' fill='#222'>NO(g)</text><text x='294' y='66.1' text-anchor='start' font-size='13' fill='#555'>+90</text><line x1='215' y1='88.1' x2='285' y2='88.1' stroke='#222' stroke-width='3'/><text x='294' y='93.1' text-anchor='start' font-size='13' fill='#222' font-weight='bold'>H₂(g) · O₂(g) · C(s, 흑연)</text><text x='206' y='93.1' text-anchor='end' font-size='13' fill='#555'>0</text><line x1='215' y1='110.6' x2='285' y2='110.6' stroke='#222' stroke-width='2'/><text x='206' y='115.6' text-anchor='end' font-size='13' fill='#222'>CH₄(g)</text><text x='294' y='115.6' text-anchor='start' font-size='13' fill='#555'>−75</text><line x1='215' y1='173.9' x2='285' y2='173.9' stroke='#222' stroke-width='2'/><text x='294' y='178.9' text-anchor='start' font-size='13' fill='#222'>H₂O(l)</text><text x='206' y='178.9' text-anchor='end' font-size='13' fill='#555'>−286</text><line x1='215' y1='206.3' x2='285' y2='206.3' stroke='#222' stroke-width='2'/><text x='206' y='211.3' text-anchor='end' font-size='13' fill='#222'>CO₂(g)</text><text x='294' y='211.3' text-anchor='start' font-size='13' fill='#555'>−394</text><text x='470' y='70' text-anchor='start' font-size='13' fill='#222' font-weight='bold'>0 = 가장 안정한 원소</text><text x='470' y='96' text-anchor='start' font-size='13' fill='#555'>위: ΔHf &gt; 0</text><text x='470' y='118' text-anchor='start' font-size='13' fill='#555'>아래: ΔHf &lt; 0</text><text x='470' y='156' text-anchor='start' font-size='12' fill='#555'>단위 kJ/mol</text></svg>",
+    "cap": "가장 안정한 원소를 0으로 잡은 높이 · 세로는 같은 축척이다"
+   },
+   "deep": "가장 안정한 형태만 0이다. O₂(g), C(s, 흑연), Br₂(l)은 0이지만 O₃(g), C(s, 다이아몬드), Br₂(g)는 아니다. CO가 타는 ΔH는 CO₂의 생성 엔탈피가 아니다.",
+   "next": "이런 열을 실제로 재는 장치는 다음 걸음, 열량계다."
+  },
+  {
+   "unit": "Ⅲ-1",
+   "tag": "열량계",
+   "title": "간이 열량계와 봄 열량계",
+   "trap": {
+    "q": "보온병 뚜껑을 열어 둔 채 재면 중화열이 실제보다 크게 측정된다.",
+    "a": "열이 공기로 새면 그만큼 **온도가 덜 올라** Q = c·m·Δt가 작게 나온다. 측정한 중화열의 크기는 실제보다 작다.",
+    "fix": "측정한 크기는 실제보다 작다."
+   },
+   "truths": [
+    "**간이 열량계**는 용액이 흡수한 열 **Q = c·m·Δt**로 반응열을 구한다. m은 섞은 용액 전체의 질량이고, 온도가 오르면 ΔH < 0이다.",
+    "1.0 M HCl과 NaOH를 50 mL씩(합 100 g) 섞어 6.8 °C 오르면 Q = 2856 J, 물 0.050몰 기준 약 −57 kJ/mol이다.",
+    "**봄 열량계**는 밀폐 강철 용기에서 시료를 태워 물과 장치가 함께 흡수한 열 (c물m물 + C열량계)Δt로 반응열을 구한다."
+   ],
+   "fig": {
+    "title": "두 가지 열량계",
+    "svg": "<svg viewBox='0 0 600 222' width='600' height='222'><polyline points='88,64 100,196 200,196 212,64' fill='none' stroke='#222' stroke-width='1.6'/><polyline points='96,72 106,188 194,188 204,72' fill='none' stroke='#555' stroke-width='1.2'/><rect x='104' y='110' width='92' height='76' fill='#e6e6e6' stroke='none' stroke-width='0'/><line x1='104' y1='110' x2='196' y2='110' stroke='#222' stroke-width='1.2'/><rect x='84' y='52' width='132' height='12' rx='2' fill='#fff' stroke='#222' stroke-width='1.4'/><rect x='134' y='16' width='8' height='150' rx='4' fill='#fff' stroke='#222' stroke-width='1.2'/><circle cx='138' cy='168' r='7' fill='#222' stroke='#222' stroke-width='1.2'/><line x1='168' y1='26' x2='168' y2='170' stroke='#222' stroke-width='1.6'/><line x1='154' y1='170' x2='182' y2='170' stroke='#222' stroke-width='2'/><text x='126' y='30' text-anchor='end' font-size='12' fill='#555'>온도계</text><text x='176' y='30' text-anchor='start' font-size='12' fill='#555'>젓개</text><text x='150' y='214' text-anchor='middle' font-size='13' fill='#222'>간이 열량계 · Q = c·m·Δt</text><rect x='360' y='56' width='180' height='140' rx='4' fill='#fff' stroke='#222' stroke-width='1.6'/><rect x='368' y='80' width='164' height='108' fill='#e6e6e6' stroke='none' stroke-width='0'/><line x1='368' y1='80' x2='532' y2='80' stroke='#222' stroke-width='1.2'/><rect x='420' y='112' width='60' height='62' rx='6' fill='#fff' stroke='#222' stroke-width='2.4'/><text x='450' y='148' text-anchor='middle' font-size='12' fill='#555'>시료</text><text x='414' y='168' text-anchor='end' font-size='12' fill='#555'>강철 용기</text><line x1='440' y1='40' x2='440' y2='112' stroke='#222' stroke-width='1.2'/><line x1='460' y1='40' x2='460' y2='112' stroke='#222' stroke-width='1.2'/><text x='450' y='34' text-anchor='middle' font-size='12' fill='#555'>점화선</text><rect x='500' y='20' width='8' height='150' rx='4' fill='#fff' stroke='#222' stroke-width='1.2'/><circle cx='504' cy='172' r='7' fill='#222' stroke='#222' stroke-width='1.2'/><text x='514' y='30' text-anchor='start' font-size='12' fill='#555'>온도계</text><text x='390' y='100' text-anchor='middle' font-size='12' fill='#555'>물</text><text x='450' y='214' text-anchor='middle' font-size='13' fill='#222'>봄 열량계 · (c물m물 + C열량계)Δt</text></svg>",
+    "cap": "간이 열량계는 용액만, 봄 열량계는 물과 장치(C열량계)가 받은 열을 함께 센다"
+   },
+   "deep": "열용량은 비열 × 질량이라 양에 비례한다. 열용량이 큰 장치일수록 같은 열에 온도가 덜 오르므로, 봄 열량계에서 장치의 열용량을 빼먹으면 반응열이 작게 계산된다.",
+   "next": "재기 어려운 반응의 ΔH는 다음 걸음, 헤스 법칙으로 구한다."
+  },
+  {
+   "unit": "Ⅲ-1",
+   "tag": "헤스 법칙",
+   "title": "헤스 법칙과 생성 엔탈피",
+   "trap": {
+    "q": "흑연이 CO를 거쳐 CO₂가 되면 바로 CO₂가 될 때보다 열이 더 나온다.",
+    "a": "엔탈피는 **상태 함수**라 처음과 나중이 같으면 경로와 관계없이 ΔH가 같다. −111 + (−283) = −394 kJ이다.",
+    "fix": "어느 경로든 ΔH는 −394 kJ로 같다."
+   },
+   "truths": [
+    "**헤스 법칙**: 엔탈피는 상태 함수라 ΔH는 처음과 나중 상태로만 정해진다. 열화학 반응식을 더하면 ΔH도 더하고, 뒤집으면 부호를 바꾼다.",
+    "생성 엔탈피 자료면 **ΔH = (생성물의 생성 엔탈피 합) − (반응물의 생성 엔탈피 합)**이다. 계수를 곱하고, 가장 안정한 원소는 0이다.",
+    "가장 안정한 원소를 0으로 잡은 도표에서 ΔHf < 0인 화합물은 0보다 **아래**에 놓인다. 도표에서 아래로 가는 변화는 발열이다."
+   ],
+   "fig": {
+    "title": "두 경로, 같은 ΔH",
+    "svg": "<svg viewBox='0 0 600 214' width='600' height='214'><line x1='60' y1='14' x2='60' y2='204' stroke='#222' stroke-width='1.2'/><text x='52' y='20' text-anchor='end' font-size='13' fill='#555'>H</text><line x1='80' y1='26' x2='420' y2='26' stroke='#222' stroke-width='2.4'/><line x1='260' y1='74.8' x2='420' y2='74.8' stroke='#222' stroke-width='2.4'/><line x1='80' y1='199.4' x2='420' y2='199.4' stroke='#222' stroke-width='2.4'/><text x='428' y='31' text-anchor='start' font-size='13' fill='#222'>C(s, 흑연) + O₂(g)</text><text x='428' y='79.8' text-anchor='start' font-size='13' fill='#222'>CO(g) + ½O₂(g)</text><text x='428' y='204.4' text-anchor='start' font-size='13' fill='#222'>CO₂(g)</text><line x1='150' y1='30' x2='150' y2='189' stroke='#222' stroke-width='1.8'/><polygon points='150,195.4 146,187.4 154,187.4' fill='#222' stroke='none' stroke-width='1'/><text x='142' y='116.7' text-anchor='end' font-size='13' fill='#222'>−394</text><line x1='300' y1='30' x2='300' y2='65.4' stroke='#555' stroke-width='1.6'/><polygon points='300,71.8 296,63.8 304,63.8' fill='#555' stroke='none' stroke-width='1'/><text x='308' y='54.4' text-anchor='start' font-size='13' fill='#555'>−111</text><line x1='340' y1='78.8' x2='340' y2='189' stroke='#555' stroke-width='1.6'/><polygon points='340,195.4 336,187.4 344,187.4' fill='#555' stroke='none' stroke-width='1'/><text x='348' y='141.1' text-anchor='start' font-size='13' fill='#555'>−283</text><text x='190' y='138.7' text-anchor='middle' font-size='12' fill='#555'>직접</text></svg>",
+    "cap": "단위 kJ, 같은 축척 · 직접 재기 어려운 C → CO의 ΔH를 두 연소 엔탈피의 차로 구한다"
+   },
+   "deep": "C₃H₈ + 5O₂ → 3CO₂ + 4H₂O(l)의 ΔH는 3(−393.5) + 4(−285.8) − (−103.9) ≈ −2220 kJ이다. O₂는 0이라 빠지며, 이 값이 곧 프로페인의 연소 엔탈피다.",
+   "next": "결합을 끊고 잇는 셈으로 구하는 길은 다음 걸음이다."
+  },
+  {
+   "unit": "Ⅲ-1",
+   "tag": "결합 에너지",
+   "title": "결합 에너지 · 연소 엔탈피 · 연료",
+   "trap": {
+    "q": "결합 에너지로 셈한 CH₄ + Cl₂ → CH₃Cl + HCl의 ΔH는 +105 kJ이다.",
+    "a": "생기는 쪽에서 끊는 쪽을 뺀 값이다. 결합은 끊을 때 흡수하므로 **(413 + 242) − (328 + 432) = −105 kJ**이다.",
+    "fix": "ΔH는 −105 kJ이다."
+   },
+   "truths": [
+    "**결합 에너지**는 기체 상태에서 공유 결합 1몰을 끊는 데 드는 에너지다. 끊을 때 흡수하고, 같은 결합이 생길 때는 같은 크기를 방출한다.",
+    "결합 에너지·연소 엔탈피 자료면 **반응물 합 − 생성물 합**, 생성 엔탈피 자료면 그 반대다. 결합 에너지로 구한 값은 근삿값이다.",
+    "연료의 효율은 **1 g당 연소열**(|연소 엔탈피| ÷ 분자량)로 비교한다. H₂ 143, CH₄ 55.6, C₃H₈ 50.5, C₄H₁₀ 49.6 kJ/g 순이다."
+   ],
+   "fig": {
+    "title": "결합을 끊고 다시 잇기",
+    "svg": "<svg viewBox='0 0 600 222' width='600' height='222'><line x1='60' y1='16' x2='60' y2='212' stroke='#222' stroke-width='1.2'/><text x='52' y='22' text-anchor='end' font-size='13' fill='#555'>H</text><line x1='80' y1='30' x2='340' y2='30' stroke='#222' stroke-width='2.4'/><line x1='80' y1='154.4' x2='250' y2='154.4' stroke='#222' stroke-width='2.4'/><line x1='190' y1='174.4' x2='340' y2='174.4' stroke='#222' stroke-width='2.4'/><text x='348' y='35' text-anchor='start' font-size='13' fill='#222'>CH₃(g) + H(g) + 2Cl(g)</text><text x='348' y='159.4' text-anchor='start' font-size='13' fill='#222'>CH₄(g) + Cl₂(g)</text><text x='348' y='192.4' text-anchor='start' font-size='13' fill='#222'>CH₃Cl(g) + HCl(g)</text><line x1='110' y1='151.4' x2='110' y2='39.4' stroke='#222' stroke-width='1.8'/><polygon points='110,33 114,41 106,41' fill='#222' stroke='none' stroke-width='1'/><text x='118' y='86.2' text-anchor='start' font-size='13' fill='#222'>끊기 +655</text><text x='118' y='104.2' text-anchor='start' font-size='12' fill='#555'>(413 + 242)</text><line x1='290' y1='33' x2='290' y2='165' stroke='#555' stroke-width='1.8'/><polygon points='290,171.4 286,163.4 294,163.4' fill='#555' stroke='none' stroke-width='1'/><text x='282' y='96.2' text-anchor='end' font-size='13' fill='#555'>만들기 −760</text><text x='282' y='114.2' text-anchor='end' font-size='12' fill='#555'>(328 + 432)</text><line x1='215' y1='156.4' x2='215' y2='166.6' stroke='#222' stroke-width='1.4'/><polygon points='215,171.4 212,165.4 218,165.4' fill='#222' stroke='none' stroke-width='1'/><text x='207' y='169.3' text-anchor='end' font-size='13' fill='#222' font-weight='bold'>−105</text></svg>",
+    "cap": "CH₄ + Cl₂ → CH₃Cl + HCl · 달라지는 결합만 센다(단위 kJ, 같은 축척)"
+   },
+   "deep": "같은 열을 얻을 때 CO₂를 가장 적게 내는 탄소 연료는 CO₂ 1몰당 열이 가장 큰 메테인(890 kJ)이고, 에탄올(684 kJ)은 가장 많이 낸다. 수소는 CO₂를 내지 않는다.",
+   "next": "열만으로 반응의 방향이 정해지는지는 7회차에서 본다."
+  }
+ ]
+}
