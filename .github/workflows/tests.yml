@@ -315,17 +315,17 @@ jobs:
       - name: 개인 성적 화면이 검색에 열려 있지 않다
         if: ${{ !cancelled() }}
         run: python3 tools/noindex.py --check
-      # 잠금 파일(tests/package-lock.json) 그대로 깐다 — npm install 은 그날그날 다른 판을 받을 수 있다(2026-12-21).
+      # tests/package-lock.json 은 저장소에 없다(tests/.gitignore) — 그래서 npm ci 가 아니라 npm install(2026-12-21 되돌림).
       - name: Install playwright
         if: ${{ !cancelled() }}
-        run: npm ci --prefix tests
-      # 크롬 내려받기(약 150MB)를 판마다 하지 않게 — 잠금 파일이 같으면 같은 브라우저다.
+        run: npm install --prefix tests
+      # 크롬 내려받기(약 150MB)를 판마다 하지 않게. 판이 바뀌면 아래 playwright install 이 맞는 것을 새로 받는다.
       - name: 브라우저 캐시
         if: ${{ !cancelled() }}
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
-          key: pw-${{ runner.os }}-${{ hashFiles('tests/package-lock.json') }}
+          key: pw-${{ runner.os }}-${{ hashFiles('tests/package.json') }}
       - name: Install chromium
         if: ${{ !cancelled() }}
         run: npx --prefix tests playwright install --with-deps chromium

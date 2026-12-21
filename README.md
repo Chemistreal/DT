@@ -48,7 +48,7 @@
 python3 tools/regen.py                   # 원본(회차·은행·과목 설계)을 고친 뒤 — 다시 만들 것 전부 + 파이썬 검사 전부
 python3 tools/regen.py --check           # 다시 만들지 않고 검사만(CI 가 보는 --check 목록을 그대로 읽는다)
 python3 tools/page_doors.py --check      # 자만 돌릴 때는 이런 식으로 하나씩
-npm ci --prefix tests                    # 브라우저 검사는 playwright 가 필요하다(잠금 파일 그대로)
+npm install --prefix tests               # 브라우저 검사는 playwright 가 필요하다
 NODE_PATH=tests/node_modules node tests/run.js
 ```
 
