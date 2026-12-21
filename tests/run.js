@@ -946,7 +946,7 @@ async function assertNoOverflow(page, label) {
     /* 회차 수는 app_manifest.json 에서(점검 dt-teacher-10 — 예전에는 16/16/6 으로 박혀 17·18회 칸이 없었다). */
     const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'appdata', 'app_manifest.json'), 'utf8')).rounds;
     const nOf = c => Math.max.apply(null, man.filter(r => r.course === c).map(r => r.round));
-    assert(tabs.join(' ') === ['화학Ⅰ (' + nOf('ch1') + '회)', '화학Ⅰ 심화 (' + nOf('ch1s') + '회)', '화학Ⅱ (' + nOf('ch2') + '회)', '일반화학 (' + nOf('gc') + '회)'].join(' '), '탭 회차 수가 회차 목록과 다르다: ' + tabs.join(','));
+    assert(tabs.join(' ') === ['화학Ⅰ (' + nOf('ch1') + '회)', '화학Ⅰ 심화 (' + nOf('ch1s') + '회)', '화학Ⅱ (' + nOf('ch2') + '회)', '화학Ⅱ(2022) (' + nOf('ch2n') + '회)', '일반화학 (' + nOf('gc') + '회)'].join(' '), '탭 회차 수가 회차 목록과 다르다: ' + tabs.join(','));
     /* 탭 순서는 화학Ⅰ → 화학Ⅰ 심화 → 화학Ⅱ → 일반화학. 자리 번호가 아니라 이름으로 누른다. */
     await page.click('#tabs button:has-text("화학Ⅱ")');                  // 화학Ⅱ
     await page.click('#rgrid .rchip:nth-child(9)'); await page.waitForTimeout(250);
@@ -1206,7 +1206,7 @@ async function assertNoOverflow(page, label) {
     const src = fs.readFileSync(path.join(ROOT, 'chemengine.js'), 'utf8');
     /* 2026-12-10: 백업 605건에 화학Ⅰ 12회 · 화학Ⅱ 17회 · 일반화학 8회 이상의 행이 하나도 없음을 확인하고 LVL_FROM 과 같은 회차부터 켰다(점검 dt-content-9).
        다시 바꿀 때도 «그 회차부터 아직 아무도 재재시를 안 봤는가» 를 먼저 확인한다. */
-    assert(/var REEXP_FROM = \{ ch1: 12, ch1s: 1, ch2: 17, gc: 8 \};/.test(src), 'REEXP_FROM 이 바뀌었다 — 이미 치른 회차의 재재시 서명이 갈리지 않는지 먼저 확인할 것');
+    assert(/var REEXP_FROM = \{ ch1: 12, ch1s: 1, ch2: 17, ch2n: 1, gc: 8 \};/.test(src), 'REEXP_FROM 이 바뀌었다 — 이미 치른 회차의 재재시 서명이 갈리지 않는지 먼저 확인할 것');
   });
 
   /* 오답 뒤에 읽는 해설이 개념 이름만 던지면 도움이 안 된다. 고쳐 놓은 것이
@@ -1498,11 +1498,14 @@ async function assertNoOverflow(page, label) {
     const ONELINE = dictOf('ONELINE'), CORE = dictOf('CORE');
     /* 화학Ⅰ 심화 개념 글은 코드 키 표(CH1S_NOTE · tools/deep_notes.py)로 들어가고, 화면이 처음 열릴 때
        ONELINE·CORE 에 없는 심화반 이름만 채운다(CH1S_BYNAME 앞의 즉시 함수). 그 규칙대로 합쳐 본다. */
-    const CH1S = (src.match(/^const CH1S_NOTE=(\{.*\});$/m) || [])[1];
-    assert(CH1S, 'CH1S_NOTE 표를 못 찾았다');
-    Object.values(JSON.parse(CH1S)).forEach(v => {
-      if (v.o && ONELINE[v.m] == null) ONELINE[v.m] = v.o;
-      if (v.c && CORE[v.m] == null) CORE[v.m] = v.c;
+    /* 화학Ⅱ 2022(CH2N_NOTE · 2026-12-21)도 같은 길이다(CODE_NOTE). */
+    ['CH1S', 'CH2N'].forEach(P => {
+      const T = (src.match(new RegExp('^const ' + P + '_NOTE=(\\{.*\\});$', 'm')) || [])[1];
+      assert(T, P + '_NOTE 표를 못 찾았다');
+      Object.values(JSON.parse(T)).forEach(v => {
+        if (v.o && ONELINE[v.m] == null) ONELINE[v.m] = v.o;
+        if (v.c && CORE[v.m] == null) CORE[v.m] = v.c;
+      });
     });
     assert(/if\(v\.o&&ONELINE\[v\.m\]==null\) ONELINE\[v\.m\]=v\.o; if\(v\.c&&CORE\[v\.m\]==null\) CORE\[v\.m\]=v\.c;/.test(src),
       '성적표가 심화반 글을 ONELINE·CORE 에 채우지 않는다');
@@ -4187,6 +4190,180 @@ async function assertNoOverflow(page, label) {
   }
 
   /* ══════════════════════════════════════════════════════════════
+     화학Ⅱ 2022 개정(ch2n) — 2026-12-21 앱에 과목을 넣었다(설계 7단계). 회차 파일 appdata/round_ch2n_NN.json ·
+     문장 은행 appdata/forms_bank.json 의 CH2N- 항목(원본 courses/ch2n/forms_bank_ch2n.json).
+     옛 화학Ⅱ(ch2) 이름을 그대로 쓴 개념이 많다 — 글은 개념 코드로 찾아야 옛 과정 글이 안 뜬다.
+     개념 강의(8단계)·심화 도전(9단계)은 아직이라 문을 안 단다.
+     ══════════════════════════════════════════════════════════════ */
+  {
+    const CE = require(path.join(ROOT, 'chemengine.js'));
+    const RD = n => JSON.parse(fs.readFileSync(path.join(ROOT, 'appdata', 'round_ch2n_' + String(n).padStart(2, '0') + '.json'), 'utf8'));
+    const R1 = RD(1), R6 = RD(6);
+    const BANK = JSON.parse(fs.readFileSync(path.join(ROOT, 'appdata', 'forms_bank.json'), 'utf8'));
+    const SRC = JSON.parse(fs.readFileSync(path.join(ROOT, 'courses', 'ch2n', 'forms_bank_ch2n.json'), 'utf8'));
+    const DEEPN = JSON.parse(fs.readFileSync(path.join(ROOT, 'appdata', 'deep_notes.json'), 'utf8'));
+    const DEEPS = JSON.parse(fs.readFileSync(path.join(ROOT, 'courses', 'ch2n', 'deep_ch2n.json'), 'utf8'));
+    const flip = a => (a === 'O' ? 'X' : 'O');
+    const nrm = x => CE.norm(x);
+
+    await test('ch2n · 자료 자리: 목록·은행·자료 화면이 다른 과목과 같은 곳을 본다', async () => {
+      const M = JSON.parse(fs.readFileSync(path.join(ROOT, 'appdata', 'app_manifest.json'), 'utf8'));
+      const ms = M.rounds.filter(r => r.course === 'ch2n');
+      assert(ms.length === 18, '목록의 ch2n 회차가 ' + ms.length);
+      ms.forEach(m => {
+        ['data', 'munje_pdf', 'haeseol_pdf'].forEach(k => {
+          const f = k === 'data' ? path.join(ROOT, 'appdata', m[k]) : path.join(ROOT, m[k]);
+          assert(fs.existsSync(f), m.round + '회 ' + k + ' 파일이 없다: ' + m[k]);
+        });
+      });
+      const codes = Object.keys(SRC);
+      assert(codes.length === 359 && codes.every(c => JSON.stringify(BANK[c]) === JSON.stringify(SRC[c])), '앱 은행의 CH2N- 항목이 원본과 다르다');
+      assert(Object.keys(BANK).filter(c => /^CH2-/.test(c)).length === 477, '옛 화학Ⅱ 은행(CH2-)이 줄었다');
+      const MAT = JSON.parse(fs.readFileSync(path.join(ROOT, 'materials.json'), 'utf8'));
+      const mc = MAT.courses.filter(c => c.key === 'ch2n')[0];
+      assert(mc && mc.rounds.length === 18 && mc.rounds.every(r => r.files.munje && r.files.haeseol && r.files.omr && r.files.truthbook), '자료 화면에 ch2n 문제지·해설지·OMR·선수노트가 다 안 걸렸다');
+      const old = MAT.courses.filter(c => c.key === 'ch2')[0];
+      assert(old && old.rounds.every(r => !/ch2n|chem2n/.test(JSON.stringify(r.files))), '옛 화학Ⅱ 자료에 새 과정 파일이 섞였다');
+    });
+
+    await test('ch2n · 엔진: 코드 → 과목 · 난이도 순서와 재재시 정시 막기를 1회부터', async () => {
+      assert(CE.lvlOn('ch2n', 1) && CE.REEXP_FROM.ch2n === 1, 'ch2n 은 처음부터 lvl 이 붙어 나왔다 — 1회부터 켠다');
+      assert(CE.COURSE_ORDER.join(',') === 'ch1,ch1s,ch2,ch2n,gc', '과목 순서: ' + CE.COURSE_ORDER.join(','));
+      /* CH2N- 문항으로 재재시를 만들면 그 회차 정시 문장이 안 나온다(코드 머리가 CH2- 로 잘못 읽히면 막기가 꺼진다) */
+      const items = R1.jeongsi.items, wrong = items.filter((x, i) => i % 4 === 0).map(x => x.c);
+      const rt = CE.buildRetake(3, R1.retakeC, wrong, BANK, {}, {}, items, {}).items;
+      const js = {}; items.forEach(x => { js[nrm(x.s)] = 1; });
+      assert(rt.length === 60 && rt.every(x => /^CH2N-\d{3}$/.test(x.c)), '재재시에 다른 과목 개념: ' + rt.filter(x => !/^CH2N-/.test(x.c)).length);
+      assert(rt.filter(x => js[nrm(x.s)]).length === 0, '재재시에 1회 정시 문장이 다시 나왔다');
+    });
+
+    await test('ch2n · 응시(exam) 1회를 불러 채점하고 과목 ch2n 으로 저장한다', async page => {
+      const posted = [];
+      await page.route('**/macros/s/**', route => {
+        const req = route.request();
+        if (req.method() === 'POST') { try { posted.push(JSON.parse(req.postData() || '{}')); } catch (e) {} }
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, updated: false, reportLink: 'https://example.test/report.html?student=abc', rows: [] }) });
+      });
+      await page.goto(BASE + 'exam.html?c=ch2n&r=1'); await page.waitForTimeout(900);
+      const h1 = await page.$eval('h1', e => e.textContent);
+      assert(/화학2\(2022\).*1회/.test(h1), '회차 제목: ' + h1);
+      await page.fill('#nm', '가상갑'); await page.fill('#sc', '가상중');
+      await page.evaluate(() => startExam());
+      const key = R1.jeongsi.items.map(x => x.a);
+      const got = await page.evaluate(k => { A = k.map((a, i) => (i < 6 ? (a === 'O' ? 'X' : 'O') : a)); submitExam(); return { score: RESULT.g.score, pass: RESULT.g.pass, n: R.jeongsi.items.length, course: R.course }; }, key);
+      assert(got.n === 60 && got.course === 'ch2n', '회차 파일이 아니다: ' + JSON.stringify(got));
+      assert(got.score === 90 && got.pass === true, '6개 틀리면 90점 통과여야 한다: ' + JSON.stringify(got));
+      for (let i = 0; i < 50 && !posted.length; i++) await page.waitForTimeout(100);
+      const p = posted[0] || {};
+      assert(p.course === 'ch2n' && Number(p.round) === 1 && p.answers && p.answers.length === 60, '저장이 ch2n 1회가 아니다: ' + JSON.stringify([p.course, p.round]));
+    });
+
+    await test('ch2n · 앱 안 흐름: 채점 → 게이트 → 재시가 retakeC·은행에서 (정시 문장 재노출 0 · 옛 화학Ⅱ 개념 0)', async page => {
+      await page.goto(BASE + 'index.html?test=1'); await page.waitForTimeout(900);
+      await page.evaluate(() => { courseTab = 'ch2n'; render(); });
+      await page.click('.rchip');
+      await page.waitForFunction(() => typeof S !== 'undefined' && S.round && S.round.course === 'ch2n' && S.round.jeongsi, null, { timeout: 8000 });
+      await page.fill('#f_name', '가상을'); await page.fill('#f_school', '가상중'); await page.fill('#f_grade', '2');
+      await page.click('.btnrow button:last-child'); await page.waitForTimeout(400);
+      await page.click('.btnrow button:last-child'); await page.waitForTimeout(300);
+      await page.evaluate(() => { S.answers = S.keyItems.map((x, i) => (i % 3 === 0 ? (x.a === 'O' ? 'X' : 'O') : x.a)); render(); });
+      await page.evaluate(() => doGrade());
+      await page.waitForFunction(() => typeof S !== 'undefined' && !!S.graded, null, { timeout: 10000 });
+      await page.evaluate(() => afterReport());
+      await page.waitForFunction(() => S.view === 'gate', null, { timeout: 10000 });
+      const gate = await page.evaluate(() => ({ score: S.graded.score, n: S.gate.gates.length,
+        checks: S.gate.gates.map(g => ({ c: g.c, ss: g.checks.map(x => x.s), fb: g.checks.every(x => !!x.fallback) })),
+        wrong: S.dx.wrongConcepts.map(w => w.c) }));
+      assert(gate.score < 80 && gate.n >= 1, '게이트가 안 섰다: ' + JSON.stringify([gate.score, gate.n]));
+      assert(gate.wrong.every(c => /^CH2N-\d{3}$/.test(c)), '틀린 개념 코드가 CH2N 이 아니다');
+      assert(gate.checks.filter(g => g.fb).length === 0, '은행 문장이 아닌 대체 확인 문제가 있다');
+      gate.checks.forEach(g => g.ss.forEach(st => assert((BANK[g.c].forms || []).some(f => nrm(f.s) === nrm(st)), g.c + ' 확인 문장이 은행에 없다: ' + st)));
+      await page.evaluate(() => { S.gate.gates.forEach(g => { g._unlocked = true; }); startRetake(); });
+      const rt = await page.evaluate(() => ({ view: S.view, items: S.keyItems.map(x => ({ c: x.c, s: x.s, a: x.a })) }));
+      assert(rt.view === 'retake' && rt.items.length === 60, '재시 화면이 아니다: ' + rt.view + ' · ' + rt.items.length);
+      const js = {}; R1.jeongsi.items.forEach(x => { js[nrm(x.s)] = 1; });
+      assert(rt.items.filter(x => js[nrm(x.s)]).length === 0, '재시에 정시 문장이 다시 나왔다');
+      const pool = {}; R1.retakeC.forEach(v => v.items.forEach(x => { pool[nrm(x.s)] = 1; }));
+      Object.keys(SRC).forEach(c => SRC[c].forms.forEach(f => { pool[nrm(f.s)] = 1; }));
+      assert(rt.items.filter(x => !pool[nrm(x.s)]).length === 0, 'retakeC·은행 밖 문장이 있다');
+      assert(rt.items.every(x => /^CH2N-\d{3}$/.test(x.c)), '재시에 다른 과목(옛 화학Ⅱ 등) 개념이 섞였다');
+      const asked = {}; rt.items.forEach(x => { asked[x.c] = 1; });
+      assert(gate.wrong.filter(c => !asked[c]).length === 0, '틀린 개념이 재시에서 빠졌다');
+      await assertNoOverflow(page, 'ch2n-retake');
+    }, { adminGate: true });
+
+    const K = '가상중-가상병';
+    const row = (course, R, round, wrong, date) => {
+      const items = R.jeongsi.items;
+      const ans = items.map((it, i) => wrong.indexOf(i) >= 0 ? flip(it.a) : it.a).join('');
+      const units = {};
+      items.forEach((it, i) => { const u = units[it.u] || (units[it.u] = { u: it.u, t: 0, w: 0 }); u.t++; if (wrong.indexOf(i) >= 0) u.w++; });
+      const score = Math.round(10000 * (items.length - wrong.length) / items.length) / 100;
+      return { studentKey: K, name: '가상병', school: '가상중', year: '2026', course, round, attempt: '첫 응시',
+        score, pass: score >= 80, date, answers: ans, wrongMis: wrong.map(i => items[i].mis), wrongAxes: {},
+        units: Object.keys(units).map(k => units[k]), axes: [] };
+    };
+    /* 6회: 헤스 법칙(50·51) · 결합 에너지(55)는 옛 화학Ⅱ DEEP(이름 키)에도 같은 이름이 있다. */
+    const W6 = [50, 51, 55, 3, 12];
+
+    await test('ch2n · 성적표: 이름표 · 한 겹 더는 코드로(옛 화학Ⅱ 글 아님) · 강의 문·도전 링크는 아직 없다', async page => {
+      const rows = [row('ch2n', R6, 6, W6, '2026-12-20')];
+      const A = CE.cumulative(rows)[K];
+      await page.route('**/macros/s/**', route => route.fulfill({ status: 200, contentType: 'application/json',
+        body: JSON.stringify({ ok: true, student: 'x', rows, excluded: [], cumulative: A, rank: null, cohort: null }) }));
+      await page.goto(BASE + 'report.html?student=x');
+      await page.waitForSelector('.ladder', { timeout: 20000 });
+      await page.waitForTimeout(600);
+      const r = await page.evaluate(() => {
+        const card = [].slice.call(document.querySelectorAll('.card')).filter(e => /한 겹 더/.test((e.querySelector('h2') || {}).textContent || ''))[0];
+        return { text: document.body.innerText, lec: document.querySelectorAll('a.leclink').length,
+          chal: [].slice.call(document.querySelectorAll('a')).filter(a => /challenge\.html/.test(a.getAttribute('href') || '')).length,
+          rx: card ? [].slice.call(card.querySelectorAll('.rx')).map(x => ({ nm: x.querySelector('.nm').textContent, ol: (x.querySelector('.ol') || {}).textContent || '' })) : null,
+          prereq: !!(typeof PREREQ !== 'undefined' && PREREQ.ch2n), eng: typeof ENGINE !== 'undefined' && !!ENGINE['CH2N-001'] };
+      });
+      assert(/화학Ⅱ\(2022\)/.test(r.text), '과목 이름표에 「화학Ⅱ(2022)」 가 없다');
+      assert(r.lec === 0, 'ch2n 에 개념 강의 문이 달렸다(강의 연결은 8단계) — ' + r.lec);
+      assert(r.chal === 0, 'ch2n 에 심화 도전 링크가 달렸다(도전 은행은 9단계) — ' + r.chal);
+      assert(r.rx && r.rx.length >= 1, '통과했는데 「한 겹 더」 카드가 없다');
+      const byName = {}; Object.keys(SRC).forEach(c => { byName[SRC[c].m] = c; });
+      r.rx.forEach(x => {
+        const c = byName[x.nm];
+        assert(c, '「' + x.nm + '」 가 새 화학Ⅱ 개념 이름이 아니다');
+        assert(x.ol.indexOf(DEEPS[c]) >= 0, '「' + x.nm + '」 의 한 겹 더가 ' + c + ' 글이 아니다');
+        if (DEEPN[x.nm]) assert(x.ol.indexOf(DEEPN[x.nm]) < 0, '「' + x.nm + '」 에 옛 화학Ⅱ 글(이름 키)이 붙었다');
+      });
+      assert(r.rx.some(x => DEEPN[x.nm]), '픽스처가 옛 화학Ⅱ 와 이름이 같은 개념을 재지 않는다');
+      assert(r.prereq && r.eng, '선수 단원(PREREQ.ch2n)·개념 그래프(ENGINE CH2N-)가 없다');
+      await assertNoOverflow(page, 'report-ch2n');
+    });
+
+    await test('ch2n · 명단: 화학2 반은 과정을 고른다 — 있던 반은 옛 과정 · 새 반은 2022 개정', async page => {
+      const saved = [];
+      const classes = [{ label: '화학2 토1:30-5:30', kind: 'dt', course: 'ch2', students: ['가상갑'], round: null, roundAt: '', pauseUntil: '' },
+        { label: '화학1 일6-10', kind: 'dt', course: 'ch1', students: ['가상을'], round: null, roundAt: '', pauseUntil: '' }];
+      await page.route('**/macros/s/**', route => {
+        const req = route.request();
+        if (req.method() === 'POST') { const d = JSON.parse(req.postData() || '{}'); if (d.action === 'roster') saved.push(d); return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: false, error: 'stale' }) }); }
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, classes, fp: 'x' }) });
+      });
+      await page.addInitScript(() => { try { localStorage.setItem('dt_admtok', 'x'); localStorage.setItem('dt_admgate', 'ok'); } catch (e) {} });
+      await page.goto(BASE + 'roster.html'); await page.waitForSelector('.clscard', { timeout: 10000 });
+      const b0 = await page.$$eval('.clscard', cs => cs.map(c => ({ badge: (c.querySelector('.cbadge') || {}).textContent, sel: (c.querySelector('select.crs') || {}).value || null })));
+      assert(b0[0].badge === '화학Ⅱ' && b0[0].sel === 'ch2', '있던 화학2 반이 옛 과정으로 안 보인다: ' + JSON.stringify(b0[0]));
+      assert(b0[1].badge === '화학Ⅰ' && b0[1].sel === null, '화학1 반에 과정 칸이 생겼다');
+      await page.click('#addC'); await page.fill('.clscard:last-child .lab', '화학2 수7-10'); await page.click('h2');
+      await page.evaluate(() => renderClasses());
+      const b1 = await page.$eval('.clscard:last-child', c => ({ badge: (c.querySelector('.cbadge') || {}).textContent, sel: (c.querySelector('select.crs') || {}).value || null }));
+      assert(b1.badge === '화학Ⅱ(2022)' && b1.sel === 'ch2n', '새 화학2 반이 새 과정이 아니다: ' + JSON.stringify(b1));
+      await page.selectOption('.clscard:first-child select.crs', 'ch2n');
+      await page.evaluate(() => saveOnce(false, 0));
+      for (let i = 0; i < 30 && !saved.length; i++) await page.waitForTimeout(100);
+      const sent = (saved[0] || {}).classes || [];
+      assert(sent.length === 3 && sent[0].course === 'ch2n' && sent[1].course === '' && sent[2].course === '', '보낸 과정: ' + JSON.stringify(sent.map(k => [k.label, k.course])));
+    });
+  }
+
+  /* ══════════════════════════════════════════════════════════════
      화학Ⅰ 심화(ch1s) — 2026-10-03 앱에 과목을 넣었다. 회차 파일 appdata/round_ch1s_NN.json ·
      문장 은행 appdata/forms_bank.json 의 CH1S- 항목(원본 courses/ch1s/forms_bank_ch1s.json).
      응시 → 채점 → 게이트 → 재시, 성적표(혼자 · 화학Ⅰ 행과 함께)가 다른 과목처럼 도는지 본다.
@@ -4206,7 +4383,7 @@ async function assertNoOverflow(page, label) {
       const M = JSON.parse(fs.readFileSync(path.join(ROOT, 'appdata', 'app_manifest.json'), 'utf8'));
       const ms = M.rounds.filter(r => r.course === 'ch1s');
       assert(ms.length === 10, '목록의 ch1s 회차가 ' + ms.length);
-      assert(M.rounds.map(r => r.course).filter((c, i, a) => a.indexOf(c) === i).join(',') === 'ch1,ch1s,ch2,gc', '과목 순서가 ch1 → ch1s → ch2 → gc 가 아니다');
+      assert(M.rounds.map(r => r.course).filter((c, i, a) => a.indexOf(c) === i).join(',') === 'ch1,ch1s,ch2,ch2n,gc', '과목 순서가 ch1 → ch1s → ch2 → ch2n → gc 가 아니다');
       ms.forEach(m => {
         ['data', 'munje_pdf', 'haeseol_pdf'].forEach(k => {
           const f = k === 'data' ? path.join(ROOT, 'appdata', m[k]) : path.join(ROOT, m[k]);
@@ -4245,7 +4422,7 @@ async function assertNoOverflow(page, label) {
     await test('ch1s · 앱 안 흐름: 채점 → 게이트 → 재시가 retakeC·은행에서 (정시 문장 재노출 0)', async page => {
       await page.goto(BASE + 'index.html?test=1'); await page.waitForTimeout(900);
       const tabs = await page.$$eval('.tabs button', bs => bs.map(b => b.textContent));
-      assert(tabs.join(',').indexOf('화학Ⅰ,화학Ⅰ 심화,화학Ⅱ,일반화학') === 0, '과목 탭 순서: ' + tabs.join(','));
+      assert(tabs.join(',').indexOf('화학Ⅰ,화학Ⅰ 심화,화학Ⅱ,화학Ⅱ(2022),일반화학') === 0, '과목 탭 순서: ' + tabs.join(','));
       await page.evaluate(() => { courseTab = 'ch1s'; render(); });
       await page.click('.rchip');
       await page.waitForFunction(() => typeof S !== 'undefined' && S.round && S.round.course === 'ch1s' && S.round.jeongsi, null, { timeout: 8000 });

@@ -505,8 +505,8 @@
        DT     ch1 · ch1s · ch2 · gc — 같은 시트 행(doGet ?student= 의 rows)에 과목만 다르게 있다.
        바깥   exam 저장소(KMChC 등 모의시험)·이전 KMChC 설문 — 읽는 길이 정해지면 아래 어댑터
               모양으로 바꿔 넘긴다(normalizeExternal). 자료가 없으면 보고서는 «자료 없음» 안내. */
-  var COURSE_NAME = { ch1: '화학Ⅰ', ch1s: '화학Ⅰ 심화', ch2: '화학Ⅱ', gc: '일반화학' };
-  var COURSE_ORDER = ['ch1', 'ch1s', 'ch2', 'gc'];
+  var COURSE_NAME = { ch1: '화학Ⅰ', ch1s: '화학Ⅰ 심화', ch2: '화학Ⅱ', ch2n: '화학Ⅱ(2022)', gc: '일반화학' };
+  var COURSE_ORDER = ['ch1', 'ch1s', 'ch2', 'ch2n', 'gc'];
 
   /* rows: 그 학생의 모든 행 · roundsByCourse: {ch1:{1:회차 파일,…}, ch1s:{…}} (또는 (course, rd) → 파일 함수) */
   function buildCourses(rows, roundsByCourse) {

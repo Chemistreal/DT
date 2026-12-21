@@ -83,14 +83,26 @@ def ch1_bank():
     return load(APP_BANK)
 
 
+
+def splice(cur, own):
+    """cur(다른 과목 항목이 섞인 표)의 PREFIX 항목을 own 으로 바꾼 표 — 제자리에서 바꾼다(처음 나온 자리에 통째로).
+    없으면 뒤에 붙인다. 다른 과목 항목은 순서·글자 그대로라 과목마다 따로 --write 해도 서로의 순서를 흔들지 않는다."""
+    out, put = {}, False
+    for k, v in cur.items():
+        if k.startswith(PREFIX):
+            if not put:
+                out.update(own)
+                put = True
+            continue
+        out[k] = v
+    if not put:
+        out.update(own)
+    return out
+
 def merged_app_bank(bank):
     """앱 은행(appdata/forms_bank.json)에 심화 은행을 넣은 모양 — 다른 과목 항목은 순서까지 그대로,
     CH1S- 항목은 뒤에 은행 순서대로. 앱 은행은 indent=1 · 끝 줄바꿈 없음."""
-    app = load(APP_BANK)
-    out = {k: v for k, v in app.items() if not k.startswith(PREFIX)}
-    for k, v in bank.items():
-        out[k] = v
-    return out
+    return splice(load(APP_BANK), bank)
 
 
 def write_app_bank(bank):
@@ -207,8 +219,7 @@ def page_graph(dz):
         cur = json.loads(m.group(1))
         if json.dumps(cur, ensure_ascii=False, separators=sep) != m.group(1):
             raise SystemExit('%s ENGINE 줄을 글자 그대로 다시 쓸 수 없다(구분자가 다르다)' % fn)
-        new = {k: v for k, v in cur.items() if not k.startswith(PREFIX)}
-        new.update(eng)
+        new = splice(cur, eng)
         src = src[:m.start(1)] + json.dumps(new, ensure_ascii=False, separators=sep) + src[m.end(1):]
         if fn == 'report.html':
             m = _line(src, 'PREREQ')

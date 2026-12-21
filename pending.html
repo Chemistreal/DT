@@ -245,11 +245,11 @@ function postJSON(body,_try){
     .catch(function(){ return null; });
 }
 
-var COURSE={ch1:'화학Ⅰ',ch1s:'화학Ⅰ 심화',ch2:'화학Ⅱ',gc:'일반화학'};
+var COURSE={ch1:'화학Ⅰ',ch1s:'화학Ⅰ 심화',ch2:'화학Ⅱ',ch2n:'화학Ⅱ(2022)',gc:'일반화학'};
 /* 점수는 소수 둘째 자리까지 — 한 카드 안에 «66.7점» 과 «기록 첫 응시 66.70» 이 섞여 있었다(서버 문자발송도 둘째 자리). */
 function pt(n){ if(n==null||n==='') return n; var v=Number(n); return isFinite(v)?v.toFixed(2):n; }
 /* 과목별 회차 수 — 회차 고르기(roundsel)를 그 과목에 있는 회차까지만. app_manifest.json 을 받으면 그것으로 바꾼다. */
-var ROUNDS_N={ch1:18,ch1s:10,ch2:18,gc:10};
+var ROUNDS_N={ch1:18,ch1s:10,ch2:18,ch2n:18,gc:10};
 /* OMR 답안지 PDF(materials.json 에 있는 회차만). 키: 'ch1s#1' → 'omr_ch1s_round01.pdf' */
 var OMR_PDF={};
 function loadMeta(){

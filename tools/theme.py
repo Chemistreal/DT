@@ -41,7 +41,7 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SKIP_DIR = {'.git', 'node_modules', '__pycache__', 'tests'}
+SKIP_DIR = {'.git', 'node_modules', '__pycache__', 'tests', '_stage'}   # _stage: 비공개 작업 폴더(gitignore) — 판에는 없다
 MARK = 'ct-theme'
 VERSION = '4'
 

@@ -1,6 +1,6 @@
 /* 화학2(2022 개정) 선수노트(옳은문장집) — 회차마다 한 권. 화학1 심화 courses/ch1s/truthbook/render.js 와 같은 틀.
  *
- *   NODE_PATH=… node courses/ch2n/truthbook/render.js 5          # tools/_stage/ch2n/truthbooks/chem2n_round05_truthbook_bw.pdf (앱 연결 전에는 비공개 자리)
+ *   NODE_PATH=… node courses/ch2n/truthbook/render.js 5          # truthbooks/chem2n_round05_truthbook_bw.pdf (앱 연결 전에는 tools/_stage/ch2n/truthbooks)
  *   NODE_PATH=… node courses/ch2n/truthbook/render.js 5 --png DIR # 쪽마다 PNG 도 (글·그림 확인용)
  *   NODE_PATH=… node courses/ch2n/truthbook/render.js all         # 18권 + 합본 조각(tools/_stage/ch2n/volume/) → volume.py
  *
@@ -32,7 +32,9 @@ const typeset = h => h
   .replace(/([가-힣]+-[가-힣]+)/g, '<span style="white-space:nowrap">$1</span>');
 const md = s => typeset(esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'));
 /* 회차 파일: 앱 연결(7단계) 뒤에는 appdata, 그 전에는 courses/ch2n/rounds */
-fs.mkdirSync(path.join(DT, 'tools', '_stage', 'ch2n', 'truthbooks'), { recursive: true });
+/* 앱 연결(7단계) 뒤에는 truthbooks/(자료 문이 읽는 자리), 그 전에는 비공개 작업 폴더 */
+const TBDIR = fs.existsSync(path.join(DT, 'appdata', 'round_ch2n_01.json')) ? path.join(DT, 'truthbooks') : path.join(DT, 'tools', '_stage', 'ch2n', 'truthbooks');
+fs.mkdirSync(TBDIR, { recursive: true });
 const roundFile = R => { const a = path.join(DT, 'appdata', 'round_ch2n_' + pad(R) + '.json'); return fs.existsSync(a) ? a : path.join(CH, 'rounds', 'round_ch2n_' + pad(R) + '.json'); };
 const LOGO = 'data:image/png;base64,' + fs.readFileSync(path.join(HERE, 'logo.png')).toString('base64');
 const KNUM = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉'];
@@ -310,7 +312,7 @@ async function render(browser, R, opt) {
   const fill = await page.evaluate(() => window.__fillMin);
   const pages = await page.evaluate(() => window.__pages);
   const flowFill = await page.evaluate(() => window.__lastFill);
-  const out = opt.out || path.join(DT, 'tools', '_stage', 'ch2n', 'truthbooks', 'chem2n_round' + pad(R) + '_truthbook_bw.pdf');
+  const out = opt.out || path.join(TBDIR, 'chem2n_round' + pad(R) + '_truthbook_bw.pdf');
   if (over.length) { await page.close(); throw new Error(R + '회 걸음 쪽이 넘친다: ' + over.join(' / ') + ' — 글을 줄여라'); }
   await page.pdf({ path: out, format: 'A4', printBackground: true, preferCSSPageSize: true });
   if (opt.pngDir) {

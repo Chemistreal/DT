@@ -1311,7 +1311,7 @@ console.log('[화학Ⅰ 심화] ch1s — 과목 인식 · 저장 · 읽기 · �
 {
   /* 「화학1 심화」 반 이름에는 '화학1' 이 들어 있다. 예전에는 courseOf_ 가 그것을 보고 ch1 로 잡았다. */
   T('courseOf_: 「화학1 심화」 반은 ch1s', ctx.courseOf_('화학1 심화 토3-6') === 'ch1s' && ctx.courseOf_('화학Ⅰ 심화반') === 'ch1s');
-  T('courseOf_: 다른 반은 그대로', ctx.courseOf_('화학1 일6-10') === 'ch1' && ctx.courseOf_('화학2 토1:30') === 'ch2'
+  T('courseOf_: 다른 반은 그대로(화학2 는 2026-12-21 부터 새 과정 ch2n)', ctx.courseOf_('화학1 일6-10') === 'ch1' && ctx.courseOf_('화학2 토1:30') === 'ch2n'
     && ctx.courseOf_('일반화학 토10-2') === 'gc' && ctx.courseOf_('파이널') === '');
   T('courseKo_ · 문자 과목 이름', ctx.courseKo_('ch1s') === '화학Ⅰ 심화' && ctx.SEND_COURSE_KO.ch1s === '화학Ⅰ 심화');
   T('ROUND_MIS 에 ch1s 10회', !!ctx.ROUND_MIS.ch1s && Object.keys(ctx.ROUND_MIS.ch1s).length === 10 && ctx.ROUND_MIS.ch1s['1'].length > 0);
@@ -1326,6 +1326,52 @@ console.log('[화학Ⅰ 심화] ch1s — 과목 인식 · 저장 · 읽기 · �
   rr = J(ctx.doPost({ postData: { contents: JSON.stringify({ action: 'roster', classes: [{ label: '화학Ⅰ 심화 일2-5', students: ['심화이'] }] }) } }));
   T('명단 저장: 이름으로 ch1s 를 붙인다', rr.ok === true && rr.classes[0].course === 'ch1s');
   SHEETS['_roster']._rows[0][0] = rosterBefore;
+}
+
+console.log('[화학Ⅱ 2022] ch2n — 과목 표 · 옛 화학2 반은 옛 과정 · 새 반은 새 과정');
+{
+  T('과목 표에 ch2n', ctx.DT_COURSES.ch2n === 1 && ctx.courseKo_('ch2n') === '화학Ⅱ(2022)' && ctx.SEND_COURSE_KO.ch2n === '화학Ⅱ(2022)'
+    && ctx.COURSE_ORDER.indexOf('ch2n') === ctx.COURSE_ORDER.indexOf('ch2') + 1);
+  T('ROUND_MIS 에 ch2n 18회', !!ctx.ROUND_MIS.ch2n && Object.keys(ctx.ROUND_MIS.ch2n).length === 18 && ctx.ROUND_MIS.ch2n['18'].length > 0);
+  T('courseOf_: 화학Ⅱ · 화학II 이름도 새 과정', ctx.courseOf_('화학Ⅱ 토3-6') === 'ch2n' && ctx.courseOf_('화학II 일') === 'ch2n');
+
+  /* 선생님 결정(2026-12-21): 이미 저장된 화학2 반은 옛 과정(ch2)에 남고, 새로 만드는 화학2 반만 새 과정(ch2n). */
+  const rosterBefore = SHEETS['_roster']._rows[0][0];
+  SHEETS['_roster']._rows[0][0] = JSON.stringify({ classes: [
+    { label: '화학2 토1:30-5:30', course: 'ch2', students: ['가상갑'], round: null },
+    { label: '화학2 일10-1', students: ['가상을'], round: null },
+    { label: '파이널 화학2', kind: 'exam', course: '', students: ['가상병'], round: null } ] });
+  let rr = J(ctx.doGet({ parameter: { action: 'roster' } }));
+  T('저장돼 있던 화학2 반은 옛 과정(과목이 안 적힌 옛 반도) · 파이널 반은 과목 없음',
+    rr.ok === true && rr.classes[0].course === 'ch2' && rr.classes[1].course === 'ch2' && rr.classes[2].course === '', JSON.stringify(rr.classes));
+  /* roster.html 은 화학2 반만 course 를 싣는다. 안 실어 보내도(옛 화면) 이미 있던 반은 옛 과정 그대로다. */
+  rr = J(ctx.doPost({ postData: { contents: JSON.stringify({ action: 'roster', classes: [
+    { label: '화학2 토1:30-5:30', students: ['가상갑'] },
+    { label: '화학2 일10-1', students: ['가상을'], course: 'ch2n' },
+    { label: '파이널 화학2', kind: 'exam', students: ['가상병'] },
+    { label: '화학2 수7-10', students: ['가상정'] } ] }) } }));
+  T('명단 저장: 있던 반은 그대로 · 고른 반은 새 과정 · 새 반은 새 과정',
+    rr.ok === true && rr.classes[0].course === 'ch2' && rr.classes[1].course === 'ch2n' && rr.classes[2].course === '' && rr.classes[3].course === 'ch2n',
+    JSON.stringify(rr.classes));
+  rr = J(ctx.doPost({ postData: { contents: JSON.stringify({ action: 'roster', classes: [
+    { label: '화학2 토1:30-5:30', students: ['가상갑'] }, { label: '화학2 일10-1', students: ['가상을'] },
+    { label: '파이널 화학2', kind: 'exam', students: ['가상병'] }, { label: '화학2 수7-10', students: ['가상정'], course: 'ch2' } ] }) } }));
+  T('다시 저장해도 과정이 그대로 · 새 반도 옛 과정으로 돌릴 수 있다',
+    rr.ok === true && rr.classes[0].course === 'ch2' && rr.classes[1].course === 'ch2n' && rr.classes[3].course === 'ch2', JSON.stringify(rr.classes));
+  T('ch2Of_: 화학2 반이 아니면 null', ctx.ch2Of_({ label: '화학1 토' }, null) === null && ctx.ch2Of_({ label: '화학2 토', course: 'gc' }, null) === 'ch2n');
+  SHEETS['_roster']._rows[0][0] = rosterBefore;
+
+  /* 저장: ch2n 첫 응시는 결과 탭 I열 과목 ch2n · 통과는 점수로 다시 정한다(DT 과목) */
+  const res = SHEETS['결과'], before = res._rows.length;
+  const p = J(ctx.doPost({ postData: { contents: JSON.stringify({ name: '가상무', school: '가상중', year: '2', course: 'ch2n', round: 1,
+    attempt: '첫 응시', score: 85, pass: false, correctCount: 51, wrongCount: 9, wrongMis: ['기체 몰 분율'], wrongAxes: {}, units: [], axes: [],
+    answers: 'O'.repeat(60) }) } }));
+  const last = res._rows[res._rows.length - 1];
+  T('ch2n 첫 응시 저장 · I열 ch2n · 통과는 점수로', p.ok === true && res._rows.length === before + 1 && last[8] === 'ch2n' && last[9] === 1 && last[4] === '통과',
+    JSON.stringify(last.slice(0, 12)));
+  res._rows.length = before;
+}
+{ /* 화학Ⅰ 심화 — 이어서(저장 → 읽기) */
 
   /* 저장 → 읽기. 같은 학생이 화학Ⅰ 도 들었다(학생키는 과목과 무관하게 하나). */
   const res = SHEETS['결과'], before = res._rows.length;

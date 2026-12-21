@@ -128,6 +128,10 @@ def save(doc):
 # 과목 안에서만 찾는 과목(머리말 «과목 안에서만 찾는 과목»). 이 과목의 문항은 «과목/단원|이름» 키로만
 # 표에 앉고, 화면도 LECMAP(이름 키)으로 내려가지 않는다. report.html 의 lecFor 와 같은 목록이다.
 SCOPED = {'ch1s'}
+# 강의 표를 아직 안 이은 과목. 화학Ⅱ(2022 개정 · ch2n)는 개념 강의 연결이 설계 8단계라 그때까지 이 자가 안 센다 —
+# 성적표(report.html lecFor)는 이 과목을 과목 키로만 찾으므로(«ch2n/단원|이름») 그동안 강의 문이 안 달린다.
+# 이을 때 여기서 빼고 SCOPED 에 넣은 뒤 byUnit 에 «ch2n/…» 키를 채운다(옛 화학2 이름 키로 새지 않게).
+NOT_YET = {'ch2n'}
 
 
 def course_of(f):
@@ -137,7 +141,7 @@ def course_of(f):
 def round_files(scoped=False):
     """이름 단위 과목의 회차 파일(scoped=True 면 SCOPED 과목의 회차 파일)."""
     for f in sorted(glob.glob(os.path.join(ROOT, 'appdata', 'round_*.json'))):
-        if (course_of(f) in SCOPED) != scoped:
+        if course_of(f) in NOT_YET or (course_of(f) in SCOPED) != scoped:
             continue
         yield f
 

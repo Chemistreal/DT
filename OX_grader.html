@@ -82,14 +82,14 @@ html{color-scheme:light;-webkit-text-size-adjust:100%}
   <header>
     <div class="brand">CHEMISTREAL · JMChC</div>
     <h1>누적 OX 채점기<span class="dot">.</span></h1>
-    <div class="sub">화학1 · 화학1 심화 · 화학2 · 일반화학 · 정답은 회차 파일(문제지·해설지·온라인 응시가 쓰는 같은 파일)에서 읽습니다. 응답을 입력하면 점수와 오답을 알려줍니다. 이 화면은 시트에 저장하지 않습니다 — 성적표에 올리려면 <a href="index.html">종이 채점</a>을 쓰세요.</div>
+    <div class="sub">화학1 · 화학1 심화 · 화학2 · 화학2(2022) · 일반화학 · 정답은 회차 파일(문제지·해설지·온라인 응시가 쓰는 같은 파일)에서 읽습니다. 응답을 입력하면 점수와 오답을 알려줍니다. 이 화면은 시트에 저장하지 않습니다 — 성적표에 올리려면 <a href="index.html">종이 채점</a>을 쓰세요.</div>
   </header>
 
   <div class="panel">
     <div class="row">
       <span class="lbl">과목</span>
       <div class="seg" id="courseSeg">
-        <button data-c="ch1">화학1</button><button data-c="ch1s">화학1 심화</button><button data-c="ch2">화학2</button><button data-c="gc">일반화학</button>
+        <button data-c="ch1">화학1</button><button data-c="ch1s">화학1 심화</button><button data-c="ch2">화학2</button><button data-c="ch2n">화학2(2022)</button><button data-c="gc">일반화학</button>
       </div>
       <span class="lbl" style="margin-left:8px">회차</span>
       <select aria-label="회차 선택" id="roundSel"></select>
@@ -140,8 +140,8 @@ html{color-scheme:light;-webkit-text-size-adjust:100%}
    예전에는 이 자리에 «전 56회 정답» 이 박혀 있었는데, 그 정답이 56회 가운데 29회에서 지금 문제지·해설지·온라인 응시가
    쓰는 회차 파일과 달랐다(화학Ⅰ 9회는 60문항 중 29문항). 정답이 두 곳에 있으면 한쪽만 고쳐진다.
    이제 appdata/app_manifest.json 과 회차 파일(jeongsi.items[].a)만 읽는다 — 정답은 한 곳에만 있다. */
-const COURSE_NAME={ch1:'화학1',ch1s:'화학1 심화',ch2:'화학2',gc:'일반화학'};
-const byCourse={ch1:[],ch1s:[],ch2:[],gc:[]};
+const COURSE_NAME={ch1:'화학1',ch1s:'화학1 심화',ch2:'화학2',ch2n:'화학2(2022)',gc:'일반화학'};
+const byCourse={ch1:[],ch1s:[],ch2:[],ch2n:[],gc:[]};
 async function loadKeys(){
   const r=await fetch('appdata/app_manifest.json',{cache:'no-store'}); const m=await r.json();
   (m.rounds||[]).forEach(x=>{ if(byCourse[x.course]) byCourse[x.course].push({course:x.course, courseName:COURSE_NAME[x.course]||x.course, round:Number(x.round), title:x.title, data:x.data, answers:null}); });

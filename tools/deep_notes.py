@@ -21,7 +21,7 @@
 ⚠ 손으로 고치지 않는다. 글을 고치려면 deep_notes.json 을 고치고 --write 로 다시 넣는다.
 
     python3 tools/deep_notes.py            # 글 수만 보여 준다
-    python3 tools/deep_notes.py --write    # report.html 의 DEEP · CH1S_NOTE 를 다시 만든다
+    python3 tools/deep_notes.py --write    # report.html 의 DEEP · CH1S_NOTE · CH2N_NOTE 를 다시 만든다
     python3 tools/deep_notes.py --check    # json 과 어긋났으면 빨간불 (CI)
 
 화학Ⅰ 심화(ch1s)는 개념 코드로 찾는다 (2026-10-03)
@@ -52,11 +52,25 @@ BEGIN = ('/* DEEP-BEGIN — 「한 겹 더」 글(오개념 이름 → 글). too
          'appdata/deep_notes.json 에서 만든다. 손으로 고치지 않는다. */')
 END = '/* DEEP-END */'
 
-CH1S_DEEP = os.path.join(ROOT, 'courses', 'ch1s', 'deep_ch1s.json')
-CH1S_BANK = os.path.join(ROOT, 'courses', 'ch1s', 'forms_bank_ch1s.json')
-CBEGIN = ('/* CH1S-BEGIN — 화학Ⅰ 심화 개념 글(개념 코드 → 이름 m · 한 줄 o · 핵심 c · 한 겹 더 d). '
-          'tools/deep_notes.py --write 가 courses/ch1s/deep_ch1s.json · forms_bank_ch1s.json 에서 만든다. 손으로 고치지 않는다. */')
-CEND = '/* CH1S-END */'
+# 개념 코드로 찾는 과목 — (과목, 코드 머리, 이름표, 원본 폴더 이름). 이름이 다른 과목과 겹쳐서 DEEP(이름 키)을 못 쓴다.
+#   화학Ⅰ 심화(ch1s · 2026-10-03) · 화학Ⅱ 2022 개정(ch2n · 2026-12-21 — 옛 화학2 이름을 많이 그대로 썼다)
+CODE_COURSES = (
+    ('ch1s', 'CH1S', '화학Ⅰ 심화', '심화'),
+    ('ch2n', 'CH2N', '화학Ⅱ(2022)', '화학2(2022)'),
+)
+
+
+def cpaths(course):
+    return (os.path.join(ROOT, 'courses', course, 'deep_%s.json' % course),
+            os.path.join(ROOT, 'courses', course, 'forms_bank_%s.json' % course))
+
+
+def cmarks(course, pfx, label):
+    b = ('/* %s-BEGIN — %s 개념 글(개념 코드 → 이름 m · 한 줄 o · 핵심 c · 한 겹 더 d). '
+         'tools/deep_notes.py --write 가 courses/%s/deep_%s.json · forms_bank_%s.json 에서 만든다. 손으로 고치지 않는다. */'
+         % (pfx, label, course, course, course))
+    return b, '/* %s-END */' % pfx
+
 
 CORE_LINE = re.compile(r'^const CORE=(\{.*\});$', re.M)
 CANON_LINE = re.compile(r'^ {0,2}var MIS_CANON = (\{.*\});$', re.M)
@@ -91,12 +105,13 @@ def span(src, begin=BEGIN, end=END, tag='DEEP'):
     return a, b + len(end)
 
 
-def ch1s_notes():
+def code_notes(course):
     """개념 코드 → {m, o, c, d}. 은행 순서(CH1S-001 …)."""
-    if not (os.path.exists(CH1S_DEEP) and os.path.exists(CH1S_BANK)):
+    dp, bp = cpaths(course)
+    if not (os.path.exists(dp) and os.path.exists(bp)):
         return None
-    deep = json.load(open(CH1S_DEEP, encoding='utf-8'))
-    bank = json.load(open(CH1S_BANK, encoding='utf-8'))
+    deep = json.load(open(dp, encoding='utf-8'))
+    bank = json.load(open(bp, encoding='utf-8'))
     out = {}
     for code, e in bank.items():
         rd = e.get('reading') or {}
@@ -104,23 +119,24 @@ def ch1s_notes():
     return out
 
 
-def ch1s_block(notes):
-    return CBEGIN + '\nconst CH1S_NOTE=' + json.dumps(notes, ensure_ascii=False, separators=(',', ':')) + ';\n' + CEND
+def code_block(course, pfx, label, notes):
+    b, e = cmarks(course, pfx, label)
+    return b + '\nconst %s_NOTE=' % pfx + json.dumps(notes, ensure_ascii=False, separators=(',', ':')) + ';\n' + e
 
 
-def ch1s_lint(notes):
+def code_lint(pfx, tag, notes):
     bad = []
     names = {}
     for code, v in notes.items():
-        if not re.match(r'^CH1S-\d{3}$', code):
-            bad.append('심화 「%s」: 개념 코드 꼴이 아니다' % code)
+        if not re.match(r'^%s-\d{3}$' % pfx, code):
+            bad.append('%s 「%s」: 개념 코드 꼴이 아니다' % (tag, code))
         for k in ('m', 'o', 'c', 'd'):
             if not isinstance(v.get(k), str) or len(v[k].strip()) < (2 if k == 'm' else 10):
-                bad.append('심화 %s: %s 가 비었거나 너무 짧다' % (code, k))
+                bad.append('%s %s: %s 가 비었거나 너무 짧다' % (tag, code, k))
             elif '℃' in v[k]:
-                bad.append('심화 %s: %s 에 ℃ 대신 °C' % (code, k))
+                bad.append('%s %s: %s 에 ℃ 대신 °C' % (tag, code, k))
         if v.get('m') in names:
-            bad.append('심화 %s: 이름 「%s」 이 %s 와 겹친다(이름 → 코드가 하나로 안 정해진다)' % (code, v['m'], names[v['m']]))
+            bad.append('%s %s: 이름 「%s」 이 %s 와 겹친다(이름 → 코드가 하나로 안 정해진다)' % (tag, code, v['m'], names[v['m']]))
         names[v.get('m')] = code
     return bad
 
@@ -152,10 +168,14 @@ def main():
     want = block(notes)
     src = read(REPORT)
     bad = lint(notes, src)
-    cnotes = ch1s_notes()
-    cwant = ch1s_block(cnotes) if cnotes is not None else None
-    if cnotes is not None:
-        bad += ch1s_lint(cnotes)
+    codes = []                                   # (과목, 머리, 이름표, 표, 넣을 글)
+    for course, pfx, label, tag in CODE_COURSES:
+        cn = code_notes(course)
+        if cn is None:
+            continue
+        codes.append((course, pfx, label, cn, code_block(course, pfx, label, cn)))
+        bad += code_lint(pfx, tag, cn)
+    extra = ''.join(' · %s %d 개' % (lb, len(cn)) for _c, _p, lb, cn, _w in codes)
     if a.write:
         if bad:
             print('\n'.join(bad))
@@ -169,16 +189,20 @@ def main():
             new = src[:at] + want + '\n' + src[at:]
         else:
             new = src[:sp[0]] + want + src[sp[1]:]
-        if cwant is not None:
-            cs = span(new, CBEGIN, CEND, 'CH1S')
-            if cs is None:                      # 처음 넣는 자리는 DEEP-END 다음
-                at = span(new)[1] + 1
+        prev_end = span(new)[1]                  # 처음 넣는 자리는 앞 블록(DEEP-END · 앞 과목 END) 다음
+        for course, pfx, label, cn, cwant in codes:
+            cb, ce = cmarks(course, pfx, label)
+            cs = span(new, cb, ce, pfx)
+            if cs is None:
+                at = prev_end + 1
                 new = new[:at] + cwant + '\n' + new[at:]
+                prev_end = at + len(cwant)
             else:
                 new = new[:cs[0]] + cwant + new[cs[1]:]
+                prev_end = cs[0] + len(cwant)
         if new != src:
             open(REPORT, 'w', encoding='utf-8').write(new)
-            print('report.html 에 DEEP %d 개%s를 썼다.' % (len(notes), (' · 심화 %d 개' % len(cnotes)) if cnotes else ''))
+            print('report.html 에 DEEP %d 개%s를 썼다.' % (len(notes), extra))
         else:
             print('report.html 의 DEEP 이 이미 같다 (%d 개).' % len(notes))
         return 0
@@ -192,20 +216,22 @@ def main():
             bad.append('report.html 에 DEEP 마커가 없다 (--write 로 넣는다)')
         elif sp and src[sp[0]:sp[1]] != want:
             bad.append('report.html 의 DEEP 이 appdata/deep_notes.json 과 다르다 (--write 로 맞춘다)')
-        if cwant is not None:
+        for course, pfx, label, cn, cwant in codes:
+            cb, ce = cmarks(course, pfx, label)
             try:
-                cs = span(src, CBEGIN, CEND, 'CH1S')
+                cs = span(src, cb, ce, pfx)
             except SystemExit as e:
                 bad.append(str(e))
                 cs = False
             if cs is None:
-                bad.append('report.html 에 CH1S 마커가 없다 (--write 로 넣는다)')
+                bad.append('report.html 에 %s 마커가 없다 (--write 로 넣는다)' % pfx)
             elif cs and src[cs[0]:cs[1]] != cwant:
-                bad.append('report.html 의 CH1S_NOTE 가 courses/ch1s/deep_ch1s.json·forms_bank_ch1s.json 과 다르다 (--write 로 맞춘다)')
+                bad.append('report.html 의 %s_NOTE 가 courses/%s/deep_%s.json·forms_bank_%s.json 과 다르다 (--write 로 맞춘다)'
+                           % (pfx, course, course, course))
         if bad:
             print('\n'.join(bad))
             return 1
-        print('DEEP %d 개%s · report.html 과 같다.' % (len(notes), (' · 심화 %d 개' % len(cnotes)) if cnotes else ''))
+        print('DEEP %d 개%s · report.html 과 같다.' % (len(notes), extra))
         return 0
     print('deep_notes.json 글 %d 개%s' % (len(notes), (' · 문제 %d' % len(bad)) if bad else ''))
     for b in bad:

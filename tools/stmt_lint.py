@@ -122,7 +122,7 @@ def antonym_both_true(src):
 
 
 def course_of(fname):
-    m = re.match(r'round_(ch1s|ch1|ch2|gc)_(\d+)\.json', fname)
+    m = re.match(r'round_(ch1s|ch1|ch2n|ch2|gc)_(\d+)\.json', fname)
     return (m.group(1), int(m.group(2))) if m else (None, None)
 
 

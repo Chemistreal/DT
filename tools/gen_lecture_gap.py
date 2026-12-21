@@ -44,6 +44,8 @@ def esc(s):
 # 과목 안에서만 찾는 과목(tools/lec_link.py SCOPED). unmapped 키가 이름이 아니라 «과목/단원|이름» 이다 —
 # 그 과목 문항은 그 키로만 세고, 이름 키 주제에는 섞지 않는다(심화 이름 18개가 화학Ⅰ 과 같다).
 SCOPED = {'ch1s': '화학Ⅰ 심화'}
+# 강의 표를 아직 안 이은 과목(tools/lec_link.py NOT_YET) — 설계 8단계 전까지 세지 않는다.
+NOT_YET = {'ch2n'}
 
 
 def collect():
@@ -53,6 +55,8 @@ def collect():
     for f in sorted(glob.glob(os.path.join(ROOT, 'appdata', 'round_*.json'))):
         r = json.load(io.open(f, encoding='utf-8'))
         course = r.get('course', '')
+        if course in NOT_YET:
+            continue
         rid = '%s %s회' % (course, r.get('round', ''))
         for it in (r.get('jeongsi') or {}).get('items') or []:
             m = it.get('mis')

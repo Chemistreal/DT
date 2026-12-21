@@ -30,6 +30,7 @@ COURSES = [
     ('ch1', '화학Ⅰ'),
     ('ch1s', '화학Ⅰ 심화'),
     ('ch2', '화학Ⅱ'),
+    ('ch2n', '화학Ⅱ(2022)'),
     ('gc',  '일반화학'),
 ]
 # 자료 갈래. (키, 보여 줄 이름, 파일 앞머리)
@@ -48,7 +49,7 @@ EXTRA = [
 ]
 # 회차별 오답노트(진실책). 파일 이름 규칙이 달라 따로 본다.
 TRUTH_DIR = 'truthbooks'
-TRUTH_COURSE = {'ch1': 'chem1', 'ch1s': 'chem1s', 'ch2': 'chem2', 'gc': None}
+TRUTH_COURSE = {'ch1': 'chem1', 'ch1s': 'chem1s', 'ch2': 'chem2', 'ch2n': 'chem2n', 'gc': None}
 
 
 def have(rel):

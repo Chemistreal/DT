@@ -118,7 +118,7 @@ html{color-scheme:light;-webkit-text-size-adjust:100%}
 
   <div class="card">
     <h2><span class="dot"></span>반 명단 관리</h2>
-    <p class="note">반 이름에 <b>화학1 · 화학1 심화 · 화학2 · 일반화학</b>이 들어가면 과목이 자동 인식됩니다. DT 를 안 보는 반(1년에 한 번 여는 <b>파이널 반</b> 같은 것)은 갈래를 <b>'파이널'</b> 로 두세요 — 미응시·재시 알림에서 빠집니다. 다 쓰면 <b>이 반 삭제</b>로 지우면 됩니다. "이번주 회차"는 비워두면 자동(최근 8일 안에 이 반 학생 두 명 이상이 첫 응시한 가장 새 회차)으로 잡습니다. 손으로 정하면 그날부터 6일 동안만 쓰고 저절로 자동으로 돌아갑니다. "쉬는 기간"을 적으면 그날까지 아침 메일의 저장 공백 경고를 접습니다. 학생 추가칸에 여러 명을 줄바꿈/쉼표로 붙여넣으면 한 번에 들어갑니다.</p>
+    <p class="note">반 이름에 <b>화학1 · 화학1 심화 · 화학2 · 일반화학</b>이 들어가면 과목이 자동 인식됩니다. <b>화학2</b> 반은 <b>과정</b>을 고릅니다 — 새로 만드는 반은 2022 개정(새 교재), 이미 있던 반은 옛 과정이 기본입니다. DT 를 안 보는 반(1년에 한 번 여는 <b>파이널 반</b> 같은 것)은 갈래를 <b>'파이널'</b> 로 두세요 — 미응시·재시 알림에서 빠집니다. 다 쓰면 <b>이 반 삭제</b>로 지우면 됩니다. "이번주 회차"는 비워두면 자동(최근 8일 안에 이 반 학생 두 명 이상이 첫 응시한 가장 새 회차)으로 잡습니다. 손으로 정하면 그날부터 6일 동안만 쓰고 저절로 자동으로 돌아갑니다. "쉬는 기간"을 적으면 그날까지 아침 메일의 저장 공백 경고를 접습니다. 학생 추가칸에 여러 명을 줄바꿈/쉼표로 붙여넣으면 한 번에 들어갑니다.</p>
     <div id="classes"></div>
     <button class="ghost" id="addC" style="margin-top:8px">+ 반 추가</button>
   </div>
@@ -162,7 +162,7 @@ function admAsk(){
    옛 사본을 보여 주는 것보다 낫다. */
 var DEFAULT_ROSTER=[];
 
-var COURSE_KO={ch1:'화학Ⅰ',ch1s:'화학Ⅰ 심화',ch2:'화학Ⅱ',gc:'일반화학'};
+var COURSE_KO={ch1:'화학Ⅰ',ch1s:'화학Ⅰ 심화',ch2:'화학Ⅱ',ch2n:'화학Ⅱ(2022)',gc:'일반화학'};
 /* 이 반이 어느 앱의 반인가. 안 적힌 옛 명단은 예전처럼 DT 로 본다. */
 /* 명단 한 칸은 이름 글자열이거나 {n:이름, s:학교} 다. 학교는 **가르는 데만**
    쓴다 — 문자는 예전 그대로 '홍길동 학생' 이다. */
@@ -196,11 +196,18 @@ function kindOf(k){ return String((k&&k.kind)||'').toLowerCase()==='exam'?'exam'
 function courseOf(label){
   var s=String(label||'');
   if(s.indexOf('일반화학')>=0) return 'gc';
-  if(s.indexOf('화학2')>=0||s.indexOf('화학Ⅱ')>=0||s.indexOf('화학II')>=0) return 'ch2';
+  if(s.indexOf('화학2')>=0||s.indexOf('화학Ⅱ')>=0||s.indexOf('화학II')>=0) return 'ch2n';   // 새 화학2 반은 새 과정 — 옛 반은 courseOfK
   if(s.indexOf('심화')>=0) return 'ch1s';          // 「화학1 심화」 반 — 서버 courseOf_ 와 같은 규칙
   if(s.indexOf('화학1')>=0||s.indexOf('화학Ⅰ')>=0||s.indexOf('화학I')>=0) return 'ch1';
   if(/\bgc\b/i.test(s)) return 'gc';
   return '';
+}
+/* 이 반의 과목. 화학2 반은 이름만으로는 옛 과정(ch2)인지 새 과정(2022 개정 · ch2n)인지 모른다 — 저장된 값(k.course)을
+   따르고, 없으면(새 반) 새 과정. 서버 ch2Of_ 와 같은 규칙(선생님 결정 2026-12-21). */
+function courseOfK(k){
+  var co=courseOf(k&&k.label);
+  if(co==='ch2n'&&k&&(k.course==='ch2'||k.course==='ch2n')) return k.course;
+  return co;
 }
 /* 반 이름에서 수업 시간을 읽는다 — 서버 classHours_ 와 같은 규칙(«토 6시-9시» 의 «시» 도 읽는다).
    3시간 반은 12만, 그 밖은 16만(선생님 2026-10-25). 무엇으로 읽혔는지 배지로 보여 준다. */
@@ -236,7 +243,7 @@ var $=function(s){return document.querySelector(s);};
 
 /* 반 이름 옆 과목 배지. 이름 칸을 떠날 때 **이 배지만** 바꾼다(아래 focusout). */
 function badgeHTML(k){
-  var kind=kindOf(k), co=courseOf(k.label);
+  var kind=kindOf(k), co=courseOfK(k);
   /* 파이널 반은 DT 과목이 없는 것이 정상이다. 거기에 '과목 미인식' 을 띄우면
      고쳐야 할 것처럼 보인다 — 고칠 것이 없다. */
   return kind==='exam' ? '<span class="badge cbadge">파이널</span>'
@@ -264,6 +271,14 @@ function renderClasses(){
       +'<option value="dt"'+(kind==='dt'?' selected':'')+'>DT (주간 테스트)</option>'
       +'<option value="exam"'+(kind==='exam'?' selected':'')+'>파이널 (DT 안 봄)</option>'
       +'</select></label>';
+    /* 화학2 반은 과정을 고른다 — 이미 있던 반은 옛 과정, 새 반은 새 과정(2022 개정)이 기본이다. */
+    if(kind!=='exam'&&courseOf(k.label)==='ch2n'){
+      var c2=courseOfK(k);
+      h+='<label class="small muted">과정 <select class="knd crs" data-ci="'+ci+'" aria-label="이 화학2 반의 과정">'
+        +'<option value="ch2n"'+(c2==='ch2n'?' selected':'')+'>2022 개정 (새 교재)</option>'
+        +'<option value="ch2"'+(c2==='ch2'?' selected':'')+'>옛 과정</option>'
+        +'</select></label>';
+    }
     /* 파이널 반은 DT 회차가 없다. 칸을 남겨 두면 적어야 하는 줄 안다. */
     /* 손으로 정한 회차는 **정한 날부터 6일** 만 산다(그 뒤에는 자동). 날짜 없이 남은 옛 값은 이미 풀렸다.
        예전에는 날짜 없이 남아 다음 주에도 지난 회차로 미응시를 셌다(점검 dt-teacher-2). */
@@ -445,7 +460,9 @@ function normalize(arr){
             /* 손 지정은 6일만 산다. 풀린 옛 값은 따로 들고(oldRound) 저장 때는 보내지 않는다 — 다시 살아나지 않게. */
             round:liveRound(k)?Number(k.round):null, roundAt:liveRound(k)?String(k.roundAt):'',
             oldRound:(!liveRound(k)&&(k.round===0||k.round))?Number(k.round):null, oldRoundAt:liveRound(k)?'':String(k.roundAt||''),
-            pauseUntil:String(k.pauseUntil||'')};
+            pauseUntil:String(k.pauseUntil||''),
+            /* 과목은 화학2 반만 싣는다(옛 과정 · 새 과정을 가른다). 다른 반은 예전처럼 서버가 이름에서 읽는다. */
+            course:(courseOf(k.label)==='ch2n'&&(k.course==='ch2'||k.course==='ch2n'))?k.course:''};
   });
 }
 function banner(){
@@ -549,7 +566,7 @@ async function saveOnce(force, round){
   }
 }
 /* 견줄 때는 반 이름 · 갈래 · 학생(이름·학교) · 회차 · 쉬는 기간만 본다(서버가 붙이는 날짜·과목은 빼고). */
-function cmpKey(k){ return [k.label, k.kind, (k.students||[]).map(function(x){return stuName(x)+'/'+stuSchool(x);}), k.round, k.pauseUntil||'']; }
+function cmpKey(k){ return [k.label, k.kind, (k.students||[]).map(function(x){return stuName(x)+'/'+stuSchool(x);}), k.round, k.pauseUntil||'', k.kind==='exam'?'':courseOfK(k)]; }
 
 async function sendMail(again){
   setStat('<span class="spin"></span>메일 발송 중...');
@@ -580,6 +597,7 @@ cont.addEventListener('input',function(e){
 cont.addEventListener('change',function(e){
   var t=e.target;
   if(t.classList.contains('pau')){ state.classes[+t.getAttribute('data-ci')].pauseUntil=t.value; touch(); return; }
+  if(t.classList.contains('crs')){ state.classes[+t.getAttribute('data-ci')].course=t.value; touch(); renderClasses(); return; }
   if(!t.classList.contains('knd')) return;
   touch();
   var ci=+t.getAttribute('data-ci');
@@ -616,7 +634,7 @@ function addStudents(ci,text){
   touch(); renderClasses();
 }
 document.getElementById('addC').addEventListener('click',function(){
-  state.classes.push({label:'',kind:'dt',students:[],round:null,roundAt:'',pauseUntil:''}); touch(); renderClasses();
+  state.classes.push({label:'',kind:'dt',students:[],round:null,roundAt:'',pauseUntil:'',course:''}); touch(); renderClasses();
   var labs=cont.querySelectorAll('.lab'); if(labs.length) labs[labs.length-1].focus();
 });
 document.getElementById('save').addEventListener('click',save);

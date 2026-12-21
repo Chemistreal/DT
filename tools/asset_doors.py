@@ -52,6 +52,9 @@ KNOWN = {
     # 여기서 지웠다. 합본은 화학1·2 합본처럼 걸 화면이 없어 ZIP 으로 직접 건넨다.
     'volumes/chem1s_volume1_rounds1to5.pdf',
     'volumes/chem1s_volume2_rounds6to10.pdf',
+    # 화학2(2022 개정) 선수노트 합본(2026-12-21). 회차별 18권은 materials.json 에 걸린다. 합본은 ZIP 으로 건넨다.
+    'volumes/chem2n_volume1_rounds1to9.pdf',
+    'volumes/chem2n_volume2_rounds10to18.pdf',
 }
 
 

@@ -148,7 +148,7 @@
    "title": "결합 에너지 · 연소 엔탈피 · 연료",
    "trap": {
     "q": "결합 에너지로 셈한 CH₄ + Cl₂ → CH₃Cl + HCl의 ΔH는 +105 kJ이다.",
-    "a": "생기는 쪽에서 끊는 쪽을 뺀 값이다. 결합은 끊을 때 흡수하므로 **(413 + 242) − (328 + 432) = −105 kJ**이다.",
+    "a": "+105는 생기는 쪽에서 끊는 쪽을 거꾸로 뺀 값이다. 결합은 끊을 때 흡수하므로 **(413 + 242) − (328 + 432) = −105 kJ**이다.",
     "fix": "ΔH는 −105 kJ이다."
    },
    "truths": [
@@ -161,7 +161,7 @@
     "svg": "<svg viewBox='0 0 600 222' width='600' height='222'><line x1='60' y1='16' x2='60' y2='212' stroke='#222' stroke-width='1.2'/><text x='52' y='22' text-anchor='end' font-size='13' fill='#555'>H</text><line x1='80' y1='30' x2='340' y2='30' stroke='#222' stroke-width='2.4'/><line x1='80' y1='154.4' x2='250' y2='154.4' stroke='#222' stroke-width='2.4'/><line x1='190' y1='174.4' x2='340' y2='174.4' stroke='#222' stroke-width='2.4'/><text x='348' y='35' text-anchor='start' font-size='13' fill='#222'>CH₃(g) + H(g) + 2Cl(g)</text><text x='348' y='159.4' text-anchor='start' font-size='13' fill='#222'>CH₄(g) + Cl₂(g)</text><text x='348' y='192.4' text-anchor='start' font-size='13' fill='#222'>CH₃Cl(g) + HCl(g)</text><line x1='110' y1='151.4' x2='110' y2='39.4' stroke='#222' stroke-width='1.8'/><polygon points='110,33 114,41 106,41' fill='#222' stroke='none' stroke-width='1'/><text x='118' y='86.2' text-anchor='start' font-size='13' fill='#222'>끊기 +655</text><text x='118' y='104.2' text-anchor='start' font-size='12' fill='#555'>(413 + 242)</text><line x1='290' y1='33' x2='290' y2='165' stroke='#555' stroke-width='1.8'/><polygon points='290,171.4 286,163.4 294,163.4' fill='#555' stroke='none' stroke-width='1'/><text x='282' y='96.2' text-anchor='end' font-size='13' fill='#555'>만들기 −760</text><text x='282' y='114.2' text-anchor='end' font-size='12' fill='#555'>(328 + 432)</text><line x1='215' y1='156.4' x2='215' y2='166.6' stroke='#222' stroke-width='1.4'/><polygon points='215,171.4 212,165.4 218,165.4' fill='#222' stroke='none' stroke-width='1'/><text x='207' y='169.3' text-anchor='end' font-size='13' fill='#222' font-weight='bold'>−105</text></svg>",
     "cap": "CH₄ + Cl₂ → CH₃Cl + HCl · 달라지는 결합만 센다(단위 kJ, 같은 축척)"
    },
-   "deep": "같은 열을 얻을 때 CO₂를 가장 적게 내는 탄소 연료는 CO₂ 1몰당 열이 가장 큰 메테인(890 kJ)이고, 에탄올(684 kJ)은 가장 많이 낸다. 수소는 CO₂를 내지 않는다.",
+   "deep": "메테인·프로페인·뷰테인·에탄올 가운데 같은 열을 얻을 때 CO₂를 가장 적게 내는 것은 CO₂ 1몰당 열이 가장 큰 메테인(890 kJ), 가장 많이 내는 것은 에탄올(684 kJ)이다. 수소는 CO₂를 내지 않는다.",
    "next": "열만으로 반응의 방향이 정해지는지는 7회차에서 본다."
   }
  ]

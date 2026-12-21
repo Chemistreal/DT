@@ -5,11 +5,11 @@
   python3 courses/ch2n/build_rounds.py --check   # 설계표·재출제 원문·은행·재시를 대조
 
 원본(손으로 고치는 곳)
-  · courses/ch2n/rounds/round_ch2n_NN.json 의 신규·복습-새 칸 문장
-    (앱 연결 — 설계 7단계 — 전까지는 appdata 가 아니라 여기 둔다. appdata/round_*.json 은 ROUND_MIS 표·도전 은행이
-     모두 읽어 서버·화면이 바뀌기 때문이다. 7단계에서 ROUNDS_DIR 을 appdata 로 바꾼다.)
+  · appdata/round_ch2n_NN.json 의 신규·복습-새 칸 문장 (앱이 읽는 자리가 곧 원본이다 — 설계 7단계에서 옮겼다)
   · courses/ch2n/forms_bank_ch2n.json 의 확인 문장(n 이 없는 것)
 파생(--write 가 다시 만든다 — 손으로 고치지 않는다)
+  · report.html·index.html 의 ENGINE CH2N- 항목(가족 f · 선수 pre), report.html 의 PREREQ["ch2n"](단원 선수): design.json 에서
+  · appdata/forms_bank.json 의 CH2N- 항목: forms_bank_ch2n.json 을 글자 그대로 (앱은 이 한 파일만 읽는다)
   · 복습-재출제 칸: design.json blueprint 의 from_round 회 from_n 번 문장을 글자 그대로
   · 은행의 정시 문장(n 이 붙은 form): 회차 파일 문장 그대로
   · 재시 3판(retakeC): 칸마다 그 개념의 은행 문장 가운데 정시보다 쉽거나 같은 것(build_retakes)
@@ -32,7 +32,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 DT = os.path.dirname(os.path.dirname(HERE))
 STAGE = os.path.join(DT, 'tools', '_stage', 'ch2n')
-ROUNDS_DIR = os.path.join(HERE, 'rounds')
+ROUNDS_DIR = os.path.join(DT, 'appdata')
 BANK = os.path.join(HERE, 'forms_bank_ch2n.json')
 DEEP = os.path.join(HERE, 'deep_ch2n.json')
 READ_LIM = {'core': (40, 180), 'kill': (60, 220), 'oneline': (20, 110)}
@@ -76,8 +76,115 @@ def old_bank():
     return {k: v for k, v in load(APP_BANK).items() if k.startswith('CH2-')}
 
 
+
+def splice(cur, own):
+    """cur(다른 과목 항목이 섞인 표)의 PREFIX 항목을 own 으로 바꾼 표 — 제자리에서 바꾼다(처음 나온 자리에 통째로).
+    없으면 뒤에 붙인다. 다른 과목 항목은 순서·글자 그대로라 과목마다 따로 --write 해도 서로의 순서를 흔들지 않는다."""
+    out, put = {}, False
+    for k, v in cur.items():
+        if k.startswith(PREFIX):
+            if not put:
+                out.update(own)
+                put = True
+            continue
+        out[k] = v
+    if not put:
+        out.update(own)
+    return out
+
+def merged_app_bank(bank):
+    """앱 은행(appdata/forms_bank.json)에 새 화학2 은행을 넣은 모양 — 다른 과목 항목은 순서까지 그대로,
+    CH2N- 항목은 뒤에 은행 순서대로. 앱 은행은 indent=1 · 끝 줄바꿈 없음."""
+    return splice(load(APP_BANK), bank)
+
+
+def write_app_bank(bank):
+    merged = merged_app_bank(bank)          # 읽은 뒤에 연다 — 'w' 로 먼저 열면 읽을 것이 비어 있다
+    with open(APP_BANK, 'w', encoding='utf-8') as f:
+        json.dump(merged, f, ensure_ascii=False, indent=1)
+
+
+def app_bank_errs(bank):
+    app = load(APP_BANK)
+    got = {k: v for k, v in app.items() if k.startswith(PREFIX)}
+    if got == bank and list(got) == list(bank):
+        return []
+    diff = sorted(set(got) ^ set(bank)) or [k for k in bank if got.get(k) != bank[k]]
+    return ['appdata/forms_bank.json 의 CH2N- 항목이 forms_bank_ch2n.json 과 다름 (--write) — %s' % ', '.join(diff[:5])]
+
+
+# ───────── 화면 안 개념 그래프: report.html·index.html 의 ENGINE(개념 → 가족 f · 선수 pre),
+#           report.html 의 PREREQ['ch2n'](단원 → 선수 단원) — design.json 에서 만든다 (화학1 심화와 같은 틀) ─────────
+PAGES_ENGINE = (('report.html', None), ('index.html', (',', ':')))     # (파일, 그 줄의 json 구분자)
+
+
+def graph(dz):
+    order, unit = [], {}
+    for c in dz['concepts']:
+        unit[c['c']] = c['u']
+        if c['u'] not in order:
+            order.append(c['u'])
+    eng = {}
+    for c in dz['concepts']:
+        eng[c['c']] = {'f': c['f'], 'pre': list(c['pre'])} if c['pre'] else {'f': c['f']}
+    pq = {u: [] for u in order}
+    for c in dz['concepts']:
+        u = c['u']
+        for p in c['pre']:
+            v = unit[p]
+            # 앞 단원만 선수로 둔다 — 같은 회차 안에서 서로 걸린 것을 그대로 두면 고리가 생기고,
+            # 성적표의 unitDepth 는 고리를 만나면 끝나지 않는다.
+            if order.index(v) < order.index(u) and v not in pq[u]:
+                pq[u].append(v)
+    for u in pq:
+        pq[u].sort(key=order.index)
+    return eng, pq
+
+
+def _line(src, name):
+    m = re.search(r'^const %s=(\{.*\});$' % name, src, re.M)
+    if not m:
+        raise SystemExit('화면에서 const %s= 줄을 못 찾았다' % name)
+    return m
+
+
+def page_graph(dz):
+    """{파일: 새 글} — 다른 과목 항목은 순서·글자 그대로."""
+    eng, pq = graph(dz)
+    out = {}
+    for fn, sep in PAGES_ENGINE:
+        path = os.path.join(DT, fn)
+        src = open(path, encoding='utf-8').read()
+        m = _line(src, 'ENGINE')
+        cur = json.loads(m.group(1))
+        if json.dumps(cur, ensure_ascii=False, separators=sep) != m.group(1):
+            raise SystemExit('%s ENGINE 줄을 글자 그대로 다시 쓸 수 없다(구분자가 다르다)' % fn)
+        new = splice(cur, eng)
+        src = src[:m.start(1)] + json.dumps(new, ensure_ascii=False, separators=sep) + src[m.end(1):]
+        if fn == 'report.html':
+            m = _line(src, 'PREREQ')
+            cur = json.loads(m.group(1))
+            if json.dumps(cur, ensure_ascii=False) != m.group(1):
+                raise SystemExit('report.html PREREQ 줄을 글자 그대로 다시 쓸 수 없다')
+            cur[COURSE] = pq
+            src = src[:m.start(1)] + json.dumps(cur, ensure_ascii=False) + src[m.end(1):]
+        out[path] = src
+    return out
+
+
+def write_page_graph(dz):
+    for path, src in page_graph(dz).items():
+        if open(path, encoding='utf-8').read() != src:
+            open(path, 'w', encoding='utf-8').write(src)
+
+
+def page_graph_errs(dz):
+    return ['%s 의 ENGINE/PREREQ 화학2(2022) 항목이 design.json 과 다름 (--write)' % os.path.basename(p)
+            for p, src in page_graph(dz).items() if open(p, encoding='utf-8').read() != src]
+
+
 def title(r):
-    return '화학2 누적 OX %d회' % r
+    return '화학2(2022) 누적 OX %d회' % r
 
 
 def load_rounds():
@@ -252,6 +359,8 @@ def write_all(rounds, bank):
         dump(round_path(r), doc)
     if bank is not None:
         dump(BANK, bank)
+        write_app_bank(bank)
+    write_page_graph(design())
 
 
 # ───────── 검사 ─────────
@@ -325,6 +434,8 @@ def check():
         return errs + ['문장 은행 forms_bank_ch2n.json 없음']
     bank = load(BANK)
     ob = old_bank()
+    errs += app_bank_errs(bank)
+    errs += page_graph_errs(dz)
     if sorted(bank) != sorted(cm):
         errs.append('은행 개념 목록이 설계와 다름')
     by_n = {it['n']: it for r in rounds for it in rounds[r]['jeongsi']['items']}
