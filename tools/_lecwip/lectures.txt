@@ -126,3 +126,7 @@ lec-125-coordination-synthesis.html	배위 화학 종합
 lec-126-orbital-nodes.html	오비탈의 마디
 lec-127-matter-classification.html	물질의 분류와 기본 정의
 lec-128-chemistry-and-humanity.html	화학과 인류
+lec-129-voltaic-dry-cells.html	볼타 전지와 건전지
+lec-130-secondary-fuel-cells.html	이차 전지와 연료 전지
+lec-131-electrode-potential-nernst.html	표준 전극 전위와 농도
+lec-132-electrolytes-conductivity.html	전해질과 전기 전도도

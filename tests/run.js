@@ -3324,7 +3324,10 @@ async function assertNoOverflow(page, label) {
     const reps = {};
     Object.keys(CE.MIS_CANON).forEach(k => { (reps[CE.MIS_CANON[k]] = reps[CE.MIS_CANON[k]] || []).push(k); });
     const merged = Object.keys(reps).filter(r => reps[r].some(k => LECMAP[k]));
-    const rep = merged.find(r => !LECMAP[r]) || merged.find(r => LECMAP[r]);
+    /* 대표 이름이 단원 키(LECUNIT «ch1/엔탈피|결합 에너지»)로 따로 이어져 있으면 화면은 그 강의·절로 간다 — 그런 이름은 픽스처로 안 쓴다 */
+    const LECUNIT = JSON.parse(src.match(/\nconst LECUNIT=(\{[^\n]*\});\n/)[1]);
+    const ownUnit = r => Object.keys(LECUNIT).some(k => k.slice(k.indexOf('|') + 1) === r);
+    const rep = merged.find(r => !LECMAP[r] && !ownUnit(r)) || merged.find(r => LECMAP[r]);
     assert(rep, '원본 이름에 강의가 있는 대표 이름이 하나도 없다');
     const keys = reps[rep].filter(k => LECMAP[k]);
     const want = LECMAP[rep] || LECMAP[keys[0]];
@@ -4309,8 +4312,10 @@ async function assertNoOverflow(page, label) {
     /* 설계 8단계(2026-12-21) — 새 화학Ⅱ 개념은 «ch2n/단원|이름» 과목 키로만 강의에 잇는다(tools/lec_link.py SCOPED).
        개념 200여 개가 옛 화학Ⅱ 에서 왔고 이름이 같아, 이름 키(LECMAP)로 내려가면 옛 화학Ⅱ 강의·절로 샌다. 여기서 못 박는 것:
        · 화면의 강의 문마다 주소가 표의 그 개념 과목 키 강의·절이고 꼬리가 ?from=dt&c=ch2n&r=6 (#절 앞)
-       · 옛 화학Ⅱ 와 이름이 같은데 자리가 다른 개념(헤스 법칙: 옛 067 머리 · 새 067#s01 + 한 줄)은 과목대로 갈린다
-       · 개념 코드·단원으로도 같은 키 · 강의가 없는 개념(계의 종류)은 문을 안 단다 */
+       · 옛 화학Ⅱ 와 이름이 같은데 자리가 다른 개념(헤스 법칙: 옛 067 머리 · 새 067#s01)은 과목대로 갈린다
+       · 개념 코드·단원으로도 같은 키 · 표에 없는 개념은 문을 안 단다
+       (2026-12-21 강의 보강 뒤: 부분 적합 한 줄이 모두 걷히고 «강의 없음» 이던 계의 종류도 064#s01 로 이어졌다 —
+        한 줄이 남아 있으면 그 줄이 뜨는지, 없으면 안 뜨는지를 본다) */
     await test('ch2n · 성적표: 이름표 · 한 겹 더는 코드로(옛 화학Ⅱ 글 아님) · 강의 문은 새 과정 표로 · 도전 링크는 아직 없다', async page => {
       const rows = [row('ch2n', R6, 6, W6, '2026-12-20')];
       const A = CE.cumulative(rows)[K];
@@ -4327,7 +4332,8 @@ async function assertNoOverflow(page, label) {
           hess: lecFor('헤스 법칙', 'ch2n', ''), hessOld: lecFor('헤스 법칙', 'ch2', ''),
           hessCode: lecFor(codeOfName('헤스 법칙', 'ch2n'), 'ch2n', ''), hessUnit: lecFor('헤스 법칙', 'ch2n', 'Ⅲ-1'),
           hessNote: lecLinkHTML('헤스 법칙', 'ch2n', 'Ⅲ-1', 6),
-          none: lecFor('계의 종류', 'ch2n', ''), noneHtml: lecLinkHTML('계의 종류', 'ch2n', 'Ⅲ-2', 6),
+          sys: lecFor('계의 종류', 'ch2n', ''), sysHtml: lecLinkHTML('계의 종류', 'ch2n', 'Ⅲ-2', 6),
+          none: lecFor('표에 없는 개념 이름', 'ch2n', ''), noneHtml: lecLinkHTML('표에 없는 개념 이름', 'ch2n', 'Ⅲ-2', 6),
           chal: [].slice.call(document.querySelectorAll('a')).filter(a => /challenge\.html/.test(a.getAttribute('href') || '')).length,
           rx: card ? [].slice.call(card.querySelectorAll('.rx')).map(x => ({ nm: x.querySelector('.nm').textContent, ol: (x.querySelector('.ol') || {}).textContent || '' })) : null,
           prereq: !!(typeof PREREQ !== 'undefined' && PREREQ.ch2n), eng: typeof ENGINE !== 'undefined' && !!ENGINE['CH2N-001'] };
@@ -4348,8 +4354,12 @@ async function assertNoOverflow(page, label) {
       assert(kH === 'ch2n/Ⅲ-1|헤스 법칙' && r.hess === url(kH) + tail(kH) && /#s01$/.test(r.hess), '새 화학Ⅱ 「헤스 법칙」 이 새 과정 절로 안 간다: ' + r.hess);
       assert(r.hessOld === lec.base + lec.lectures[lec.map['헤스 법칙']].file, '옛 화학Ⅱ 「헤스 법칙」 이 바뀌었다: ' + r.hessOld);
       assert(r.hessCode === r.hess && r.hessUnit === r.hess, '개념 코드·단원으로 찾은 강의가 이름으로 찾은 것과 다르다: ' + r.hessCode + ' · ' + r.hessUnit);
-      assert(lec.note[kH] && r.hessNote.indexOf('§01 참고 · ' + lec.note[kH]) > 0, '부분 적합 한 줄이 새 과정 키로 안 뜬다: ' + r.hessNote);
-      assert(lec.unmapped['ch2n/Ⅲ-2|계의 종류'] && r.none === '' && r.noneHtml === '', '강의가 없는 새 화학Ⅱ 개념에 문이 섰다: ' + r.none);
+      if (lec.note[kH]) assert(r.hessNote.indexOf('§01 참고 · ' + lec.note[kH]) > 0, '부분 적합 한 줄이 새 과정 키로 안 뜬다: ' + r.hessNote);
+      else assert(r.hessNote.indexOf(r.hess.replace(/#.*/, '')) >= 0 && r.hessNote.indexOf('참고 · ') < 0, '한 줄이 걷혔는데 「참고」 줄이 떴다: ' + r.hessNote);
+      const kS = keyOf('계의 종류');
+      assert(kS && !lec.unmapped[kS] && r.sys === url(kS) + tail(kS) && r.sysHtml.indexOf(lec.lectures[lec.byUnit[kS]].file) >= 0,
+        '보강으로 이어진 「계의 종류」 가 표의 강의·절로 안 간다: ' + r.sys);
+      assert(r.none === '' && r.noneHtml === '', '표에 없는 새 화학Ⅱ 개념에 문이 섰다: ' + r.none);
       assert(r.chal === 0, 'ch2n 에 심화 도전 링크가 달렸다(도전 은행은 9단계) — ' + r.chal);
       assert(r.rx && r.rx.length >= 1, '통과했는데 「한 겹 더」 카드가 없다');
       const byName = {}; Object.keys(SRC).forEach(c => { byName[SRC[c].m] = c; });
