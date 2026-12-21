@@ -1330,6 +1330,12 @@ async function assertNoOverflow(page, label) {
     const src = fs.readFileSync(path.join(ROOT, 'report.html'), 'utf8');
     const one = JSON.parse(src.match(/const ONELINE=(\{[\s\S]*?\});\n/)[1]);
     const core = JSON.parse(src.match(/const CORE=(\{[\s\S]*?\});\n/)[1]);
+    /* 화면은 과목 코드 글(CH1S_NOTE · CH2N_NOTE)의 이름(m)으로도 ONELINE·CORE 를 채운다(CODE_BYNAME) —
+       심화반 이름이 대표 이름인 매핑(«Q=nΔH·용해 엔탈피» → «Q=−nΔH·용해 엔탈피», 2026-12-21 Q 부호 통일)도 그 길로 설명이 선다. */
+    ['CH1S_NOTE', 'CH2N_NOTE'].forEach(nm => {
+      const N = JSON.parse(src.match(new RegExp('const ' + nm + '=(\\{[\\s\\S]*?\\});\\n'))[1]);
+      Object.keys(N).forEach(c => { const v = N[c]; if (v && v.m) { if (v.o && one[v.m] == null) one[v.m] = v.o; if (v.c && core[v.m] == null) core[v.m] = v.c; } });
+    });
     const noHelp = Object.keys(E.MIS_CANON).map(k => E.MIS_CANON[k])
       .filter(t => !one[t] || !core[t]);
     assert(noHelp.length === 0, '대표 이름에 설명이 없다: ' + noHelp.slice(0, 4).join(' / '));
@@ -4196,7 +4202,7 @@ async function assertNoOverflow(page, label) {
      화학Ⅱ 2022 개정(ch2n) — 2026-12-21 앱에 과목을 넣었다(설계 7단계). 회차 파일 appdata/round_ch2n_NN.json ·
      문장 은행 appdata/forms_bank.json 의 CH2N- 항목(원본 courses/ch2n/forms_bank_ch2n.json).
      옛 화학Ⅱ(ch2) 이름을 그대로 쓴 개념이 많다 — 글은 개념 코드로 찾아야 옛 과정 글이 안 뜬다.
-     개념 강의(8단계)·심화 도전(9단계)은 아직이라 문을 안 단다.
+     개념 강의는 8단계(2026-12-21), 심화 도전은 9단계(2026-12-21)에 켰다.
      ══════════════════════════════════════════════════════════════ */
   {
     const CE = require(path.join(ROOT, 'chemengine.js'));
@@ -4316,7 +4322,7 @@ async function assertNoOverflow(page, label) {
        · 개념 코드·단원으로도 같은 키 · 표에 없는 개념은 문을 안 단다
        (2026-12-21 강의 보강 뒤: 부분 적합 한 줄이 모두 걷히고 «강의 없음» 이던 계의 종류도 064#s01 로 이어졌다 —
         한 줄이 남아 있으면 그 줄이 뜨는지, 없으면 안 뜨는지를 본다) */
-    await test('ch2n · 성적표: 이름표 · 한 겹 더는 코드로(옛 화학Ⅱ 글 아님) · 강의 문은 새 과정 표로 · 도전 링크는 아직 없다', async page => {
+    await test('ch2n · 성적표: 이름표 · 한 겹 더는 코드로(옛 화학Ⅱ 글 아님) · 강의 문은 새 과정 표로 · 도전 링크 하나(course=ch2n)', async page => {
       const rows = [row('ch2n', R6, 6, W6, '2026-12-20')];
       const A = CE.cumulative(rows)[K];
       await page.route('**/macros/s/**', route => route.fulfill({ status: 200, contentType: 'application/json',
@@ -4335,6 +4341,7 @@ async function assertNoOverflow(page, label) {
           sys: lecFor('계의 종류', 'ch2n', ''), sysHtml: lecLinkHTML('계의 종류', 'ch2n', 'Ⅲ-2', 6),
           none: lecFor('표에 없는 개념 이름', 'ch2n', ''), noneHtml: lecLinkHTML('표에 없는 개념 이름', 'ch2n', 'Ⅲ-2', 6),
           chal: [].slice.call(document.querySelectorAll('a')).filter(a => /challenge\.html/.test(a.getAttribute('href') || '')).length,
+          chalHref: ([].slice.call(document.querySelectorAll('a')).filter(a => /challenge\.html/.test(a.getAttribute('href') || ''))[0] || { getAttribute: () => '' }).getAttribute('href'),
           rx: card ? [].slice.call(card.querySelectorAll('.rx')).map(x => ({ nm: x.querySelector('.nm').textContent, ol: (x.querySelector('.ol') || {}).textContent || '' })) : null,
           prereq: !!(typeof PREREQ !== 'undefined' && PREREQ.ch2n), eng: typeof ENGINE !== 'undefined' && !!ENGINE['CH2N-001'] };
       });
@@ -4360,7 +4367,7 @@ async function assertNoOverflow(page, label) {
       assert(kS && !lec.unmapped[kS] && r.sys === url(kS) + tail(kS) && r.sysHtml.indexOf(lec.lectures[lec.byUnit[kS]].file) >= 0,
         '보강으로 이어진 「계의 종류」 가 표의 강의·절로 안 간다: ' + r.sys);
       assert(r.none === '' && r.noneHtml === '', '표에 없는 새 화학Ⅱ 개념에 문이 섰다: ' + r.none);
-      assert(r.chal === 0, 'ch2n 에 심화 도전 링크가 달렸다(도전 은행은 9단계) — ' + r.chal);
+      assert(r.chal === 1 && /^challenge\.html\?course=ch2n&round=6(&|$)/.test(r.chalHref), 'ch2n 심화 도전 링크가 하나(course=ch2n&round=6)가 아니다 — ' + r.chal + ' ' + r.chalHref);
       assert(r.rx && r.rx.length >= 1, '통과했는데 「한 겹 더」 카드가 없다');
       const byName = {}; Object.keys(SRC).forEach(c => { byName[SRC[c].m] = c; });
       r.rx.forEach(x => {
@@ -4373,6 +4380,114 @@ async function assertNoOverflow(page, label) {
       assert(r.prereq && r.eng, '선수 단원(PREREQ.ch2n)·개념 그래프(ENGINE CH2N-)가 없다');
       await assertNoOverflow(page, 'report-ch2n');
     });
+
+    /* 설계 9단계(2026-12-21) — 심화 도전을 ch2n 에서 켰다(화학Ⅰ 심화 9단계와 같은 «반반»).
+       · 엮기 원본 courses/ch2n/challenge_link_ch2n.json(359 · 개념마다 하나)이 앱 연결 파일의 CH2N- 항목과 같고 맨 뒤에 모였다
+       · 성적표 도전 링크를 따라가 40판: 12문항 · 약한 개념 6 · 엮기 6 · 모두 CH2N- · 다른 과목 문장 0 ·
+         약한·채움 문장은 그 개념의 정시 lvl3 이나 은행 lvl3(n·from 없음) · 6회까지 배운 개념 · 엮기는 first_round ≤ 6
+       · 기록 POST 가 course ch2n · round 6 · 개념 id 모두 CH2N- · 1회 범위는 1회 개념만
+       · 채점 앱 통과 화면에도 challenge.html?course=ch2n&round=N 단추 */
+    await test('ch2n · 심화 도전: 성적표 링크 → 약한 개념 lvl3 + 엮기 반반 · 6회까지 · 다른 과목 문장 0 · 기록 course ch2n', async page => {
+      const LK = JSON.parse(fs.readFileSync(path.join(ROOT, 'courses', 'ch2n', 'challenge_link_ch2n.json'), 'utf8'));
+      const APPLK = JSON.parse(fs.readFileSync(path.join(ROOT, 'appdata', 'challenge_link.json'), 'utf8'));
+      const own = APPLK.filter(e => /^CH2N-/.test(e.c));
+      assert(LK.length === 359 && JSON.stringify(own) === JSON.stringify(LK) && JSON.stringify(APPLK.slice(-359)) === JSON.stringify(LK),
+        '앱 연결 파일의 CH2N- 항목이 원본(359)과 다르거나 맨 뒤에 없다');
+      assert(new Set(LK.map(e => e.c)).size === 359, '엮기 문장이 개념마다 하나가 아니다');
+      const first = {}, lvl3 = {};
+      for (let n = 1; n <= 18; n++) RD(n).jeongsi.items.forEach(it => {
+        if (!(first[it.c] <= n)) first[it.c] = n;
+        if (it.lvl === 3) (lvl3[it.c] = lvl3[it.c] || {})[it.s] = 1;
+      });
+      Object.keys(SRC).forEach(c => SRC[c].forms.forEach(f => { if (f.lvl === 3 && !('n' in f) && !('from' in f)) (lvl3[c] = lvl3[c] || {})[f.s] = 1; }));
+      const linkOk = {}; LK.forEach(e => { linkOk[e.s] = e; });
+      /* 1) 성적표 도전 링크 — 6회 오답 8개(헤스 법칙 · 생성 엔탈피 · 결합 에너지로 ΔH · 간이 열량계 · 라울 법칙 ·
+            ΔT = K·m · 보일 법칙 · 물의 높은 녹는점). 모두 lvl3 문장이 있는 개념이다. */
+      const WC = [50, 52, 56, 47, 21, 22, 3, 12];
+      const rows = [row('ch2n', R6, 6, WC, '2026-12-20')];
+      const A = CE.cumulative(rows)[K];
+      await page.route('**/macros/s/**', route => route.fulfill({ status: 200, contentType: 'application/json',
+        body: JSON.stringify({ ok: true, student: 'x', rows, excluded: [], cumulative: A, rank: null, cohort: null }) }));
+      await page.goto(BASE + 'report.html?student=x');
+      await page.waitForSelector('.ladder', { timeout: 20000 });
+      await page.waitForTimeout(500);
+      const href = await page.evaluate(() => {
+        const card = [].slice.call(document.querySelectorAll('.card')).filter(e => /한 겹 더/.test((e.querySelector('h2') || {}).textContent || ''))[0];
+        const a = card && card.querySelector('a.cbtn'); return a ? a.getAttribute('href') : null;
+      });
+      assert(href, 'ch2n 성적표에 심화 도전 링크가 없다');
+      const u = new URL(href, BASE);
+      assert(u.searchParams.get('course') === 'ch2n' && u.searchParams.get('round') === '6' && u.searchParams.get('stu') === 'x', '도전 링크가 과목·회차·학생을 안 넘긴다: ' + href);
+      const mis = (u.searchParams.get('mis') || '').split('|').filter(Boolean);
+      assert(mis.length >= 6, '&mis= 에 이번 회차 오답 개념이 모자란다: ' + mis.join('|'));
+      /* 2) 그 링크로 도전 화면 — 기록 POST 를 받는다 */
+      const posts = [];
+      await page.unroute('**/macros/s/**');
+      await page.route('**/macros/s/**', route => {
+        const req = route.request();
+        if (req.method() === 'POST') posts.push(JSON.parse(req.postData() || '{}'));
+        return route.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' });
+      });
+      await page.goto(BASE + 'challenge.html' + u.search); await page.waitForTimeout(400);
+      const pre = await page.evaluate(names => ({ h1: document.querySelector('h1').textContent, start: !!document.querySelector('button.btn'),
+        bank: (CHALLENGE_BANK.CH2N || []).length, hit: names.map(m => CHALLENGE_MIS[misKey(m)] || []) }), mis);
+      assert(pre.start && !/준비 중/.test(pre.h1) && pre.bank > 0, '«준비 중» 이거나 시작 단추가 없다: ' + pre.h1);
+      const weakSet = {}; pre.hit.forEach(l => l.forEach(c => { if (/^CH2N-/.test(c) && first[c] <= 6 && lvl3[c]) weakSet[c] = 1; }));
+      assert([].concat.apply([], pre.hit).some(c => !/^CH2N-/.test(c)), '검사 전제: 넘겨받은 이름 가운데 다른 과목 개념에도 걸리는 것이 있어야 샌 것을 잰다');
+      const wantWeak = Math.min(6, Object.keys(weakSet).length);
+      assert(wantWeak === 6, '검사 전제: 약한 개념이 은행에 6개 이상 있어야 한다 ' + JSON.stringify(Object.keys(weakSet)));
+      const runs = await page.evaluate(() => {
+        const out = [];
+        for (let t = 0; t < 40; t++) { start(); out.push(S.qs.map(q => ({ c: q.c, c2: q.c2 || null, s: q.s, a: q.a, kind: q.kind }))); }
+        return out;
+      });
+      const other = await page.evaluate(() => {
+        const o = {};
+        ['CH1', 'CH1S', 'CH2', 'GC'].forEach(p => (CHALLENGE_BANK[p] || []).forEach(c => c.forms.forEach(f => { o[f.s] = 1; })));
+        CHALLENGE_LINK.forEach(e => { if (!/^CH2N-/.test(e.c)) o[e.s] = 1; });
+        return o;
+      });
+      runs.forEach(qs => {
+        const k = x => qs.filter(q => q.kind === x).length;
+        assert(qs.length === 12, '12문항이 아니다: ' + qs.length);
+        assert(k('weak') === wantWeak && k('link') === 6, '약한 개념 ' + wantWeak + ' · 엮기 6 이 아니다: ' + k('weak') + ' · ' + k('link'));
+        qs.forEach(q => {
+          assert(/^CH2N-\d{3}$/.test(q.c) && (!q.c2 || /^CH2N-\d{3}$/.test(q.c2)), '새 화학Ⅱ 밖 개념: ' + q.c + ' ' + q.c2);
+          assert(!other[q.s], '다른 과목 문장이 섞였다: ' + q.s);
+          if (q.kind === 'link') {
+            const e = linkOk[q.s];
+            assert(e && e.c === q.c && e.c2 === q.c2 && e.a === q.a && e.first_round <= 6 && first[q.c] <= 6 && first[q.c2] <= 6, '엮기 문장이 원본과 다르거나 6회 뒤 것이다: ' + q.s);
+          } else {
+            assert(first[q.c] <= 6, '6회까지 안 배운 개념: ' + q.c + ' (' + first[q.c] + '회)');
+            assert(lvl3[q.c] && lvl3[q.c][q.s], q.c + ' 의 정시 lvl3·은행 lvl3 문장이 아니다: ' + q.s);
+            if (q.kind === 'weak') assert(weakSet[q.c], '넘겨받지 않은 개념을 약한 개념이라 셌다: ' + q.c);
+          }
+        });
+      });
+      /* 3) 다 풀면 기록은 course ch2n */
+      await page.evaluate(() => { start(); S.ans = S.qs.map((q, i) => i % 3 === 0 ? (q.a === 'O' ? 'X' : 'O') : q.a); submit(); });
+      await page.waitForFunction(() => /저장됨/.test((document.getElementById('savest') || {}).textContent || ''), null, { timeout: 5000 });
+      assert(posts.length === 1, '기록을 한 번 보내야 한다: ' + posts.length);
+      const p = posts[0];
+      assert(p.kind === 'challenge' && p.course === 'ch2n' && p.round === 6 && p.stu === 'x' && p.n === 12 && p.linkN === 6 && p.weakN === wantWeak, '보낸 꼴이 틀리다: ' + JSON.stringify(p));
+      assert(p.concepts.length === 12 && p.concepts.every(c => /^CH2N-\d{3}(\+CH2N-\d{3})?$/.test(c)), '기록한 개념 id 가 새 화학Ⅱ 것이 아니다: ' + p.concepts.join(','));
+      await assertNoOverflow(page, 'challenge-ch2n');
+      /* 4) 1회 범위는 1회 개념만 */
+      await page.goto(BASE + 'challenge.html?course=ch2n&round=1'); await page.waitForTimeout(300);
+      const r1 = await page.evaluate(() => { const o = []; for (let t = 0; t < 20; t++) { start(); o.push(S.qs.map(q => ({ c: q.c, c2: q.c2 || null, kind: q.kind }))); } return o; });
+      r1.forEach(qs => qs.forEach(q => assert(first[q.c] === 1 && (!q.c2 || first[q.c2] === 1), '1회 범위 밖: ' + q.c + ' ' + q.c2)));
+    });
+
+    await test('ch2n · 채점 앱 통과 화면에 심화 도전 단추 (course=ch2n&round=N)', async page => {
+      await page.goto(BASE + 'index.html?test=1'); await page.waitForTimeout(900);
+      await page.evaluate(() => { courseTab = 'ch2n'; render(); });
+      await page.click('.rchip');
+      await page.waitForFunction(() => typeof S !== 'undefined' && S.round && S.round.course === 'ch2n' && S.round.jeongsi, null, { timeout: 8000 });
+      const h = await page.evaluate(() => { S.name = '가상갑'; S.attempts = [{ attempt: '정시', score: 95, pass: true }]; S.view = 'done'; render();
+        const a = document.querySelector('a.challengebtn'); return a ? a.getAttribute('href') : null; });
+      const rd = await page.evaluate(() => S.round.round);
+      assert(h === 'challenge.html?course=ch2n&round=' + rd, '통과 화면 도전 단추가 없거나 주소가 다르다: ' + h);
+    }, { adminGate: true });
 
     await test('ch2n · 명단: 화학2 반은 과정을 고른다 — 있던 반은 옛 과정 · 새 반은 2022 개정', async page => {
       const saved = [];
@@ -4717,7 +4832,7 @@ async function assertNoOverflow(page, label) {
       /* 5) 과목 단추 */
       await page.goto(BASE + 'challenge.html'); await page.waitForTimeout(400);
       const picks = await page.$$eval('.rpick', bs => bs.map(b => b.textContent));
-      assert(picks.join(',') === '화학Ⅰ,화학Ⅰ 심화,화학Ⅱ,일반화학', '과목 단추: ' + picks.join(','));
+      assert(picks.join(',') === '화학Ⅰ,화학Ⅰ 심화,화학Ⅱ,화학Ⅱ(2022),일반화학', '과목 단추: ' + picks.join(','));
       /* 6) 엮기가 아직 없는 회차(1회)도 배운 개념만 — 1회 엮기 문장 42개 가운데서 */
       await page.goto(BASE + 'challenge.html?course=ch1s&round=1'); await page.waitForTimeout(300);
       const r1 = await page.evaluate(() => { const o = []; for (let t = 0; t < 20; t++) { start(); o.push(S.qs.map(q => ({ c: q.c, c2: q.c2 || null, kind: q.kind }))); } return o; });

@@ -13,6 +13,8 @@
   · 복습-재출제 칸: design.json blueprint 의 from_round 회 from_n 번 문장을 글자 그대로
   · 은행의 정시 문장(n 이 붙은 form): 회차 파일 문장 그대로
   · 재시 3판(retakeC): 칸마다 그 개념의 은행 문장 가운데 정시보다 쉽거나 같은 것(build_retakes)
+  · appdata/challenge_link.json 의 CH2N- 항목: challenge_link_ch2n.json(심화 도전 «두 개념 엮기», 설계 9단계)을
+    글자 그대로 맨 뒤에 (다른 과목 항목은 순서·글자 그대로 앞에 · 앱 파일 꼴 indent=1 · 끝 줄바꿈 없음)
 
 은행 form 의 꼬리표: n = 이 문장이 나온 정시 칸("3-16") · from = 옛 화학2(ch2) 은행에서 글자 그대로 가져온 원래 코드.
 옛 문장을 글자 그대로 두는 까닭: 옛 화학2를 들은 학생의 «이미 본 문장» 기록이 그대로 맞물린다.
@@ -37,6 +39,9 @@ BANK = os.path.join(HERE, 'forms_bank_ch2n.json')
 DEEP = os.path.join(HERE, 'deep_ch2n.json')
 READ_LIM = {'core': (40, 180), 'kill': (60, 220), 'oneline': (20, 110)}
 APP_BANK = os.path.join(DT, 'appdata', 'forms_bank.json')
+CHALLENGE = os.path.join(HERE, 'challenge_link_ch2n.json')
+APP_CHALLENGE = os.path.join(DT, 'appdata', 'challenge_link.json')
+CKEYS = {'c', 'c2', 'a', 's', 'f', 'w', 'first_round'}
 COURSE = 'ch2n'
 PREFIX = 'CH2N-'
 NROUNDS = 18
@@ -354,12 +359,81 @@ def build_retakes(dz, rounds, bank):
         rounds[r]['retakeC'] = versions
 
 
+# ───────── 심화 도전 «두 개념 엮기»: challenge_link_ch2n.json → appdata/challenge_link.json ─────────
+def is_own(e):
+    return isinstance(e, dict) and str(e.get('c', '')).startswith(PREFIX)
+
+
+def merged_app_challenge(link):
+    """앱의 연결 파일에 엮기 문장을 넣은 모양 — 다른 과목 항목은 순서·글자 그대로 앞에, CH2N- 는 맨 뒤에."""
+    app = load(APP_CHALLENGE) if os.path.exists(APP_CHALLENGE) else []
+    return [e for e in app if not is_own(e)] + list(link)
+
+
+def write_app_challenge(link):
+    merged = merged_app_challenge(link)     # 읽은 뒤에 연다
+    with open(APP_CHALLENGE, 'w', encoding='utf-8') as f:
+        json.dump(merged, f, ensure_ascii=False, indent=1)
+
+
+def challenge_errs(dz, rounds, bank):
+    """엮기 문장의 꼴·회차 검사(내용의 옳고 그름은 사람이 본다)와 앱 파일이 원본과 같은지."""
+    if not os.path.exists(CHALLENGE):
+        return ['challenge_link_ch2n.json 없음']
+    link = load(CHALLENGE)
+    cm = {c['c']: c for c in dz['concepts']}
+    errs, seen, mine = [], {}, collections.Counter()
+    old = set()
+    for r in rounds:
+        old |= {norm(it['s']) for it in rounds[r]['jeongsi']['items']}
+        for v in rounds[r].get('retakeC', []):
+            old |= {norm(it['s']) for it in v['items']}
+    for e in (bank or {}).values():
+        old |= {norm(fm['s']) for fm in e['forms']}
+    for e in load(APP_BANK).values():
+        old |= {norm(fm['s']) for fm in e.get('forms', [])}
+    for i, x in enumerate(link):
+        tag = '엮기 #%d (%s)' % (i, x.get('c') if isinstance(x, dict) else '?')
+        if not isinstance(x, dict) or set(x) != CKEYS:
+            errs.append(tag + ' 키가 c·c2·a·s·f·w·first_round 가 아님')
+            continue
+        c, c2 = x['c'], x['c2']
+        if c not in cm or c2 not in cm or c == c2:
+            errs.append('%s c·c2 가 서로 다른 화학2(2022) 개념이 아님 (%s, %s)' % (tag, c, c2))
+            continue
+        mine[c] += 1
+        want = max(cm[c]['first_round'], cm[c2]['first_round'])
+        if x['first_round'] != want:
+            errs.append('%s first_round %r ≠ 두 개념을 다 배운 회차 %d' % (tag, x['first_round'], want))
+        if x['a'] not in ('O', 'X'):
+            errs.append(tag + ' 정답이 O/X 가 아님')
+            continue
+        errs += form_errs(tag, x)
+        k = norm(x['s'])
+        if k in seen:
+            errs.append('%s 문장이 %s 와 같음' % (tag, seen[k]))
+        seen[k] = tag
+        if k in old:
+            errs.append(tag + ' 회차·재시·은행 문장과 같음')
+    if sorted(mine) != sorted(cm) or set(mine.values()) != {1}:
+        errs.append('엮기 문장이 개념마다 하나가 아님 (빠진 것 %d · 겹친 것 %d)'
+                    % (len(set(cm) - set(mine)), sum(1 for v in mine.values() if v > 1)))
+    app = load(APP_CHALLENGE) if os.path.exists(APP_CHALLENGE) else []
+    if [e for e in app if is_own(e)] != link:
+        errs.append('appdata/challenge_link.json 의 CH2N- 항목이 challenge_link_ch2n.json 과 다름 (--write)')
+    elif [e for e in app if not is_own(e)] + link != app:
+        errs.append('appdata/challenge_link.json 에서 CH2N- 항목이 맨 뒤에 모여 있지 않음 (--write)')
+    return errs
+
+
 def write_all(rounds, bank):
     for r, doc in rounds.items():
         dump(round_path(r), doc)
     if bank is not None:
         dump(BANK, bank)
         write_app_bank(bank)
+    if os.path.exists(CHALLENGE):
+        write_app_challenge(load(CHALLENGE))
     write_page_graph(design())
 
 
@@ -436,6 +510,7 @@ def check():
     ob = old_bank()
     errs += app_bank_errs(bank)
     errs += page_graph_errs(dz)
+    errs += challenge_errs(dz, rounds, bank)
     if sorted(bank) != sorted(cm):
         errs.append('은행 개념 목록이 설계와 다름')
     by_n = {it['n']: it for r in rounds for it in rounds[r]['jeongsi']['items']}
@@ -544,7 +619,7 @@ def main():
         print('✗', e)
     if errs:
         sys.exit('%d건 어긋남' % len(errs))
-    print('화학2(2022) 회차 파일 %d개 · 은행 · 재시 OK' % NROUNDS)
+    print('화학2(2022) 회차 파일 %d개 · 은행 · 재시 · 엮기 문장 OK' % NROUNDS)
 
 
 if __name__ == '__main__':

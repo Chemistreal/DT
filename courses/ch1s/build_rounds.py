@@ -13,7 +13,7 @@
 파생(--write 가 다시 만든다 — 손으로 고치지 않는다)
   · report.html·index.html 의 ENGINE CH1S- 항목(가족 f · 선수 pre), report.html 의 PREREQ["ch1s"](단원 선수): design.json 에서
   · appdata/forms_bank.json 의 CH1S- 항목: forms_bank_ch1s.json 을 글자 그대로 (앱은 이 한 파일만 읽는다)
-  · appdata/challenge_link.json 의 CH1S- 항목: challenge_link_ch1s.json 을 글자 그대로, 다른 과목 항목 뒤에
+  · appdata/challenge_link.json 의 CH1S- 항목: challenge_link_ch1s.json 을 글자 그대로, 다른 과목 항목 뒤에(화학2(2022) CH2N- 항목보다는 앞)
     (다른 과목 항목은 순서·글자 그대로). 그다음 tools/challenge_bank.py --write 가 challenge.html 에 싣는다.
   · 복습-재출제 칸: design.json blueprint 의 from_round 회 from_n 번 문장을 글자 그대로
   · 은행의 정시 문장(n 이 붙은 form): 회차 파일 문장 그대로
@@ -120,7 +120,15 @@ def merged_app_challenge(link):
     """앱의 연결 파일에 심화 엮기 문장을 넣은 모양 — 다른 과목 항목은 순서·글자 그대로 앞에, CH1S- 는 뒤에.
     앱 파일은 indent=1 · 끝 줄바꿈 없음(원래 꼴 그대로)."""
     app = load(APP_CHALLENGE) if os.path.exists(APP_CHALLENGE) else []
-    return [e for e in app if not is_own(e)] + list(link)
+    head, tail = split_others(app)
+    return head + list(link) + tail
+
+
+def split_others(app):
+    """심화 아닌 항목을 (앞, 뒤) 로 — 화학2(2022) CH2N- 항목은 늘 맨 뒤(courses/ch2n/build_rounds.py 가 붙인다)."""
+    rest = [e for e in app if not is_own(e)]
+    late = [e for e in rest if str(e.get('c', '')).startswith('CH2N-')]
+    return [e for e in rest if e not in late], late
 
 
 def write_app_challenge(link):
@@ -168,8 +176,8 @@ def challenge_errs(dz, rounds):
     app = load(APP_CHALLENGE) if os.path.exists(APP_CHALLENGE) else []
     if [e for e in app if is_own(e)] != link:
         errs.append('appdata/challenge_link.json 의 CH1S- 항목이 challenge_link_ch1s.json 과 다름 (--write)')
-    elif [e for e in app if not is_own(e)] + link != app:
-        errs.append('appdata/challenge_link.json 에서 CH1S- 항목이 맨 뒤에 모여 있지 않음 (--write)')
+    elif split_others(app)[0] + link + split_others(app)[1] != app:
+        errs.append('appdata/challenge_link.json 에서 CH1S- 항목이 한데(CH2N- 앞, 다른 과목 뒤) 모여 있지 않음 (--write)')
     return errs
 
 
