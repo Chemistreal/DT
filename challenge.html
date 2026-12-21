@@ -142,11 +142,11 @@ function loadLec(){
     .then(function(d){ if(!d||!d.map||!d.lectures) return; LEC=d; if(S.view==='result') render(); })
     .catch(function(){});
 }
-/* 과목 안에서만 찾는 과목(화학Ⅰ 심화 ch1s · tools/lec_link.py SCOPED · 성적표 lecScopedKey 와 같은 규칙):
+/* 과목 안에서만 찾는 과목(화학Ⅰ 심화 ch1s · 화학Ⅱ 2022 ch2n · tools/lec_link.py SCOPED · 성적표 lecScopedKey 와 같은 규칙):
    표의 byUnit 에서 «ch1s/단원|이름» 키만 본다. 이 화면은 단원을 모르니 이름이 같은 그 과목 키 —
    심화반 안에서 이름은 하나씩이다. 심화 개념 18개가 화학Ⅰ 과 이름이 같아 map(이름 키)으로 가면
    화학Ⅰ 강의·절로 샌다(「분자량·화학식량」 심화 036#s03 · 화학Ⅰ 036#s02). 키가 없으면 문을 안 단다. */
-var LEC_SCOPED={ch1s:1};
+var LEC_SCOPED={ch1s:1, ch2n:1};
 function lecKey(mis, course){
   if(!LEC_SCOPED[course]) return mis;
   var pre=course+'/', tail='|'+mis, bu=LEC.byUnit||{};
@@ -168,7 +168,7 @@ function lecFor(mis){
 function lecDtHref(h, course, round){
   var i=h.indexOf('#'), a=i<0?h:h.slice(0,i), t=i<0?'':h.slice(i), r=Number(round);
   var q='from=dt';
-  if(/^(ch1|ch1s|ch2|gc)$/.test(course||'') && r>=1 && r<=99 && Math.floor(r)===r) q+='&c='+course+'&r='+r;
+  if(/^(ch1|ch1s|ch2|ch2n|gc)$/.test(course||'') && r>=1 && r<=99 && Math.floor(r)===r) q+='&c='+course+'&r='+r;
   return a+(a.indexOf('?')<0?'?':'&')+q+t;
 }
 function chipHTML(m){

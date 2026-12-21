@@ -4306,7 +4306,12 @@ async function assertNoOverflow(page, label) {
     /* 6회: 헤스 법칙(50·51) · 결합 에너지(55)는 옛 화학Ⅱ DEEP(이름 키)에도 같은 이름이 있다. */
     const W6 = [50, 51, 55, 3, 12];
 
-    await test('ch2n · 성적표: 이름표 · 한 겹 더는 코드로(옛 화학Ⅱ 글 아님) · 강의 문·도전 링크는 아직 없다', async page => {
+    /* 설계 8단계(2026-12-21) — 새 화학Ⅱ 개념은 «ch2n/단원|이름» 과목 키로만 강의에 잇는다(tools/lec_link.py SCOPED).
+       개념 200여 개가 옛 화학Ⅱ 에서 왔고 이름이 같아, 이름 키(LECMAP)로 내려가면 옛 화학Ⅱ 강의·절로 샌다. 여기서 못 박는 것:
+       · 화면의 강의 문마다 주소가 표의 그 개념 과목 키 강의·절이고 꼬리가 ?from=dt&c=ch2n&r=6 (#절 앞)
+       · 옛 화학Ⅱ 와 이름이 같은데 자리가 다른 개념(헤스 법칙: 옛 067 머리 · 새 067#s01 + 한 줄)은 과목대로 갈린다
+       · 개념 코드·단원으로도 같은 키 · 강의가 없는 개념(계의 종류)은 문을 안 단다 */
+    await test('ch2n · 성적표: 이름표 · 한 겹 더는 코드로(옛 화학Ⅱ 글 아님) · 강의 문은 새 과정 표로 · 도전 링크는 아직 없다', async page => {
       const rows = [row('ch2n', R6, 6, W6, '2026-12-20')];
       const A = CE.cumulative(rows)[K];
       await page.route('**/macros/s/**', route => route.fulfill({ status: 200, contentType: 'application/json',
@@ -4317,12 +4322,34 @@ async function assertNoOverflow(page, label) {
       const r = await page.evaluate(() => {
         const card = [].slice.call(document.querySelectorAll('.card')).filter(e => /한 겹 더/.test((e.querySelector('h2') || {}).textContent || ''))[0];
         return { text: document.body.innerText, lec: document.querySelectorAll('a.leclink').length,
+          links: [].slice.call(document.querySelectorAll('.rx')).filter(x => x.querySelector('a.leclink'))
+            .map(x => ({ nm: x.querySelector('.nm').textContent, href: x.querySelector('a.leclink').getAttribute('href') })),
+          hess: lecFor('헤스 법칙', 'ch2n', ''), hessOld: lecFor('헤스 법칙', 'ch2', ''),
+          hessCode: lecFor(codeOfName('헤스 법칙', 'ch2n'), 'ch2n', ''), hessUnit: lecFor('헤스 법칙', 'ch2n', 'Ⅲ-1'),
+          hessNote: lecLinkHTML('헤스 법칙', 'ch2n', 'Ⅲ-1', 6),
+          none: lecFor('계의 종류', 'ch2n', ''), noneHtml: lecLinkHTML('계의 종류', 'ch2n', 'Ⅲ-2', 6),
           chal: [].slice.call(document.querySelectorAll('a')).filter(a => /challenge\.html/.test(a.getAttribute('href') || '')).length,
           rx: card ? [].slice.call(card.querySelectorAll('.rx')).map(x => ({ nm: x.querySelector('.nm').textContent, ol: (x.querySelector('.ol') || {}).textContent || '' })) : null,
           prereq: !!(typeof PREREQ !== 'undefined' && PREREQ.ch2n), eng: typeof ENGINE !== 'undefined' && !!ENGINE['CH2N-001'] };
       });
       assert(/화학Ⅱ\(2022\)/.test(r.text), '과목 이름표에 「화학Ⅱ(2022)」 가 없다');
-      assert(r.lec === 0, 'ch2n 에 개념 강의 문이 달렸다(강의 연결은 8단계) — ' + r.lec);
+      const lec = JSON.parse(fs.readFileSync(path.join(ROOT, 'concept-lecture-dt.json'), 'utf8'));
+      const keyOf = nm => Object.keys(lec.byUnit).filter(k => k.indexOf('ch2n/') === 0 && k.slice(k.indexOf('|') + 1) === nm)[0];
+      const url = k => lec.base + lec.lectures[lec.byUnit[k]].file;
+      const tail = k => lec.sec[k] ? (lec.sec[k] === 'q' ? '#q' : '#s' + lec.sec[k]) : '';
+      assert(r.lec >= 1 && r.links.length >= 1, 'ch2n 성적표에 개념 강의 문이 없다 — ' + r.lec);
+      r.links.forEach(x => {
+        const k = keyOf(x.nm);
+        assert(k, '「' + x.nm + '」 가 새 화학Ⅱ 과목 키로 표에 없는데 강의 문이 섰다');
+        const want = url(k) + '?from=dt&c=ch2n&r=6' + tail(k);
+        assert(x.href === want, '「' + x.nm + '」 강의 주소가 표와 다르다: ' + x.href + ' (기대 ' + want + ')');
+      });
+      const kH = keyOf('헤스 법칙');
+      assert(kH === 'ch2n/Ⅲ-1|헤스 법칙' && r.hess === url(kH) + tail(kH) && /#s01$/.test(r.hess), '새 화학Ⅱ 「헤스 법칙」 이 새 과정 절로 안 간다: ' + r.hess);
+      assert(r.hessOld === lec.base + lec.lectures[lec.map['헤스 법칙']].file, '옛 화학Ⅱ 「헤스 법칙」 이 바뀌었다: ' + r.hessOld);
+      assert(r.hessCode === r.hess && r.hessUnit === r.hess, '개념 코드·단원으로 찾은 강의가 이름으로 찾은 것과 다르다: ' + r.hessCode + ' · ' + r.hessUnit);
+      assert(lec.note[kH] && r.hessNote.indexOf('§01 참고 · ' + lec.note[kH]) > 0, '부분 적합 한 줄이 새 과정 키로 안 뜬다: ' + r.hessNote);
+      assert(lec.unmapped['ch2n/Ⅲ-2|계의 종류'] && r.none === '' && r.noneHtml === '', '강의가 없는 새 화학Ⅱ 개념에 문이 섰다: ' + r.none);
       assert(r.chal === 0, 'ch2n 에 심화 도전 링크가 달렸다(도전 은행은 9단계) — ' + r.chal);
       assert(r.rx && r.rx.length >= 1, '통과했는데 「한 겹 더」 카드가 없다');
       const byName = {}; Object.keys(SRC).forEach(c => { byName[SRC[c].m] = c; });

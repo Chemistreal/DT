@@ -43,9 +43,10 @@ def esc(s):
 
 # 과목 안에서만 찾는 과목(tools/lec_link.py SCOPED). unmapped 키가 이름이 아니라 «과목/단원|이름» 이다 —
 # 그 과목 문항은 그 키로만 세고, 이름 키 주제에는 섞지 않는다(심화 이름 18개가 화학Ⅰ 과 같다).
-SCOPED = {'ch1s': '화학Ⅰ 심화'}
-# 강의 표를 아직 안 이은 과목(tools/lec_link.py NOT_YET) — 설계 8단계 전까지 세지 않는다.
-NOT_YET = {'ch2n'}
+# 화학Ⅱ(2022 개정 · ch2n)는 옛 화학Ⅱ 와 이름이 같은 개념이 많아 같은 길로 잇는다(설계 8단계 2026-12-21).
+SCOPED = {'ch1s': '화학Ⅰ 심화', 'ch2n': '화학Ⅱ 2022'}
+# 강의 표를 아직 안 이은 과목(tools/lec_link.py NOT_YET) — 설계 8단계 전까지 세지 않는다. 지금은 없다.
+NOT_YET = set()
 
 
 def collect():
