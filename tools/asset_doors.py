@@ -55,7 +55,14 @@ KNOWN = {
     # 화학2(2022 개정) 선수노트 합본(2026-12-21). 회차별 18권은 materials.json 에 걸린다. 합본은 ZIP 으로 건넨다.
     'volumes/chem2n_volume1_rounds1to9.pdf',
     'volumes/chem2n_volume2_rounds10to18.pdf',
+    # 맨 위 폴더(2026-12-21 부터 본다). 학습지 제출 양식 한 장 — 화면이 안 걸고 주소로 건넨다.
+    'wb_submit_1page.pdf',
 }
+
+# 맨 위 폴더의 PDF 도 본다(2026-12-21). 여태 DIRS 만 봐서, 맨 위에 남은 옛 화학Ⅱ 오답노트 9권과
+# 합본(52MB — 그중 4권은 truthbooks/ 의 고친 판과 내용이 달랐다)이 석 달 동안 아무 화면에도
+# 안 걸린 채 공개돼 있었다. 맨 위의 PDF 는 '.' 자리로 센다.
+ROOT_PDF = True
 
 
 def doors():
@@ -90,18 +97,19 @@ def main():
     text = doors()
 
     rows, orphan = [], []
-    for d in DIRS:
+    for d in DIRS + (['.'] if ROOT_PDF else []):
         base = os.path.join(ROOT, d)
         if not os.path.isdir(base):
             continue
         files = sorted(f for f in os.listdir(base)
-                       if os.path.isfile(os.path.join(base, f)))
+                       if os.path.isfile(os.path.join(base, f))
+                       and (d != '.' or f.lower().endswith('.pdf')))
         if not files:
             continue
         out = [f for f in files if f not in text]
         size = sum(os.path.getsize(os.path.join(base, f)) for f in files)
         rows.append((d, len(files), size, len(out)))
-        orphan += [d + '/' + f for f in out]
+        orphan += [(f if d == '.' else d + '/' + f) for f in out]
 
     print('자료 폴더 %d곳' % len(rows))
     for d, n, size, out in rows:

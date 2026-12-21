@@ -182,7 +182,7 @@ function serve() {
       if (u.includes('student=')) return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, rows: [FIRST].concat(st.saved) }) });
       return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) });
     });
-    if (st.noForms) await ctx.route('**/appdata/forms_bank.json', r => (st.noForms() ? r.abort() : r.continue()));
+    if (st.noForms) await ctx.route(/\/appdata\/forms_[a-z0-9]+\.json/, r => (st.noForms() ? r.abort() : r.continue()));
     return ctx.newPage();
   }
   const waitView = (p, v) => p.waitForFunction(x => typeof S !== 'undefined' && S && S.view === x, v, { timeout: 25000 });
@@ -284,7 +284,7 @@ function serve() {
     dead = false;
     await p.click('button:has-text("다시 시도")'); await waitView(p, 'gate');
     const n = await p.evaluate(() => Object.keys(FORMS || {}).length);
-    chk('다시 시도하면 전체 은행으로 게이트가 선다', n > 1000, n + '개념');
+    chk('다시 시도하면 전체 은행으로 게이트가 선다', n > 300, n + '개념');   // 과목별 은행(화학Ⅱ ≈ 900) · 내장본은 52
     await ctx.close();
   }
 

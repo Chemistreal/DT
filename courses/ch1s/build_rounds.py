@@ -37,6 +37,9 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import course_lib  # noqa: E402  두 과목이 함께 쓰는 검사(courses/course_lib.py)
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 DT = os.path.dirname(os.path.dirname(HERE))
 STAGE = os.path.join(DT, 'tools', '_stage', 'ch1s')
@@ -611,8 +614,8 @@ def check():
                 orig = [x for x in ch1.get(fm['from'], {}).get('forms', []) if x['s'] == fm['s']]
                 if not orig or any(orig[0][q] != fm[q] for q in ('a', 'f')):
                     errs.append('%s 화학1 %s 원문과 글자가 다름' % (tag, fm['from']))
-                elif not fm['w'].strip():
-                    errs.append('%s 해설 없음' % tag)
+                else:
+                    errs += course_lib.borrowed_w_errs(tag, fm)
                 if fm['from'] not in cm.get(code, {}).get('ch1_equiv', []):
                     errs.append('%s from %s 가 ch1_equiv 밖' % (tag, fm['from']))
             else:
@@ -625,25 +628,9 @@ def check():
         errs.append('읽을거리가 %d/%d 개념에만 있다' % (len(has_rd), len(bank)))
     if has_rd:
         dp = load(DEEP) if os.path.exists(DEEP) else {}
-        if sorted(dp) != sorted(bank):
-            errs.append('deep_ch1s.json 개념 목록이 은행과 다름')
-        for c, v in dp.items():
-            if not (90 <= len(v) <= 200) or '℃' in v:
-                errs.append('%s 한 겹 더 길이 %d · ℃' % (c, len(v)))
+        errs += course_lib.deep_errs(dp, bank, 'deep_ch1s.json')
     # 선수노트 글(truthbook/round_NN.json) — 렌더는 truthbook/render.js 가 한다(브라우저가 필요해 CI 밖)
-    for r in range(1, 11):
-        tp = os.path.join(HERE, 'truthbook', 'round_%02d.json' % r)
-        if not os.path.exists(tp):
-            continue
-        tb = load(tp)
-        if tb.get('round') != r or not (6 <= len(tb.get('steps', [])) <= 7):
-            errs.append('선수노트 %d회 머리·걸음 수' % r)
-        for i, s in enumerate(tb.get('steps', []), 1):
-            if len(s.get('truths', [])) != 3 or not all(s['trap'].get(k) for k in ('q', 'a', 'fix')) \
-                    or '<svg' not in s.get('fig', {}).get('svg', ''):
-                errs.append('선수노트 %d-%d 칸이 빠졌다' % (r, i))
-            if '℃' in json.dumps(s, ensure_ascii=False):
-                errs.append('선수노트 %d-%d ℃ 대신 °C' % (r, i))
+    errs += course_lib.truthbook_errs(os.path.join(HERE, 'truthbook'), range(1, 11))
     # 재시
     seen_at = first_seen(rounds)
     for r in range(1, 11):

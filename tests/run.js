@@ -423,9 +423,11 @@ async function assertNoOverflow(page, label) {
     /* 엮기 문장(CHALLENGE_LINK)이 들어오면 그것도 낼 수 있는 문항이다(2026-09-28 반반). */
     const real = await page.evaluate(() => poolFor('ch1', 1)
       .filter((q, i, a) => a.findIndex(x => x.c === q.c) === i).length + linkPoolFor('ch1', 1).length);
-    assert(real > 0 && real < 12, '화학Ⅰ 1회가 12개 미만이 아니다 — 표를 다시 보라 (' + real + ')');
+    /* 2026-12-21 심화 은행을 깊게(엮기 721 · lvl3 467) 채우자 1회도 12개를 넘는다 — 실데이터에서는
+       «모자라면 사실대로» 만 보고(모자랄 때만), 모자란 경우는 아래에서 표를 좁혀 만든다. */
+    assert(real > 0, '화학Ⅰ 1회에 낼 문항이 하나도 없다 (' + real + ')');
     const t0 = await page.evaluate(() => document.body.innerText);
-    assert(t0.includes('심화 문항 ' + real + '개'), '실데이터에서 수를 사실대로 안 적었다: ' + real);
+    if (real < 12) assert(t0.includes('심화 문항 ' + real + '개'), '실데이터에서 수를 사실대로 안 적었다: ' + real);
 
     const n = await page.evaluate(() => {
       /* 표를 다섯 개념으로 좁힌다 — 그 다섯은 1회에 배운 것으로, 나머지는 아직
@@ -964,6 +966,13 @@ async function assertNoOverflow(page, label) {
     await assertNoOverflow(page, 'letters');
   }, { clipboard: true });
 
+  /* 새 절의 ⑤ 「다음 주 예습」 을 예전 모양 성적표(화학Ⅰ·Ⅱ·일반화학·화학Ⅱ 2022)에도 — 2026-12-21 점검. */
+  await test('report · 예전 모양 성적표에도 「다음 주 N회 예습」 이 선다', async page => {
+    await page.goto(BASE + 'report.html'); await page.waitForTimeout(1500);
+    const t = await page.$eval('#preview-card', e => e.innerText).catch(() => '');
+    assert(/다음 주 \d+회/.test(t) && /처음 나오는 개념은 \d+개/.test(t), '예습 카드가 없다: ' + t.slice(0, 80));
+    await assertNoOverflow(page, 'report-preview');
+  });
   /* ── 7. 리포트: 기록 없음(빈 데이터) 경로가 에러 없이 렌더 ── */
   await test('report · 미해석 링크는 데모 대신 오류 표시', async page => {
     // student 파라미터가 있는데 서버가 못 여는(cumulative:null) 경우: 남의 데모 학생을 보여주면 안 된다.
@@ -4030,6 +4039,8 @@ async function assertNoOverflow(page, label) {
     const IT = r => JSON.parse(fs.readFileSync(path.join(ROOT, 'appdata', 'round_ch1_' + String(r).padStart(2, '0') + '.json'), 'utf8')).jeongsi.items;
     const I = { 1: IT(1), 2: IT(2), 3: IT(3) };
     const DEEPN = JSON.parse(fs.readFileSync(path.join(ROOT, 'appdata', 'deep_notes.json'), 'utf8'));
+    /* 2026-12-21 — 나머지 화학Ⅰ·Ⅱ 546개 글(appdata/deep_more.json)도 성적표가 그리기 전에 받아 DEEP 에 더한다. */
+    Object.assign(DEEPN, Object.assign(JSON.parse(fs.readFileSync(path.join(ROOT, 'appdata', 'deep_more.json'), 'utf8')), DEEPN));
     const K = '가상중-주간점검';
     const flip = a => a === 'O' ? 'X' : 'O';
     /* 첫 응시 행: wrong 은 틀린 문항 자리(0부터). */
@@ -4189,7 +4200,9 @@ async function assertNoOverflow(page, label) {
         if (note) assert(r.ol && r.ol.indexOf(note) >= 0, '「' + r.nm + '」 는 글이 있는데 안 실렸다');
         else assert(r.ol === null, '「' + r.nm + '」 는 글이 없는데 무언가를 실었다(CORE 나머지?): ' + r.ol);
       });
-      assert(card.rx.some(r => r.ol) && card.rx.some(r => !r.ol), '픽스처가 글 있음·없음을 둘 다 재지 않는다');
+      /* 화학Ⅰ 오개념은 이제 모두 글이 있다(deep_more · 2026-12-21) — «글 없음» 길은 글이 빠진 이름이 남아 있을 때만 잰다. */
+      const allHave = card.rx.every(r => DEEPN[r.nm] || DEEPN[CE.misCanon(r.nm)]);
+      assert(card.rx.some(r => r.ol) && (allHave || card.rx.some(r => !r.ol)), '픽스처가 글 있음·없음을 둘 다 재지 않는다');
       /* 기본·표준 정답률이 90% 아래면(통과 전) 카드가 없다 · 기록이 없으면 기록 줄도 없다 */
       await page.unroute('**/macros/s/**');
       await serve(page, [first(1, []), first(2, []), first(3, lv12.slice(0, 20))]);

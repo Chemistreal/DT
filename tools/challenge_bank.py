@@ -162,7 +162,7 @@ def collect():
     return got
 
 
-BANK_LVL3_PREFIXES = ('CH1S', 'CH2N')
+BANK_LVL3_PREFIXES = ('CH1', 'CH1S', 'CH2', 'CH2N')   # CH1·CH2 는 2026-12-21 — 은행에 새로 쓴 심화 문장(lvl3 · n·from 없음)
 
 
 def bank_lvl3():

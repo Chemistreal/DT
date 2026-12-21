@@ -45,10 +45,29 @@
 화면은 그냥 열면 된다. 검사는 저장소 뿌리에서.
 
 ```bash
+python3 tools/regen.py                   # 원본(회차·은행·과목 설계)을 고친 뒤 — 다시 만들 것 전부 + 파이썬 검사 전부
+python3 tools/regen.py --check           # 다시 만들지 않고 검사만(CI 가 보는 --check 목록을 그대로 읽는다)
 python3 tools/page_doors.py --check      # 자만 돌릴 때는 이런 식으로 하나씩
-npm install --prefix tests               # 브라우저 검사는 playwright 가 필요하다
+npm ci --prefix tests                    # 브라우저 검사는 playwright 가 필요하다(잠금 파일 그대로)
 NODE_PATH=tests/node_modules node tests/run.js
 ```
+
+2026-12-21 에 생긴 것:
+
+- **과목별 은행** — 채점 앱은 `appdata/forms_<과목>.json`·`study_<과목>.json` 을 받는다(전체 은행의 그 과목 몫만).
+  원본은 그대로 `forms_bank.json`·`study_bank.json` 이고 `tools/split_banks.py --write` 가 나눈다. 없으면 전체 은행으로 돌아간다.
+- **채점 앱 개념 그래프** — `index.html` 의 ENGINE 은 `report.html` 의 것을 `tools/engine_graph_sync.py` 가 베낀다.
+- **「다음 주 예습」** — 성적표가 `appdata/plan_<과목>.json` 을 읽는다(`tools/plan_ch1s.py` · `tools/plan_course.py`).
+- **«한 겹 더»** — 자주 나오는 100개는 성적표에 베껴 넣고(`deep_notes.json`), 나머지 화학Ⅰ·Ⅱ 546개는 `appdata/deep_more.json` 을 따로 받는다.
+- **과목 빌드 공통 검사** — `courses/course_lib.py`(선수노트 칸 · 가져온 문장의 해설 · 한 겹 더 길이). 새 과목은 여기부터 건다.
+
+선생님이 켜는 스위치(안 켜면 예전 그대로):
+
+- **검사 통과한 판만 학생 화면에** — Settings → Pages → Source 를 «GitHub Actions» 로, Actions 변수 `PAGES_FROM_ACTIONS=1`
+  (`.github/workflows/pages.yml`). 켜기 전에는 main 에 올라가는 대로 나간다.
+- **비공개 주간 사본** — 드라이브에 빈 시트를 하나 만들고(공유하지 않는다) 스크립트 속성 `PRIVATE_BACKUP_ID` 에 그 ID,
+  `setupAllTriggers()` 한 번. 매주 일요일 05시 결과·심화기록·선생님 한마디·설문·명단 탭을 «yyMMdd·탭» 으로 복사, 4주치만 남긴다.
+  공개 백업(깃허브)은 그대로다 — 이 사본은 저장소에 안 들어간다.
 
 ## 자물쇠
 

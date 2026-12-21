@@ -159,6 +159,25 @@ def lint(notes, src):
     return bad
 
 
+MORE = os.path.join(ROOT, 'appdata', 'deep_more.json')
+
+
+def more_lint(notes, src):
+    """appdata/deep_more.json — 성적표가 그린 뒤가 아니라 그리기 전에 받아 DEEP 에 더하는 글(2026-12-21 · 화학Ⅰ·Ⅱ 546개).
+    성적표 한 파일에 다 베껴 넣으면 첫 화면이 60KB(압축) 늦어진다. 그래서 자주 나오는 100개만 베껴 넣고 나머지는 따로 받는다.
+    같은 이름이 두 곳에 있으면 안 된다(어느 글이 뜰지 모른다) · 이름은 성적표가 아는 이름 · 길이 80~240자 · ℃ 대신 °C."""
+    if not os.path.exists(MORE):
+        return []
+    more = json.load(open(MORE, encoding='utf-8'))
+    bad = ['deep_more.json ' + x for x in lint(more, src)]
+    for k, v in more.items():
+        if k in notes:
+            bad.append('「%s」: deep_notes.json 과 deep_more.json 둘 다에 있다' % k)
+        if not (80 <= len(v) <= 240) or re.search('교재|교과서', v):
+            bad.append('「%s」: deep_more 글 길이 %d · 교재 언급' % (k, len(v)))
+    return bad
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--write', action='store_true')
@@ -167,7 +186,7 @@ def main():
     notes = load()
     want = block(notes)
     src = read(REPORT)
-    bad = lint(notes, src)
+    bad = lint(notes, src) + more_lint(notes, src)
     codes = []                                   # (과목, 머리, 이름표, 표, 넣을 글)
     for course, pfx, label, tag in CODE_COURSES:
         cn = code_notes(course)

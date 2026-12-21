@@ -31,6 +31,9 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import course_lib  # noqa: E402  두 과목이 함께 쓰는 검사(courses/course_lib.py)
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 DT = os.path.dirname(os.path.dirname(HERE))
 STAGE = os.path.join(DT, 'tools', '_stage', 'ch2n')
@@ -552,6 +555,7 @@ def check():
                 orig = [x for x in ob.get(fm['from'], {}).get('forms', []) if x['s'] == fm['s']]
                 if not orig or any(orig[0][q] != fm[q] for q in ('a', 'f')):
                     errs.append('%s 옛 화학2 %s 원문과 글자가 다름' % (tag, fm['from']))
+                errs += course_lib.borrowed_w_errs(tag, fm)
                 if fm['from'] not in cm.get(code, {}).get('ch2_equiv', []):
                     errs.append('%s from %s 가 ch2_equiv 밖' % (tag, fm['from']))
             else:
@@ -561,11 +565,8 @@ def check():
         errs.append('읽을거리가 %d/%d 개념에만 있다' % (len(has_rd), len(bank)))
     if has_rd:
         dp = load(DEEP) if os.path.exists(DEEP) else {}
-        if sorted(dp) != sorted(bank):
-            errs.append('deep_ch2n.json 개념 목록이 은행과 다름')
-        for c, v in dp.items():
-            if not (90 <= len(v) <= 200) or '℃' in v:
-                errs.append('%s 한 겹 더 길이 %d · ℃' % (c, len(v)))
+        errs += course_lib.deep_errs(dp, bank, 'deep_ch2n.json')
+    errs += course_lib.truthbook_errs(os.path.join(HERE, 'truthbook'), RANGE, steps=(7, 7))
     seen_at = first_seen(rounds)
     for r in RANGE:
         rc = rounds[r].get('retakeC', [])

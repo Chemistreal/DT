@@ -22,9 +22,9 @@ const SUB_OK = new Set(['CH1-029#0', 'CH2-030#1', 'CH2-081#1', 'CH2-395#0', 'CH2
 const ONE_OK = new Set(['⇌', '철']);   // 원소 이름 한 글자(철 = Fe)도 뜻이 선다
 
 let bad = 0, total = 0;
-const fail = (f, w, m) => { bad++; if (bad <= 60) console.log('  FAIL  ' + f + ' ' + w + ' — ' + m); };
+const fail = (f, w, m) => { bad++; if (bad <= 60 || process.env.ALL) console.log('  FAIL  ' + f + ' ' + w + ' — ' + m); };
 
-for (const course of ['ch1s', 'ch1', 'ch2', 'gc']) {
+for (const course of ['ch1s', 'ch1', 'ch2', 'ch2n', 'gc']) {
   const f = 'essay_' + course + '.json', p = path.join(ROOT, 'appdata', f);
   if (!fs.existsSync(p)) { console.log('  —     ' + f + ' 없음(성적표가 구역을 뺀다)'); continue; }
   const B = JSON.parse(fs.readFileSync(p, 'utf8'));

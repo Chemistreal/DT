@@ -43,7 +43,8 @@ jobs:
 
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # 인쇄 검사 둘(각 5분 상한)을 이 판에 걸면서 15 → 25(2026-12-21). 평소에는 그보다 훨씬 일찍 끝난다.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -106,6 +107,13 @@ jobs:
       - name: 화학Ⅰ 심화 학습 계획 표가 설계와 일치
         if: ${{ !cancelled() }}
         run: python3 tools/plan_ch1s.py --check
+      # 원본을 고친 뒤 다시 만들 것을 한 명령(tools/regen.py)에 적어 두었다. 그 순서표가 없는 도구를 가리키면 빨간불.
+      - name: 다시 만들기 순서표가 살아 있다 (regen --dry)
+        if: ${{ !cancelled() }}
+        run: python3 tools/regen.py --dry --check > /dev/null
+      - name: 성적표 「다음 주 예습」 계획표가 회차 파일·설계서와 같다 (plan_course)
+        if: ${{ !cancelled() }}
+        run: python3 tools/plan_course.py --check
       # 자료 화면 132장은 위의 목록이 지킨다. 앱 화면에는 지키는 자가 없어서
       # 주소를 아는 사람만 열 수 있는 장이 여섯 장 떠 있었다(2026-08-10).
       # 셋은 선생님이 지우기로 정했고, 셋은 index.html 에 문을 냈다.
@@ -203,6 +211,38 @@ jobs:
       - name: 화학1 심화 회차 파일이 설계표와 맞다
         if: ${{ !cancelled() }}
         run: python3 courses/ch1s/build_rounds.py --check
+      # 화학2(2022) 정시 18회(courses/ch2n/) — 화학1 심화와 같은 자. 여태 CI 에 안 걸려 있어
+      # 회차 파일·은행·엮기 문장이 설계표와 갈라져도 손으로 돌릴 때만 알았다(2026-12-21 점검).
+      - name: 화학2(2022) 회차 파일이 설계표와 맞다
+        if: ${{ !cancelled() }}
+        run: python3 courses/ch2n/build_rounds.py --check
+      # 채점 앱(index.html)의 개념 그래프 ENGINE 이 성적표(report.html)와 같다. 채점 앱에만
+      # 개념 162개가 빠져 «근본 원인 진단» 에서 그 개념을 틀린 학생이 통째로 빠졌다(2026-12-21).
+      - name: 채점 앱 개념 그래프가 성적표와 같다
+        if: ${{ !cancelled() }}
+        run: python3 tools/engine_graph_sync.py --check
+      # 재시 링크는 그 과목 은행(appdata/forms_<과목>.json · study_<과목>.json)만 받는다. 원본 은행을 고치고
+      # 나누기를 잊으면 재시가 옛 문장을 낸다(2026-12-21 · 6 MB 통째로 받던 것을 과목별로 나눴다).
+      - name: 과목별 은행 파일이 원본 은행과 같다
+        if: ${{ !cancelled() }}
+        run: python3 tools/split_banks.py --check
+      # 인쇄 PDF(문제지·해설지·정답표)는 회차 JSON 에서 찍는다. JSON 만 고치고 PDF 를 다시 안
+      # 찍으면 학생 손에 옛 정답이 간다 — check_print ⑤ 가 해설지 정답과 JSON 정답을 맞춰 보는
+      # 유일한 자인데 CI 에 없었다(2026-12-21). PyMuPDF·poppler(pdftotext·pdffonts)가 필요하다.
+      - name: 인쇄 검사 도구 설치(PyMuPDF · poppler)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 5
+        run: |
+          python3 -m pip install --quiet pymupdf
+          command -v pdftotext >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils)
+      - name: 화학1 심화 인쇄 PDF 가 회차 파일과 맞다
+        if: ${{ !cancelled() }}
+        timeout-minutes: 5
+        run: python3 courses/ch1s/print/check_print.py
+      - name: 화학2(2022) 인쇄 PDF 가 회차 파일과 맞다
+        if: ${{ !cancelled() }}
+        timeout-minutes: 5
+        run: python3 courses/ch2n/print/check_print.py
       # 화학Ⅱ 은행 CH2-179 «반응물 결합 에너지 합이 생성물보다 크면 발열» 이 O 로 들어 있었다(반대가 맞다).
       # 같은 문장이 재시 묶음에서는 X, 종이 재시 답 키(versions/)에서는 O 였고, «…크면 흡열» 도 O 였다(2026-12-10 점검).
       # 같은 문장은 어디서나 같은 답 · 반의어만 바꾼 두 문장이 둘 다 O 가 아님을 본다. 한 시험지 안 «답만 반대인
@@ -238,7 +278,7 @@ jobs:
       # 오개념이 표에서 조용히 빠지지 않았는지 본다.
       - name: 오개념이 개념강의로 이어진다
         if: ${{ !cancelled() }}
-        run: python3 tools/lec_link.py --check || echo "::warning title=개념강의 배선 미완::오개념→강의 표(concept-lecture-dt.json)가 아직 안 채워졌습니다."
+        run: python3 tools/lec_link.py --check
       # 「다음 단계 · 한 겹 더」 는 CORE 의 첫 문장을 잘라 낸 나머지를 보여 주고 있었다 — 같은 설명의
       # 뒷부분이지 한 겹 더가 아니다. 이제 따로 쓴 글(appdata/deep_notes.json)을 성적표에 베껴 넣는다
       # (선생님 결정 2026-09-28). json 을 고치고 --write 를 잊으면 화면은 옛 글을 말한다.
@@ -275,9 +315,17 @@ jobs:
       - name: 개인 성적 화면이 검색에 열려 있지 않다
         if: ${{ !cancelled() }}
         run: python3 tools/noindex.py --check
+      # 잠금 파일(tests/package-lock.json) 그대로 깐다 — npm install 은 그날그날 다른 판을 받을 수 있다(2026-12-21).
       - name: Install playwright
         if: ${{ !cancelled() }}
-        run: npm install --prefix tests
+        run: npm ci --prefix tests
+      # 크롬 내려받기(약 150MB)를 판마다 하지 않게 — 잠금 파일이 같으면 같은 브라우저다.
+      - name: 브라우저 캐시
+        if: ${{ !cancelled() }}
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: pw-${{ runner.os }}-${{ hashFiles('tests/package-lock.json') }}
       - name: Install chromium
         if: ${{ !cancelled() }}
         run: npx --prefix tests playwright install --with-deps chromium
