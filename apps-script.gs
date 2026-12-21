@@ -3191,7 +3191,7 @@ function setupAllTriggers() {
     ['setupMaintenanceTrigger', setupMaintenanceTrigger, '매일 04시 데이터 청소'],
     ['setupWeeklyTrigger',      setupWeeklyTrigger,      '매주 수 18시 재시 미응시 메일'],
     ['setupAbsenteeTrigger',    setupAbsenteeTrigger,    '매주 월 18시 결석 메일'],
-    ['setupPrivateCopyTrigger', setupPrivateCopyTrigger, '매주 일 05시 비공개 사본(PRIVATE_BACKUP_ID 있을 때만)']
+    ['setupPrivateCopyTrigger', setupPrivateCopyTrigger, '매주 일 05시 비공개 사본(시트가 없으면 만든다)']
   ];
   jobs.forEach(function (j) {
     try { j[1](); Logger.log('✔ ' + j[0] + ' — ' + j[2]); }
@@ -3204,18 +3204,27 @@ function setupAllTriggers() {
    깃허브 자동 저장은 공개 저장소라 이름을 코드로 바꾸고, «심화기록»·«선생님 한마디»·«설문» 탭은 아예 싣지 않는다.
    그 탭들은 잘못 지우면 되돌릴 길이 없었다. 공개 백업은 그대로 두고, **선생님 드라이브의 비공개 시트**에 매주 한 벌 둔다.
 
-   켜는 법(스위치 — 안 켜면 아무것도 안 한다):
-     1) 드라이브에서 빈 구글 시트를 하나 만든다(공유하지 않는다). 주소의 /d/ 와 /edit 사이가 ID.
-     2) 프로젝트 설정 → 스크립트 속성에 PRIVATE_BACKUP_ID = 그 ID.
-     3) setupAllTriggers() 를 한 번 더 실행(매주 일요일 05시 privateWeeklyCopy).
+   저절로 켜진다(2026-12-21 · 선생님 손 안 가게): 선생님 화면이 서버를 부르면 하루 한 번 ensureTriggers_ 가
+     · PRIVATE_BACKUP_ID 가 없으면 선생님 드라이브에 «DT 비공개 주간 사본» 시트를 새로 만들어(공유 없음) 그 ID 를 적고
+     · 매주 일요일 05시 privateWeeklyCopy 트리거를 건다.
+   끄려면 스크립트 속성 PRIVATE_BACKUP_ID 를 off 로. 다른 시트를 쓰려면 그 시트 ID 를 적는다.
    드라이브 권한(DriveApp)은 쓰지 않는다 — 이미 있는 시트 권한(openById)만 쓴다. 새 권한이 생기면 선생님이 다시
    승인하기 전까지 학생 제출(doPost)까지 멈출 수 있어서다. 탭마다 «yyMMdd·탭이름» 으로 복사하고, 최근 PRIV_KEEP 주만 남긴다. */
 var PRIV_KEEP = 4;
 var PRIV_TABS = function () { return [TAB, CH_TAB, NOTE_TAB, SV_TAB, ROSTER_TAB, MLOG_TAB, ALIAS_TAB]; };
 function privateBackupId_() { try { return (PropertiesService.getScriptProperties().getProperty('PRIVATE_BACKUP_ID') || '').trim(); } catch (e) { return ''; } }
+var PRIV_NAME = 'DT 비공개 주간 사본 (공유하지 마세요)';
+/* ID 가 없으면 만든다 — SpreadsheetApp.create 는 이미 쓰는 시트 권한 안이다(새 승인 없음). 'off' 면 만들지 않는다. */
+function ensurePrivateBackup_() {
+  var id = privateBackupId_();
+  if (id) return id === 'off' ? '' : id;
+  var made = SpreadsheetApp.create(PRIV_NAME);
+  PropertiesService.getScriptProperties().setProperty('PRIVATE_BACKUP_ID', made.getId());
+  return made.getId();
+}
 function privateWeeklyCopy() {
   var id = privateBackupId_();
-  if (!id) { Logger.log('privateWeeklyCopy · PRIVATE_BACKUP_ID 없음 — 꺼져 있음'); return 'off'; }
+  if (!id || id === 'off') { Logger.log('privateWeeklyCopy · PRIVATE_BACKUP_ID 없음(또는 off) — 꺼져 있음'); return 'off'; }
   if (id === SHEET_ID) { Logger.log('privateWeeklyCopy · 운영 시트와 같은 ID — 하지 않음'); return 'same'; }
   return inRun_(function () {
     var src = ss_(), dst, stamp = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyMMdd'), done = [];
@@ -3245,7 +3254,7 @@ function setupPrivateCopyTrigger() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (t.getHandlerFunction() === 'privateWeeklyCopy') ScriptApp.deleteTrigger(t);
   });
-  if (!privateBackupId_()) return '건너뜀: PRIVATE_BACKUP_ID 없음(스크립트 속성에 넣고 다시 실행)';
+  if (!ensurePrivateBackup_()) return '건너뜀: PRIVATE_BACKUP_ID = off';
   ScriptApp.newTrigger('privateWeeklyCopy').timeBased()
     .onWeekDay(ScriptApp.WeekDay.SUNDAY).atHour(5).inTimezone('Asia/Seoul').create();
   return '등록 완료: 매주 일요일 05시(KST) privateWeeklyCopy';
@@ -3829,7 +3838,7 @@ function ensureTriggers_() {
     var today = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
     if (props.getProperty('TRIG_CHECKED') === today) return;
     props.setProperty('TRIG_CHECKED', today);
-    var want = { dailyBrief: 1, monthlyIncomeSnapshot: 1 };
+    var want = { dailyBrief: 1, monthlyIncomeSnapshot: 1, privateWeeklyCopy: 1 };
     ScriptApp.getProjectTriggers().forEach(function (t) { delete want[t.getHandlerFunction()]; });
     if (want.dailyBrief) {
       ScriptApp.newTrigger('dailyBrief').timeBased()
@@ -3838,6 +3847,13 @@ function ensureTriggers_() {
     if (want.monthlyIncomeSnapshot) {
       ScriptApp.newTrigger('monthlyIncomeSnapshot').timeBased()
         .onMonthDay(1).atHour(6).inTimezone('Asia/Seoul').create();
+    }
+    /* 비공개 주간 사본 — 시트가 없으면 만들고 트리거를 건다. 실패해도 위 둘에는 영향 없다. */
+    if (want.privateWeeklyCopy) {
+      try {
+        if (ensurePrivateBackup_()) ScriptApp.newTrigger('privateWeeklyCopy').timeBased()
+          .onWeekDay(ScriptApp.WeekDay.SUNDAY).atHour(5).inTimezone('Asia/Seoul').create();
+      } catch (e2) {}
     }
   } catch (e) {}
 }

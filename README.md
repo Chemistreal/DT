@@ -61,13 +61,16 @@ NODE_PATH=tests/node_modules node tests/run.js
 - **«한 겹 더»** — 자주 나오는 100개는 성적표에 베껴 넣고(`deep_notes.json`), 나머지 화학Ⅰ·Ⅱ 546개는 `appdata/deep_more.json` 을 따로 받는다.
 - **과목 빌드 공통 검사** — `courses/course_lib.py`(선수노트 칸 · 가져온 문장의 해설 · 한 겹 더 길이). 새 과목은 여기부터 건다.
 
-선생님이 켜는 스위치(안 켜면 예전 그대로):
+선생님 손이 한 번 가는 것:
 
-- **검사 통과한 판만 학생 화면에** — Settings → Pages → Source 를 «GitHub Actions» 로, Actions 변수 `PAGES_FROM_ACTIONS=1`
-  (`.github/workflows/pages.yml`). 켜기 전에는 main 에 올라가는 대로 나간다.
-- **비공개 주간 사본** — 드라이브에 빈 시트를 하나 만들고(공유하지 않는다) 스크립트 속성 `PRIVATE_BACKUP_ID` 에 그 ID,
-  `setupAllTriggers()` 한 번. 매주 일요일 05시 결과·심화기록·선생님 한마디·설문·명단 탭을 «yyMMdd·탭» 으로 복사, 4주치만 남긴다.
-  공개 백업(깃허브)은 그대로다 — 이 사본은 저장소에 안 들어간다.
+- **검사 통과한 판만 학생 화면에** — Settings → Pages → Source 를 «GitHub Actions» 로 바꾸는 것 하나
+  (`.github/workflows/pages.yml` 이 그 설정을 읽어 Actions 방식일 때만 올린다). 바꾸기 전에는 main 에 올라가는 대로 나간다.
+
+저절로 켜지는 것:
+
+- **비공개 주간 사본** — 선생님 화면이 서버를 부르면(하루 한 번 ensureTriggers_) 드라이브에 «DT 비공개 주간 사본» 시트를
+  만들고(공유 없음) 매주 일요일 05시 결과·심화기록·선생님 한마디·설문·명단 탭을 «yyMMdd·탭» 으로 복사, 4주치만 남긴다.
+  끄려면 스크립트 속성 `PRIVATE_BACKUP_ID=off`. 공개 백업(깃허브)은 그대로다 — 이 사본은 저장소에 안 들어간다.
 
 ## 자물쇠
 

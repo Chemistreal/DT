@@ -3,11 +3,11 @@
 # 여태 Pages 는 «main 브랜치에서 바로» 나갔다. regression-tests 가 빨간불이어도 학생은 그 판을 받았다.
 # 이 워크플로는 regression-tests 가 **초록불로 끝난** main 커밋만 올린다.
 #
-# ── 켜는 법(스위치 — 두 가지를 다 해야 이 워크플로가 실제로 올린다) ─────────────────────
-#   1) 저장소 Settings → Pages → Build and deployment → Source 를 «GitHub Actions» 로.
-#   2) Settings → Secrets and variables → Actions → Variables 에 PAGES_FROM_ACTIONS = 1.
-#   둘 중 하나라도 안 하면 이 워크플로는 «건너뜀» 으로 끝나고, Pages 는 예전처럼 main 에서 바로 나간다.
-#   되돌리려면 1) 을 «Deploy from a branch · main · / (root)» 로 돌리고 변수를 지운다.
+# ── 켜는 법(선생님이 한 번만) ───────────────────────────────────────────────────────
+#   저장소 Settings → Pages → Build and deployment → Source 를 «GitHub Actions» 로.
+#   그 밖의 스위치는 없다 — 아래 «Pages 방식 확인» 이 그 설정을 읽어, Actions 로 바뀌어 있을 때만 올린다.
+#   바꾸기 전에는 «건너뜀» 으로 끝나고 Pages 는 예전처럼 main 에서 바로 나간다(빨간불 없음).
+#   되돌리려면 Source 를 «Deploy from a branch · main · / (root)» 로.
 name: pages-after-tests
 
 on:
@@ -28,12 +28,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  mode:
+    name: Pages 방식 확인
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request')
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      build_type: ${{ steps.bt.outputs.build_type }}
+    steps:
+      - id: bt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bt=$(gh api "repos/${GITHUB_REPOSITORY}/pages" --jq .build_type 2>/dev/null || echo unknown)
+          echo "build_type=$bt" >> "$GITHUB_OUTPUT"
+          if [ "$bt" = workflow ]; then echo "::notice::Pages 가 Actions 방식 — 검사 통과한 이 판을 올린다"
+          else echo "::notice::Pages 가 «$bt» 방식 — 올리지 않는다(Settings → Pages → Source 를 GitHub Actions 로 바꾸면 켜진다)"; fi
+
   deploy:
     name: 검사 통과한 판을 Pages 로
-    if: >-
-      vars.PAGES_FROM_ACTIONS == '1' &&
-      (github.event_name == 'workflow_dispatch' ||
-       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request'))
+    needs: mode
+    if: needs.mode.outputs.build_type == 'workflow'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:

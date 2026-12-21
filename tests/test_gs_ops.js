@@ -63,7 +63,7 @@ function row(name, school, course, round, attempt, score, ago, extra) {
   return Object.assign(r, extra || {});
 }
 
-let SHEETS, PROPS, MAILS, TRIGGERS, LOCKFAIL, GH;
+let SHEETS, PROPS, MAILS, TRIGGERS, LOCKFAIL, GH, CREATED = [];
 function fresh(resultRows, roster) {
   SHEETS = {
     '결과': makeSheet('결과', [HEAD25.slice()].concat(resultRows || []), 60),
@@ -88,6 +88,7 @@ const ctx = {
     openById: () => ({ getSheetByName: n => SHEETS[n] || null, insertSheet: n => (SHEETS[n] = makeSheet(n, [], 1000), SHEETS[n]),
                        getSheets: () => Object.keys(SHEETS).map(k => SHEETS[k]) }),
     newConditionalFormatRule() { const b = new Proxy({}, { get: () => () => b }); return b; },
+    create: n => { CREATED.push(n); return { getId: () => 'PRIV-' + CREATED.length }; },
     flush() {}
   },
   ContentService: {
@@ -587,6 +588,21 @@ console.log('[삼켜진 예외] 일부러 일으킨 것 말고는 0건');
   ['pending', 'absentees', 'passed', 'names', 'cohortmis', 'mergeplan', 'sentlog', 'views', 'ping'].forEach(a => get({ action: a }));
   ctx.dailyMaintenance();
   ctx.dailyBrief();
+  T('「_오류」 0건', errRows().length === 0, JSON.stringify(errRows()));
+}
+
+console.log('[비공개 주간 사본] 선생님 손 없이 저절로 켜진다 · off 면 안 만든다');
+{
+  fresh(); CREATED.length = 0;
+  ctx.ensureTriggers_();
+  T('ID 가 없으면 비공개 시트를 하나 만든다', CREATED.length === 1 && PROPS.PRIVATE_BACKUP_ID === 'PRIV-1', JSON.stringify([CREATED, PROPS.PRIVATE_BACKUP_ID]));
+  T('매주 사본 트리거를 건다', TRIGGERS.filter(f => f === 'privateWeeklyCopy').length === 1, JSON.stringify(TRIGGERS));
+  delete PROPS.TRIG_CHECKED; ctx.ensureTriggers_();
+  T('다음 날 다시 봐도 시트·트리거를 겹쳐 만들지 않는다', CREATED.length === 1 && TRIGGERS.filter(f => f === 'privateWeeklyCopy').length === 1);
+  fresh(); CREATED.length = 0; PROPS.PRIVATE_BACKUP_ID = 'off';
+  ctx.ensureTriggers_();
+  T('off 면 시트도 트리거도 안 만든다', CREATED.length === 0 && TRIGGERS.indexOf('privateWeeklyCopy') < 0, JSON.stringify(TRIGGERS));
+  T('off 면 사본 함수도 쉰다', ctx.privateWeeklyCopy() === 'off');
   T('「_오류」 0건', errRows().length === 0, JSON.stringify(errRows()));
 }
 
