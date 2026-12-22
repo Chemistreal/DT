@@ -606,5 +606,210 @@ console.log('[비공개 주간 사본] 선생님 손 없이 저절로 켜진다 
   T('「_오류」 0건', errRows().length === 0, JSON.stringify(errRows()));
 }
 
+/* ── 성적표를 잠깐 담아 두기(CacheService · 2026-12-22 점검 dt-server-2) ──────────────────────────
+   지키는 것 하나: **쓰고 나서 바로 조회하면 새 값이 나온다.** 쓰기 길마다 «담는다 → 쓴다 → 조회» 를 하고, 담는
+   창고를 뺀 채 셈한 답(참)과 글자까지 견준다. 창고 흉내는 진짜처럼 100KB · 열쇠 250자를 넘으면 던지고 시간이 지나면 버린다. */
+let CACHE, CLOCK, CDEAD;
+const cacheMock = { getScriptCache: () => ({
+  get(k) { if (CDEAD) throw new Error('Service invoked too many times'); if (k.length > 250) throw new Error('열쇠가 너무 김'); const e = CACHE.get(k); return e && e.till > Date.now() + CLOCK ? e.v : null; },
+  put(k, v, sec) { if (CDEAD) throw new Error('Service invoked too many times'); if (k.length > 250 || Buffer.byteLength(String(v)) > 100 * 1024) throw new Error('인수가 너무 큼'); CACHE.set(k, { v: String(v), till: Date.now() + CLOCK + sec * 1000 }); }
+}) };
+function cacheOn() { CACHE = new Map(); CLOCK = 0; CDEAD = false; ctx.CacheService = cacheMock; }
+function cacheOff() { delete ctx.CacheService; }
+const repText = (code, x) => ctx.doGet({ parameter: Object.assign({ student: code, peek: '1' }, x || {}) }).getContent();
+const truth = (code, x) => { cacheOff(); const s = repText(code, x); ctx.CacheService = cacheMock; return s; };
+const readsOf = fn => { const n = SHEETS['결과']._reads; fn(); return SHEETS['결과']._reads - n; };
+const codeOf = k => ctx.pubId_(k);
+const baseRows = () => [
+  row('가상갑', '가나중', 'ch1', 1, '첫 응시', 70, 5 * DAY), row('가상갑', '가나중', 'ch1', 2, '첫 응시', 90, 3 * DAY),
+  row('가상을', '가나중', 'ch1', 1, '첫 응시', 85, 5 * DAY), row('가상병', '다라중', 'ch1', 1, '첫 응시', 60, 5 * DAY),
+  row('가상을', '가나중', 'ch1', 2, '첫 응시', 60, 3 * DAY), row('가상병', '다라중', 'ch1', 2, '첫 응시', 75, 3 * DAY)];   // 2회(가상갑의 최근 회차)에 석차가 선다
+const ROST = [{ label: '화학1 토6-9', course: 'ch1', students: ['가상갑', '가상을', '가상병'] }];
+
+console.log('[성적표 담기] 같은 답을 다시 물으면 시트를 안 읽는다 · 열람은 그래도 센다');
+{
+  fresh(baseRows(), ROST); PROPS.LINK_SALT = 'salt-x'; cacheOn();
+  const A = codeOf('가나중-가상갑');
+  let a, b;
+  T('처음 조회는 결과 탭을 읽는다', readsOf(() => { a = repText(A); }) >= 1);
+  T('두 번째는 결과 탭을 안 읽고 같은 답', readsOf(() => { b = repText(A); }) === 0 && a === b && JSON.parse(a).rows.length === 2);
+  T('담은 답 = 담지 않고 셈한 답', b === truth(A));
+  T('보관 시간은 길어야 5분', ctx.REP_TTL > 0 && ctx.REP_TTL <= 300, String(ctx.REP_TTL));
+  get({ student: A }); get({ student: A }); get({ student: A, peek: '1' });
+  const V = Object.keys(SHEETS).map(k => SHEETS[k]).find(s => s._rows[0] && s._rows[0][1] === '마지막열람');
+  T('담긴 답으로 답해도 열람 2번(peek 는 안 센다)', V && V._rows.slice(1).map(r => r[0] + ':' + r[2]).join() === '가나중-가상갑:2', V && JSON.stringify(V._rows));
+  /* 콜백은 담지 않는다 — 부른 쪽마다 다르게 감싼다 */
+  T('콜백으로 물으면 감싸서', repText(A, { callback: 'cb1' }) === 'cb1(' + a + ');' && repText(A) === a && repText(A, { callback: 'cb2' }) === 'cb2(' + a + ');');
+  /* 과목(c)마다 따로 담는다 */
+  SHEETS['결과']._rows.push(row('가상갑', '가나중', 'ch2', 1, '첫 응시', 81, DAY)); ctx.repBump_();
+  const c1 = repText(A, { c: 'ch1' }), c2 = repText(A, { c: 'ch2' });
+  T('과목마다 다른 답을 섞지 않는다', c1 !== c2 && repText(A, { c: 'ch1' }) === c1 && c1 === truth(A, { c: 'ch1' }) && c2 === truth(A, { c: 'ch2' }));
+  T('이상한 과목 글자는 담지 않고 셈한다', (() => { const n = CACHE.size, s = repText(A, { c: 'x:y z' }); return CACHE.size === n && s === truth(A, { c: 'x:y z' }); })());
+}
+
+console.log('[성적표 담기] 권한이 먼저 · 열쇠 있는 답과 없는 답이 안 섞인다');
+{
+  fresh(baseRows(), ROST); PROPS.LINK_SALT = 'salt-x'; cacheOn();
+  const A = codeOf('가나중-가상갑'), B = codeOf('가나중-가상을');
+  repText(A);
+  const n0 = CACHE.size, bad = JSON.parse(repText('zzzzzzzzzzzzzz'));
+  T('틀린 코드는 빈 답 · 담지 않는다', bad.student === null && bad.rows.length === 0 && CACHE.size === n0, JSON.stringify(bad).slice(0, 80));
+  T('다른 학생 코드에 남의 답이 안 나온다', JSON.parse(repText(B)).rows.every(r => r.studentKey === '가나중-가상을'));
+  T('담긴 답의 학생키가 다르면 안 쓴다', (() => { CACHE.forEach((e, k) => { if (/:r:/.test(k)) e.v = e.v.replace('가나중-가상갑\n', '가나중-가상을\n'); }); return repText(A) === truth(A); })());
+  const tk = '가나중-가상갑-' + ctx.tokenFor_('가나중-가상갑');
+  T('토큰 링크도 담고, 틀린 토큰은 담긴 뒤에도 거절', repText(tk) === truth(tk) && readsOf(() => repText(tk)) === 0 && JSON.parse(repText('가나중-가상갑-00000000')).rows.length === 0);
+  PROPS.DT_ADMIN_KEY = 'k1';
+  T('열쇠를 정하면 전에 담은 답을 안 쓴다', readsOf(() => repText(A)) >= 1);
+  T('열쇠 없는 답이 담겨 있어도 열쇠 실은 요청은 따로 셈한다', readsOf(() => repText(A, { token: 'k1' })) >= 1 && readsOf(() => repText(A, { token: 'k1' })) === 0);
+  T('틀린 열쇠는 «열쇠 없음» 과 같다', readsOf(() => repText(A, { token: 'nope' })) === 0);
+  get({ all: '1', token: 'k1' });
+  T('전체 기록(all=1)은 담지 않고 열쇠 없이는 계속 거절', get({ all: '1' }).needToken === true && ![...CACHE.values()].some(e => /"excluded"/.test(e.v)));
+  PROPS.LINK_SALT = 'salt-y';
+  T('링크 씨앗을 바꾸면 옛 코드는 담겨 있어도 안 열린다', JSON.parse(repText(A)).rows.length === 0);
+}
+
+console.log('[성적표 담기] 빈 씨앗(옛 링크)으로 열린 것은 담긴 답이어도 센다');
+{
+  fresh(baseRows(), ROST); PROPS.LINK_SALT = 'salt-x'; cacheOn();
+  const old = ctx.pubIdS_('가나중-가상갑', '');
+  repText(old); repText(old); repText(codeOf('가나중-가상갑'));
+  T('빈 씨앗 2번 · 속성 씨앗은 안 센다', SHEETS['_옛링크'] && SHEETS['_옛링크']._rows[1][2] === 2, JSON.stringify((SHEETS['_옛링크'] || {})._rows));
+}
+
+console.log('[성적표 담기] 쓰고 나서 바로 조회하면 새 값이 나온다 — 쓰기 길마다');
+/* same: 성적표 답에는 안 실리는 쓰기(명단 · 회차 지정 · 설문) — 답은 같아도 **다시 셈했는지** 를 본다. */
+function W(name, o) {
+  fresh(o.rows ? o.rows() : baseRows(), ROST); PROPS.LINK_SALT = 'salt-x';
+  if (o.setup) o.setup();
+  cacheOn();
+  const A = codeOf(o.key || '가나중-가상갑');
+  const a = repText(A), primed = readsOf(() => repText(A)) === 0;
+  const r = o.write();
+  let b; const reads = readsOf(() => { b = repText(A); });
+  const ok = !(r && r.ok === false);
+  T(name, ok && primed && reads >= 1 && b === truth(A) && (o.same ? a === b : a !== b),
+    JSON.stringify({ ok: r && r.ok === false ? r : ok, primed, reads, fresh: b === truth(A), changed: a !== b }));
+}
+const edit = (tab, r, c) => ctx.onEditSync({ range: { getSheet: () => SHEETS[tab], getRow: () => r, getColumn: () => c, getNumRows: () => 1, getNumColumns: () => 1 } });
+const P = (n, s, r, a, sc, x) => post(body(n, s, 'ch1', r, a, sc, x));
+W('첫 제출(학생 화면)', { write: () => P('가상갑', '가나중', 3, '첫 응시', 88, { src: 'online' }) });
+W('선생님 정정(덮어쓰기)', { write: () => P('가상갑', '가나중', 1, '첫 응시', 75, { answers: 'X'.repeat(60) }) });
+W('재시', { write: () => P('가상갑', '가나중', 1, '재시', 85, { src: 'online' }) });
+W('다른 학생의 제출(석차가 바뀐다)', { write: () => P('가상정', '가나중', 2, '첫 응시', 100) });
+W('통계 제외 켬', { write: () => post({ action: 'exclude', studentKey: '가나중-가상을', course: 'ch1', round: 2 }) });
+W('통계 제외 끔', { setup: () => post({ action: 'exclude', studentKey: '가나중-가상을', course: 'ch1', round: 2 }), write: () => post({ action: 'exclude', studentKey: '가나중-가상을', course: 'ch1', round: 2, off: 1 }) });
+const split = () => baseRows().concat([row('가상갑', '서울가나중', 'ch1', 3, '첫 응시', 92, DAY)]);
+W('갈라진 학생 병합', { rows: split, write: () => post({ action: 'merge' }) });
+W('병합 되돌리기', { rows: split, setup: () => post({ action: 'merge' }), write: () => post({ action: 'unmerge', id: SHEETS['_병합기록']._rows[1][1] }) });
+W('선생님 병합(mergekeys)', { rows: () => baseRows().concat([row('가상갑', '바사초', 'ch1', 4, '첫 응시', 92, DAY)]), write: () => post({ action: 'mergekeys', from: '바사초-가상갑', to: '가나중-가상갑' }) });
+const dup = () => baseRows().concat([row('가상갑', '가나중', 'ch1', 1, '첫 응시', 83.3, 4 * DAY)]);
+W('겹친 줄 빼기(dropdup)', { rows: dup, write: () => post({ action: 'dropdup', key: '가나중-가상갑', drop: [{ course: 'ch1', round: 1, attempt: '첫 응시', score: 70 }] }) });
+W('뺀 줄 되살리기', { rows: dup, setup: () => post({ action: 'dropdup', key: '가나중-가상갑', drop: [{ course: 'ch1', round: 1, attempt: '첫 응시', score: 70 }] }), write: () => post({ action: 'unmerge', id: SHEETS['_병합기록']._rows[1][1] }) });
+W('명단 저장', { same: 1, write: () => post({ action: 'roster', classes: ROST.concat([{ label: '화학1 일2-5', course: 'ch1', students: ['가상정'] }]) }) });
+W('명단 심기(편집기)', { same: 1, setup: () => { PROPS.ROSTER_SEED = JSON.stringify(ROST); }, write: () => { ctx.seedRosterFromProperty(); } });
+W('반 회차 지정', { same: 1, write: () => post({ action: 'setround', label: '화학1 토6-9', round: 3 }) });
+W('심화 도전 기록', { write: () => post({ kind: 'challenge', stu: codeOf('가나중-가상갑'), course: 'ch1', round: 1, n: 10, ok: 7, weakN: 5, weakOk: 3, linkN: 0, linkOk: 0, concepts: ['CH1-001'] }) });
+W('설문 저장', { same: 1, write: () => post({ kind: 'survey', name: '가상갑', school: '가나중', survey: 'ch1sv', ans: '12345' }) });
+W('시트에서 점수를 고침', { write: () => { SHEETS['결과']._rows[1][3] = 78; edit('결과', 2, 4); } });
+W('시트에서 이름을 고침(옛 링크)', { write: () => { SHEETS['결과']._rows[1][0] = '가상갑돌'; edit('결과', 2, 1); } });
+W('「선생님 한마디」 탭을 고침', { setup: () => { SHEETS['선생님 한마디'] = makeSheet('선생님 한마디', [['학생키', '과목', '회차', '한마디']], 50); }, write: () => { SHEETS['선생님 한마디'].appendRow(['가나중-가상갑', 'ch1', 2, '계산은 정확합니다.']); edit('선생님 한마디', 2, 4); } });
+W('「심화기록」 탭을 고침', { setup: () => { SHEETS['심화기록'] = makeSheet('심화기록', [ctx.CH_HEADERS.slice(), [new Date(), '가나중-가상갑', 'ch1', 1, 10, 7, 5, 3, 0, 0, '', '']], 50); }, write: () => { SHEETS['심화기록']._rows[1][5] = 9; edit('심화기록', 2, 6); } });
+W('「_meta」(통계 제외)를 고침', { write: () => { SHEETS['_meta']._rows[0][0] = '["가나중-가상을#ch1#2"]'; edit('_meta', 1, 1); } });
+W('통과 뒤 남은 재시 정리', { rows: () => baseRows().concat([row('가상갑', '가나중', 'ch1', 2, '재시', 60, DAY)]), write: () => { ctx.cleanupPassedRetakes(); } });
+W('오태깅 되돌리기', { rows: () => { const r = baseRows(); r[0][15] = 'TEST'; return r.concat([row('가상갑', '가나중', 'ch1', 1, '재시', 85, DAY)]); }, write: () => { ctx.untagMistaggedJeongsi(); } });
+W('빈 행 정리', { same: 1, rows: () => [['', '', '', '', '', '']].concat(baseRows()), write: () => { ctx.compactResultSheet(); } });
+W('링크 새로 적기', { write: () => { ctx.refreshReportLinks(); } });
+W('학생키 · 링크 다시 셈', { write: () => { ctx.resyncAllKeysLinks(); } });
+W('화학2 1 ↔ 2회 바꾸기', { rows: () => [row('가상갑', '가나중', 'ch2', 1, '첫 응시', 70, DAY), row('가상을', '가나중', 'ch2', 2, '첫 응시', 90, DAY)], write: () => { ctx.swapCh2Round12(); } });
+W('열 순서 맞추기', { same: 1, write: () => { ctx.reorderColumnsToNew(); } });
+W('설문 탭 옮기기', { same: 1, write: () => { ctx.migrateSurveyTab(); } });
+W('새벽 청소', { rows: split, write: () => { ctx.dailyMaintenance(); } });
+W('쓰다가 죽은 저장(표시는 적혔고 기록에서 던짐)', { rows: dup, write: () => {
+  const keep = ctx.mergeLogAdd_; ctx.mergeLogAdd_ = () => { throw new Error('일부러'); };
+  const r = post({ action: 'dropdup', key: '가나중-가상갑', drop: [{ course: 'ch1', round: 1, attempt: '첫 응시', score: 70 }] });
+  ctx.mergeLogAdd_ = keep; return r.ok ? { ok: false, msg: '안 죽었다' } : null; } });
+/* 학생키를 맞추는 도중에 다른 실행이 조회하면 반쯤 고친 답이 담긴다 — 끝에서 한 번 더 버린다. */
+function editWithReader(then) {
+  const keep = ctx.rowLinkOf_, other = vm.createContext(Object.assign({}, ctx)); vm.runInContext(src, other);
+  let n = 0;
+  ctx.rowLinkOf_ = function () { if (!n++) { other.doGet({ parameter: { student: codeOf('가나중-가상갑'), peek: '1' } }); if (then) then(); } return keep.apply(this, arguments); };
+  SHEETS['결과']._rows[1][0] = '가상갑돌'; edit('결과', 2, 1); ctx.rowLinkOf_ = keep;
+}
+W('시트에서 이름을 고치는 도중에 조회가 끼어도', { write: () => { editWithReader(); } });
+W('시트에서 고치다가 죽어도', { write: () => { editWithReader(() => { SHEETS['결과']._rows[2][3] = 91; throw new Error('일부러'); }); } });
+W('새벽 청소의 한 단계가 죽어도', { write: () => {
+  const keep = ctx.refreshReportLinks; ctx.refreshReportLinks = () => { SHEETS['결과']._rows[1][3] = 55; throw new Error('일부러'); };
+  ctx.dailyMaintenance(); ctx.refreshReportLinks = keep; } });
+
+console.log('[성적표 담기] 차례 · 고장 · 크기 · 시간');
+{
+  const A0 = () => { fresh(baseRows(), ROST); PROPS.LINK_SALT = 'salt-x'; cacheOn(); return codeOf('가나중-가상갑'); };
+  /* 시트에 닿게 한 뒤에 판을 바꾼다 */
+  let A = A0();
+  const ev = [], F = ctx.SpreadsheetApp.flush, PS = ctx.PropertiesService;
+  ctx.SpreadsheetApp.flush = () => { ev.push('flush'); };
+  ctx.PropertiesService = { getScriptProperties: () => ({ getProperty: k => (k in PROPS ? PROPS[k] : null), setProperty: (k, v) => { if (k === 'REP_VER') ev.push('ver'); PROPS[k] = String(v); } }) };
+  P('가상갑', '가나중', 3, '첫 응시', 88);
+  T('판은 flush 바로 뒤에 바뀐다', ev.indexOf('ver') > 0 && ev[ev.indexOf('ver') - 1] === 'flush', ev.join());
+  ctx.SpreadsheetApp.flush = F;
+  /* 읽는 중에 다른 실행이 쓴 경우: 옛 시트로 만든 답은 옛 판 이름으로만 담긴다(다음 조회가 못 집는다). */
+  A = A0();
+  const ctx2 = vm.createContext(Object.assign({}, ctx)); vm.runInContext(src, ctx2);
+  const G = SHEETS['결과'].getDataRange; let once = true;
+  SHEETS['결과'].getDataRange = function () { const g = G.call(this); return { getValues: () => { const v = g.getValues(); if (once) { once = false; ctx2.doPost({ postData: { contents: JSON.stringify(body('가상갑', '가나중', 'ch1', 3, '첫 응시', 88)) } }); } return v; } }; };
+  const mid = JSON.parse(repText(A)).rows.length; delete SHEETS['결과'].getDataRange; SHEETS['결과'].getDataRange = G;
+  T('읽는 사이에 저장이 끼어들어도 다음 조회는 새 값', once === false && mid === 2 && JSON.parse(repText(A)).rows.length === 3, String(mid));
+  /* 판을 못 바꾸면(속성 쓰기 실패) 담기를 끈다 */
+  A = A0(); repText(A);
+  ctx.PropertiesService = { getScriptProperties: () => ({ getProperty: k => (k in PROPS ? PROPS[k] : null), setProperty: (k, v) => { if (k === 'REP_VER') throw new Error('Service invoked too many times'); PROPS[k] = String(v); } }) };
+  P('가상갑', '가나중', 3, '첫 응시', 88);
+  T('판을 못 바꿔도 낡은 답이 안 나간다', JSON.parse(repText(A)).rows.length === 3 && JSON.parse(repText(A)).rows.length === 3);
+  ctx.PropertiesService = PS;
+  /* 창고가 고장 나거나 없으면 예전처럼 */
+  A = A0(); CDEAD = true;
+  T('창고가 던져도 답이 나간다', repText(A) === truth(A));
+  cacheOff();
+  T('창고가 없어도 답이 나가고 저장도 된다', JSON.parse(repText(A)).rows.length === 2 && P('가상갑', '가나중', 3, '첫 응시', 88).ok === true && JSON.parse(repText(A)).rows.length === 3);
+  /* 100KB 를 넘으면 담지 않는다(한글은 한 글자 3바이트로 센다) */
+  A = A0(); SHEETS['결과']._rows[1][13] = '가'.repeat(40000);
+  const big = repText(A);
+  T('100KB 를 넘는 답은 담지 않는다', Buffer.byteLength(big) > 100 * 1024 && ![...CACHE.keys()].some(k => /:r:/.test(k)) && readsOf(() => repText(A)) >= 1 && repText(A) === truth(A));
+  T('바이트 세기가 맞는다', ['abc', '가나', 'é', '😀', 'ΔH = −5'].every(s => ctx.utf8Len_(s) === Buffer.byteLength(s)));
+  T('담는 이름은 250자 안 · 학생 이름이 안 들어간다', (() => { A = A0(); repText(A, { c: 'ch1' }); return [...CACHE.keys()].every(k => k.length < 200 && !/가상|가나/.test(k)); })());
+  /* 트리거가 못 잡은 손길은 보관 시간이 막는다 */
+  A = A0(); repText(A); SHEETS['결과']._rows[1][3] = 77;
+  CLOCK = ctx.REP_TTL * 1000 + 1000;
+  T('트리거가 못 잡은 고침도 보관 시간이 지나면 새 값', JSON.parse(repText(A)).rows[0].score === 77);
+  /* 한 칸을 못 읽은 답은 담지 않는다 */
+  A = A0(); SHEETS['심화기록'] = { getName: () => '심화기록', getLastRow() { throw new Error('Service Spreadsheets timed out'); }, isSheetHidden: () => false };
+  repText(A); delete SHEETS['심화기록'];
+  T('탭 하나를 못 읽어 비운 답은 담지 않는다', readsOf(() => repText(A)) >= 1);
+  T('기록이 없는 학생의 빈 답도 담지 않는다', (() => { const k = '사아중-가상기', t = k + '-' + ctx.tokenFor_(k); repText(t); return ![...CACHE.keys()].some(x => x.indexOf(':r:' + ctx.pubId_(k)) > 0); })());
+  /* 보낸 표시 · 미루기는 성적표와 무관하다 — 담아 둔 것을 버리지 않는다 */
+  A = A0(); repText(A); const v0 = PROPS.REP_VER;
+  post({ action: 'marksent', kind: 'retake', name: '가상갑', course: 'ch1', round: 1 }); post({ action: 'snooze', kind: 'retake', name: '가상갑', course: 'ch1', round: 1 });
+  T('보낸 표시 · 미루기는 판을 안 바꾼다', PROPS.REP_VER === v0 && readsOf(() => repText(A)) === 0);
+  cacheOff();
+}
+
+console.log('[성적표 담기] 시트에 쓰는 함수는 모두 판을 바꾸거나, 까닭이 적혀 있다');
+{
+  const FN = {}; src.split(/^(?=function [A-Za-z_])/m).forEach(p => { const m = /^function ([A-Za-z_0-9]+)/.exec(p); if (m) FN[m[1]] = p.split('\n/*')[0]; });
+  const WR = /\.(setValues?|appendRow|deleteRows?|clearContents?|clear|moveRows|setFormulas?)\(/;
+  /* 성적표 답에 안 실리는 탭 · 머리줄만 쓰는 함수 */
+  const FREE = ['sheet_', 'errSheet_', 'logErr_', 'mergeLogSheet_', 'mergeLogAdd_', 'challengeSheet_', 'emptySaltHit_', 'buildSendSheet', '_rememberCode_',
+    'viewSheet_', 'logView_', 'feeSheet_', 'monthlyIncomeSnapshot', 'sentSheet_', 'markSent_', 'snoozeSheet_', 'snooze_'];
+  /* 판은 부르는 쪽이 한 번에 바꾼다 */
+  const HELP = ['deleteRowsDesc_', 'markDropped_', 'aliasAdd_', 'svFixLinks_', 'svMigrate_', 'setKeyLink_', 'onEditRow_'];
+  const bumps = f => /repBump_\(\)/.test(FN[f] || '');
+  const writers = Object.keys(FN).filter(f => WR.test(FN[f]));
+  const lost = writers.filter(f => !bumps(f) && !FREE.includes(f) && !HELP.includes(f));
+  T('쓰는 함수 ' + writers.length + '개 가운데 빠진 것 없음', writers.length > 25 && lost.length === 0, lost.join(', '));
+  const bad = [];
+  HELP.forEach(h => Object.keys(FN).forEach(f => { if (f !== h && new RegExp('\\b' + h + '\\(').test(FN[f]) && !bumps(f) && !HELP.includes(f)) bad.push(f + ' → ' + h); }));
+  T('도우미를 부르는 함수도 모두 판을 바꾼다', bad.length === 0, bad.join(', '));
+  T('까닭 목록에 없는 이름이 남아 있지 않다', FREE.concat(HELP).every(f => writers.includes(f)), FREE.concat(HELP).filter(f => !writers.includes(f)).join(', '));
+}
+
 console.log(`\n결과: pass=${pass} fail=${fail}`);
 process.exit(fail ? 1 : 0);
