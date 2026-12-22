@@ -806,7 +806,7 @@ def run(d=None, seal=None, drop=None):
     return [rc, out.getvalue()]
 cp = lambda: json.loads(json.dumps(doc))
 q = sorted(k for k, x in doc['sec'].items() if x == 'q')
-solo = '속도 결정 단계'
+solo = '핵에너지'
 r = {'n': len(q), 'ok': run(), 'gone': run(drop=solo)}
 d = cp(); d['qref'].pop(q[0]); r['none'] = run(d)
 d = cp(); d['qref'][q[0]] = '차'; r['short'] = run(d)
@@ -816,9 +816,10 @@ r['less'] = run(seal=hi); r['noseal'] = run(seal=os.path.join(T, 'none.json'))
 print(json.dumps(r))
 `;
     const r = JSON.parse(execFileSync('python3', ['-c', code], { encoding: 'utf8', maxBuffer: 16 << 20 }).trim().split('\n').pop());
-    assert(r.n >= 60, '확인 문제로 잇는 자리가 너무 적다: ' + r.n);
+    /* 2026-12-22 에 70 → 36 — 강의가 보강되어 본문 절로 옮긴 만큼 줄었다(더 줄어도 좋은 일이다). 여기서는 «하나도 못 세는데 통과» 만 막는다. */
+    assert(r.n >= 10, '확인 문제로 잇는 자리가 너무 적다: ' + r.n);
     assert(r.ok[0] === 0, '멀쩡한 표인데 빨간불이다: ' + r.ok[1].slice(-300));
-    assert(r.gone[0] === 1 && /사라졌다\*\* 1: 속도 결정 단계 → 107#q/.test(r.gone[1]), '근거 글자가 확인 문제에서 빠졌는데 못 잡았다(숙제 칸에만 남은 글자를 확인 문제로 읽나): ' + r.gone[1].slice(-300));
+    assert(r.gone[0] === 1 && /사라졌다\*\* 1: 핵에너지 → 019#q/.test(r.gone[1]), '근거 글자가 확인 문제에서 빠졌는데 못 잡았다(숙제 칸에만 남은 글자를 확인 문제로 읽나): ' + r.gone[1].slice(-300));
     assert(r.none[0] === 1 && /근거 글자\(qref\)가 없다 1/.test(r.none[1]), 'qref 가 빈 자리를 못 잡았다');
     assert(r.short[0] === 1 && /너무 짧거나/.test(r.short[1]), '한 글자짜리 근거를 받았다');
     assert(r.less[0] === 1 && /줄었다\*\* — 이어진 문항/.test(r.less[1]), '이어진 문항이 줄었는데 초록이다');
