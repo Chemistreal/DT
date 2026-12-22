@@ -477,6 +477,35 @@ console.log('[문자] «조금» 은 7점 안일 때만 · 재시는 60문항 ·
   T('이름 칸의 학교는 문자에 안 싣는다', !/가나중/.test(s.msg) && /가상갑 학생/.test(s.msg), s.msg.slice(0, 60));
 }
 
+console.log('[문자] 두 원천(서버 문자발송 탭 · pending.html)이 같은 글이다');
+{
+  /* pending.html 의 문구 함수만 떼어 돌린다(통합 셸도 이 함수를 빌려 쓴다). */
+  const html = fs.readFileSync(path.join(__dirname, '..', 'pending.html'), 'utf8');
+  const course = /var COURSE=\{[^}]*\}/.exec(html)[0];
+  const code = html.slice(html.indexOf('var SCHOOL_TAIL'), html.indexOf('function markSent'));
+  const W1 = new Function('siteBase', course + ';' + code.replace(/function siteBase\(\)[^\n]*/, '') + '\nreturn { COURSE, justName, shareMsg, passMsg, retakeBacklogMsg };')(() => 'https://x/');
+  const KO = ctx.SEND_COURSE_KO, L = 'https://x/report.html?student=abc';
+  T('과목 이름이 같다', Object.keys(KO).every(c => W1.COURSE[c] === KO[c]), JSON.stringify([W1.COURSE, KO]));
+  const bad = [];
+  Object.keys(KO).forEach(c => [79.99, 78.33, 73, 72.5, 61.67, 0].forEach(sc => ['가상갑', '가상갑 가나중', '가상갑(가나중)'].forEach(nm => ['첫 응시', '정시'].forEach(att => {
+    const a = W1.shareMsg({ name: nm, course: c, round: 7, att, score: sc, next: '재시', link: L }, '1');
+    const b = ctx.sendSummary_([{ name: nm, course: c, round: 7, attempt: att, score: sc, pass: false, t: 1, link: L }]).msg;
+    if (a !== b) bad.push([c, sc, nm, att, a, b]);
+  }))));
+  T('첫 응시 미달의 재시 안내가 글자까지 같다(과목 5 · 점수 6 · 이름 꼴 3)', bad.length === 0, bad.length && JSON.stringify(bad[0]));
+  T('점수가 글자로 와도(화면의 복사 단추) 같다', W1.shareMsg({ name: '가상갑', course: 'ch1', round: 7, att: '첫 응시', score: '61.67', link: L }, '1') === ctx.sendRetakeMsg_('가상갑', KO.ch1, 7, 61.67, L));
+  const all = ['1', '2', '3'].map(s => W1.shareMsg({ name: '가상갑', course: 'ch1', round: 7, att: '재시', score: 61.67, link: L }, s))
+    .concat(W1.retakeBacklogMsg({ name: '가상갑', course: 'ch1', rounds: [3, 5], link: L }), ctx.sendRetakeMsg_('가상갑', KO.ch1, 7, 61.67, L));
+  const LINE = '재시는 틀린 개념을 중심으로 60문항을 새로 내며, 처음 본 문항과 겹치지 않습니다.';
+  T('재시를 설명하는 문장은 다섯 글이 모두 같다', all.every(m => m.split(LINE).length === 2), all.find(m => m.split(LINE).length !== 2));
+  T('60문항인 재시를 «짧게» · «금방» · «틀린 개념만» 이라 하지 않는다', !all.some(m => /짧게|금방|오래 걸리지|틀린 개념만/.test(m)));
+  T('문장 끝에 마침표가 빠지지 않는다', all.every(m => !/(습니다|니다|주세요) [가-힣]/.test(m)), all.find(m => /(습니다|니다|주세요) [가-힣]/.test(m)));
+  /* 통과 문자: 서버는 재시 횟수를 일부러 드러내지 않는다(정한 결정). */
+  const pm = ctx.sendSummary_([{ name: '가상갑', course: 'ch1', round: 7, attempt: '첫 응시', score: 60, pass: false, t: 1, link: L }, { name: '가상갑', course: 'ch1', round: 7, attempt: '재시', score: 70, pass: false, t: 2, link: L },
+    { name: '가상갑', course: 'ch1', round: 7, attempt: '재재재시', score: 85, pass: true, t: 3, link: L }]).msg;
+  T('서버 통과 문자는 몇 번째 재시인지 적지 않는다', /재시 85\.00점 통과/.test(pm) && !/재재|3차|2차|3번|세 번/.test(pm), pm);
+}
+
 console.log('[백업] 싣는 것은 그대로(칸 목록이 바뀌지 않았다)');
 {
   fresh([row('가상갑', '가나중', 'ch1', 1, '첫 응시', 85, DAY, { 22: '온라인', 24: 300000 })]);
