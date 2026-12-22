@@ -19,7 +19,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 COURSES = [
     ('ch1', '화학1', 'chem1', 18, [('chem1_volume1_rounds1to9.pdf', '1-9회'), ('chem1_volume2_rounds10to18.pdf', '10-18회')]),
     ('ch2', '화학2', 'chem2', 18, [('chem2_volume1_rounds1to9.pdf', '1-9회'), ('chem2_volume2_rounds10to18.pdf', '10-18회')]),
-    ('gc', '일반화학', None, 10, []),
+    ('gc', '일반화학', None, 10, [('chemgc_volume1_rounds1to5.pdf', '1-5회'), ('chemgc_volume2_rounds6to10.pdf', '6-10회')]),
 ]
 
 

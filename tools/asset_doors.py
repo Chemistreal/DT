@@ -55,6 +55,9 @@ KNOWN = {
     # 화학2(2022 개정) 선수노트 합본(2026-12-21). 회차별 18권은 materials.json 에 걸린다. 합본은 ZIP 으로 건넨다.
     'volumes/chem2n_volume1_rounds1to9.pdf',
     'volumes/chem2n_volume2_rounds10to18.pdf',
+    # 일반화학 선수노트 합본(2026-12-22). 회차별 10권은 materials.json 에 걸린다. 합본은 ZIP(tools/make_zips.py)으로 건넨다.
+    'volumes/chemgc_volume1_rounds1to5.pdf',
+    'volumes/chemgc_volume2_rounds6to10.pdf',
     # 맨 위 폴더(2026-12-21 부터 본다). 학습지 제출 양식 한 장 — 화면이 안 걸고 주소로 건넨다.
     'wb_submit_1page.pdf',
 }

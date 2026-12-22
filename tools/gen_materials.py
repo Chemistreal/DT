@@ -49,7 +49,7 @@ EXTRA = [
 ]
 # 회차별 오답노트(진실책). 파일 이름 규칙이 달라 따로 본다.
 TRUTH_DIR = 'truthbooks'
-TRUTH_COURSE = {'ch1': 'chem1', 'ch1s': 'chem1s', 'ch2': 'chem2', 'ch2n': 'chem2n', 'gc': None}
+TRUTH_COURSE = {'ch1': 'chem1', 'ch1s': 'chem1s', 'ch2': 'chem2', 'ch2n': 'chem2n', 'gc': 'chemgc'}
 
 
 def have(rel):

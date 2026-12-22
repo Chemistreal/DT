@@ -1200,6 +1200,9 @@
       },
       "omr": {
        "html": "omr_gc_round01.html"
+      },
+      "truthbook": {
+       "pdf": "truthbooks/chemgc_round01_truthbook_bw.pdf"
       }
      },
      "round": 1
@@ -1216,6 +1219,9 @@
       },
       "omr": {
        "html": "omr_gc_round02.html"
+      },
+      "truthbook": {
+       "pdf": "truthbooks/chemgc_round02_truthbook_bw.pdf"
       }
      },
      "round": 2
@@ -1232,6 +1238,9 @@
       },
       "omr": {
        "html": "omr_gc_round03.html"
+      },
+      "truthbook": {
+       "pdf": "truthbooks/chemgc_round03_truthbook_bw.pdf"
       }
      },
      "round": 3
@@ -1248,6 +1257,9 @@
       },
       "omr": {
        "html": "omr_gc_round04.html"
+      },
+      "truthbook": {
+       "pdf": "truthbooks/chemgc_round04_truthbook_bw.pdf"
       }
      },
      "round": 4
@@ -1264,6 +1276,9 @@
       },
       "omr": {
        "html": "omr_gc_round05.html"
+      },
+      "truthbook": {
+       "pdf": "truthbooks/chemgc_round05_truthbook_bw.pdf"
       }
      },
      "round": 5
@@ -1280,6 +1295,9 @@
       },
       "omr": {
        "html": "omr_gc_round06.html"
+      },
+      "truthbook": {
+       "pdf": "truthbooks/chemgc_round06_truthbook_bw.pdf"
       }
      },
      "round": 6
@@ -1296,6 +1314,9 @@
       },
       "omr": {
        "html": "omr_gc_round07.html"
+      },
+      "truthbook": {
+       "pdf": "truthbooks/chemgc_round07_truthbook_bw.pdf"
       }
      },
      "round": 7
@@ -1312,6 +1333,9 @@
       },
       "omr": {
        "html": "omr_gc_round08.html"
+      },
+      "truthbook": {
+       "pdf": "truthbooks/chemgc_round08_truthbook_bw.pdf"
       }
      },
      "round": 8
@@ -1328,6 +1352,9 @@
       },
       "omr": {
        "html": "omr_gc_round09.html"
+      },
+      "truthbook": {
+       "pdf": "truthbooks/chemgc_round09_truthbook_bw.pdf"
       }
      },
      "round": 9
@@ -1344,6 +1371,9 @@
       },
       "omr": {
        "html": "omr_gc_round10.html"
+      },
+      "truthbook": {
+       "pdf": "truthbooks/chemgc_round10_truthbook_bw.pdf"
       }
      },
      "round": 10
