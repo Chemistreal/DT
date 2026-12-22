@@ -721,6 +721,60 @@ async function assertNoOverflow(page, label) {
     assert(/lec-011/.test(r.withUnit), '단원을 넘기면 그 단원 강의여야 한다: ' + r.withUnit);
   });
 
+  /* lec-sys-11 — 확인 문제(#q)로 잇는 자리는 해설 한 문항이 근거인데, 그 문항은 exam 쪽에서 다시 뽑힌다.
+     근거 글자(qref)가 사라지면, qref 가 비면, 이어진 수가 줄면, 바닥 파일이 없으면 자가 빨간불이어야 한다.
+     exam 저장소 대신 임시 폴더에 강의 껍데기를 만들어 재므로 CI 에서도 같은 값이 나온다. */
+  await test('강의 링크 자 · 확인 문제 근거 글자 · 바닥 파일 — 사라지거나 줄면 빨간불', async page => {
+    const { execFileSync } = require('child_process');
+    const code = `
+import contextlib, io, json, os, sys, tempfile
+sys.path.insert(0, os.path.join(${JSON.stringify(ROOT)}, 'tools'))
+import lec_link as L
+T = tempfile.mkdtemp()
+doc = L.load(L.MAP)
+def write(d, drop=None):
+    pages = {}
+    for k, x in d['sec'].items():
+        n = d['byUnit'].get(k) or d['map'].get(k)
+        p = pages.setdefault(n, {'a': set(), 'q': []})
+        p['a'].add('q' if x == 'q' else 's' + x)
+        if x == 'q' and k != drop: p['q'].append(d['qref'].get(k, ''))
+    for n, p in pages.items():
+        body = ''.join('<div class="sec" id="%s"></div>' % a for a in sorted(p['a']) if a != 'q')
+        body += '<div class="sec lq" id="q"><p>%s</p><p class="lq__src">끝</p></div>' % '</p><p>'.join(x.replace('&', '&amp;').replace('<', '&lt;') for x in p['q'])
+        body += '<div class="hw">%s</div>' % (doc['qref'].get(drop, '') if drop else '')
+        io.open(os.path.join(T, d['lectures'][n]['file']), 'w', encoding='utf-8').write(body)
+def run(d=None, seal=None, drop=None):
+    m = os.path.join(T, 'map.json'); io.open(m, 'w', encoding='utf-8').write(json.dumps(d or doc, ensure_ascii=False))
+    write(d or doc, drop)
+    keep = L.MAP, L.SEAL, L.EXAM
+    L.MAP, L.SEAL, L.EXAM = m, seal or keep[1], T
+    sys.argv = ['lec_link.py', '--check']
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out): rc = L.main()
+    L.MAP, L.SEAL, L.EXAM = keep
+    return [rc, out.getvalue()]
+cp = lambda: json.loads(json.dumps(doc))
+q = sorted(k for k, x in doc['sec'].items() if x == 'q')
+solo = '속도 결정 단계'
+r = {'n': len(q), 'ok': run(), 'gone': run(drop=solo)}
+d = cp(); d['qref'].pop(q[0]); r['none'] = run(d)
+d = cp(); d['qref'][q[0]] = '차'; r['short'] = run(d)
+hi = os.path.join(T, 'hi.json'); was = L.load(L.SEAL)['바닥']
+io.open(hi, 'w', encoding='utf-8').write(json.dumps({'바닥': {'문항': was['문항'] + 1, '오개념': was['오개념']}}))
+r['less'] = run(seal=hi); r['noseal'] = run(seal=os.path.join(T, 'none.json'))
+print(json.dumps(r))
+`;
+    const r = JSON.parse(execFileSync('python3', ['-c', code], { encoding: 'utf8', maxBuffer: 16 << 20 }).trim().split('\n').pop());
+    assert(r.n >= 60, '확인 문제로 잇는 자리가 너무 적다: ' + r.n);
+    assert(r.ok[0] === 0, '멀쩡한 표인데 빨간불이다: ' + r.ok[1].slice(-300));
+    assert(r.gone[0] === 1 && /사라졌다\*\* 1: 속도 결정 단계 → 107#q/.test(r.gone[1]), '근거 글자가 확인 문제에서 빠졌는데 못 잡았다(숙제 칸에만 남은 글자를 확인 문제로 읽나): ' + r.gone[1].slice(-300));
+    assert(r.none[0] === 1 && /근거 글자\(qref\)가 없다 1/.test(r.none[1]), 'qref 가 빈 자리를 못 잡았다');
+    assert(r.short[0] === 1 && /너무 짧거나/.test(r.short[1]), '한 글자짜리 근거를 받았다');
+    assert(r.less[0] === 1 && /줄었다\*\* — 이어진 문항/.test(r.less[1]), '이어진 문항이 줄었는데 초록이다');
+    assert(r.noseal[0] === 1 && /바닥 파일이 없다/.test(r.noseal[1]), '바닥 파일이 없는데 초록이다');
+  });
+
   /* 은행의 문장·개념 이름·해설은 JSON 글자 그대로다. innerHTML 에 날로 넣으면
      「Q<K 정반응·Q>K 역반응」 의 <K …> 가 태그로 먹혀 『QK 역반응』 이 된다 —
      2026-09-11 은행을 회차 파일에서 다시 만들며 GC-123 에서 실제로 그랬다.

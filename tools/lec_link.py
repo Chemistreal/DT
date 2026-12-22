@@ -71,6 +71,17 @@
 
 (표의 설명 글은 `about` 칸에 있다. 예전에는 그 자리가 `note` 였다.)
 
+■ 확인 문제 자리의 근거 글자 — qref (2026-12-22)
+
+sec 가 "q" 인 자리는 «확인 문제 한 문항의 해설» 이 근거다. 그런데 그 문항은 exam 의
+tools/lecture_quiz.py 가 은행이 바뀔 때마다 **다시 고른다**. 근거 문항이 빠져도 id="q" 는
+남으므로 anchor 만 봐서는 모른다 — 학생은 그 개념이 없는 확인 문제로 간다. 그래서 자리마다
+근거 문장의 짧은 조각을 `qref` 표에 적고({ "<sec 와 같은 키>": "B에 대해 0차" }), exam 저장소가
+곁에 있으면 `--check` 가 그 글자가 **확인 문제 절 안에** 아직 있는지 본다(띄어쓰기와 태그는 무시).
+CI 에는 exam 저장소가 없어 «모든 q 자리에 qref 가 있는가» 만 본다 — 글자까지 보려면 두 저장소가
+함께 있는 자리에서 돌린다. 글자가 사라졌으면 그 강의의 확인 문제를 열어 보고, 같은 개념의 문항이
+아직 있으면 qref 를 고치고, 없으면 다른 강의·절로 옮기거나 unmapped 로 돌린다.
+
 ■ 과목 안에서만 찾는 과목 — 화학Ⅰ 심화 ch1s (설계 8단계, 2026-10-03)
 
 화학Ⅰ 심화의 개념 이름 211개 가운데 18개가 화학Ⅰ 이름과 글자까지 같다(「전기음성도」
@@ -97,6 +108,7 @@
 """
 import collections
 import glob
+import html
 import io
 import json
 import os
@@ -117,6 +129,8 @@ WIP = os.path.join(ROOT, 'tools', '_lecwip')
 EXAM = '/home/user/exam'
 SEP = '|'
 NOTE_MAX = 40   # 부분 적합 한 줄의 글자 수 상한 — 휴대폰 한 줄
+QREF_MIN = 5    # 근거 글자 조각의 길이(띄어쓰기 빼고) — 너무 짧으면 아무 데서나 맞는다
+QREF_MAX = 40
 
 
 def load(p):
@@ -148,6 +162,20 @@ def round_files(scoped=False):
         if course_of(f) in NOT_YET or (course_of(f) in SCOPED) != scoped:
             continue
         yield f
+
+
+def squeeze(t):
+    """태그·띄어쓰기를 뺀 글자만. 근거 조각(qref)과 강의 글을 같은 꼴로 맞대려고 쓴다."""
+    return re.sub(r'\s+', '', html.unescape(re.sub(r'<[^>]+>', '', t)))
+
+
+def quiz_text(page):
+    """강의 한 편에서 확인 문제 절(id="q")의 글자만. 뒤따르는 숙제 칸·다음 절은 넣지 않는다."""
+    i = page.find('id="q"')
+    if i < 0:
+        return ''
+    ends = [e for e in (page.find(w, i) for w in ('class="lq__src"', 'class="hw"', 'class="sec"')) if e > 0]
+    return squeeze(page[i:min(ends)] if ends else page[i:])
 
 
 def is_scoped(k):
@@ -622,12 +650,33 @@ def main():
             want = 'id="q"' if x == 'q' else 'id="s%s"' % x
             if want not in cache[f]:
                 sec_ghost.append('%s → %s#%s' % (k, nn, x))
+
+    # ── 확인 문제 자리의 근거 글자(qref) ──
+    qr = doc.get('qref') if isinstance(doc.get('qref'), dict) else {}
+    q_sites = {k for k, x in sc.items() if x == 'q'}
+    qr_none = sorted(q_sites - set(qr))
+    qr_extra = sorted(set(qr) - q_sites)
+    qr_len = sorted(k for k, x in qr.items()
+                    if not isinstance(x, str) or not QREF_MIN <= len(squeeze(x)) <= QREF_MAX)
+    qr_gone = []
+    if exam_here:
+        for k in sorted(q_sites & set(qr)):
+            nn = bu.get(k) if k in bu else mp.get(k)
+            f = os.path.join(EXAM, (lec.get(nn) or {}).get('file') or '_')
+            if k not in qr_len and cache.get(f) and squeeze(qr[k]) not in quiz_text(cache[f]):
+                qr_gone.append('%s → %s#q «%s»' % (k, nn, qr[k]))
+
     names = set(mp) | bu_names | {k for k in bu if is_scoped(k)}
     sec_names = {k.split(SEP, 1)[1] if SEP in k and not is_scoped(k) else k for k in sc}
     print('절까지 이어진 오개념 %d종(%d 중) · 자리 %d(map·byUnit %d 중; 본문 절 %d · 확인 문제 %d)%s'
           % (len(sec_names & names), len(names), len(sc), len(mp) + len(bu),
              sum(1 for x in sc.values() if x != 'q'), sum(1 for x in sc.values() if x == 'q'),
              '' if exam_here else ' — exam 저장소가 없어 anchor 는 형식만 봤다'))
+
+    print('확인 문제 근거 글자 %d자리 가운데 %d자리에 적혀 있다%s'
+          % (len(q_sites), len(q_sites & set(qr)),
+             ' — 그 글자가 확인 문제 안에 아직 있는지도 봤다' if exam_here
+             else ' — exam 저장소가 없어 글자가 남아 있는지는 못 봤다'))
 
     # ── 부분 적합 한 줄(note) 표 ──
     raw_nt = doc.get('note', {})
@@ -676,6 +725,20 @@ def main():
     if sec_ghost:
         bad = True
         print('\nexam 강의 파일에 그 절 anchor 가 없다 %d: %s' % (len(sec_ghost), ', '.join(sec_ghost[:8])))
+    if qr_none:
+        bad = True
+        print('\n확인 문제(#q)로 잇는데 근거 글자(qref)가 없다 %d: %s' % (len(qr_none), ', '.join(qr_none[:8])))
+    if qr_extra:
+        bad = True
+        print('\nqref 표의 키가 확인 문제 자리가 아니다 %d: %s' % (len(qr_extra), ', '.join(qr_extra[:8])))
+    if qr_len:
+        bad = True
+        print('\nqref 가 너무 짧거나 길다(%d~%d자) %d: %s'
+              % (QREF_MIN, QREF_MAX, len(qr_len), ', '.join('%s=%r' % (k, qr[k]) for k in qr_len[:8])))
+    if qr_gone:
+        bad = True
+        print('\n**근거 글자가 확인 문제에서 사라졌다** %d: %s' % (len(qr_gone), ', '.join(qr_gone[:8])))
+        print('  → 그 강의의 확인 문제가 다시 뽑힌 것이다. 같은 개념의 문항이 남았으면 qref 를 고치고, 없으면 자리를 옮긴다.')
     if ghost:
         bad = True
         print('\n없는 강의로 보내는 자리 %d: %s' % (len(ghost), ', '.join(ghost[:10])))
@@ -710,17 +773,23 @@ def main():
 
     if '--seal' in sys.argv:
         io.open(SEAL, 'w', encoding='utf-8').write(json.dumps(
-            {'설명': '이어진 문항 수. 이 수는 **늘기만 한다** — 줄면 빨간불이다.',
+            {'설명': '이어진 문항·오개념 수. 이 수는 **늘기만 한다** — 줄면 빨간불이다. '
+                    '회차 문항 자체가 줄어 함께 준 것이면 까닭을 커밋에 적고 --seal 로 다시 적는다.',
              '바닥': {'문항': covQ, '오개념': covT}},
             ensure_ascii=False, indent=1, sort_keys=True) + '\n')
         print('\n지금 값을 tools/lec_link.json 에 바닥으로 적었다.')
         return 0
-    if os.path.exists(SEAL):
+    # 바닥 파일이 없으면 «줄었나» 를 못 본다. 없는 것을 조용히 넘기면 검사가 있는 줄 안다(2026-12-22 까지 그랬다).
+    if not os.path.exists(SEAL):
+        bad = True
+        print('\n바닥 파일이 없다(%s) — python3 tools/lec_link.py --seal 로 적는다' % os.path.basename(SEAL))
+    else:
         was = load(SEAL).get('바닥', {})
-        if covQ < was.get('문항', 0):
-            bad = True
-            print('\n**줄었다** — 이어진 문항 %d → %d' % (was['문항'], covQ))
-        elif covQ > was.get('문항', 0):
+        for name, now in (('문항', covQ), ('오개념', covT)):
+            if now < was.get(name, 0):
+                bad = True
+                print('\n**줄었다** — 이어진 %s %d → %d' % (name, was[name], now))
+        if covQ > was.get('문항', 0):
             print('\n늘었다 — 이어진 문항 %d → %d. --seal 로 새 바닥을 적는다.'
                   % (was['문항'], covQ))
     if bad:
