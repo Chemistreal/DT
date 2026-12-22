@@ -1226,6 +1226,56 @@
    "size": 619205,
    "asset": "truthbooks__chem2n_round18_truthbook_bw.a1338a94.pdf"
   },
+  "truthbooks/chemgc_round01_truthbook_bw.pdf": {
+   "sha256": "d1ec6cea4b639dc8d479caada91c0286ed6ae1159f771d5b1070feeb8f181ce8",
+   "size": 617419,
+   "asset": "truthbooks__chemgc_round01_truthbook_bw.d1ec6cea.pdf"
+  },
+  "truthbooks/chemgc_round02_truthbook_bw.pdf": {
+   "sha256": "1465e2ebd2d9bd05b5b352b684a6910297fc4ebf7f44dd0ec6f337df496179fe",
+   "size": 571957,
+   "asset": "truthbooks__chemgc_round02_truthbook_bw.1465e2eb.pdf"
+  },
+  "truthbooks/chemgc_round03_truthbook_bw.pdf": {
+   "sha256": "47e2ff5adbc0fb2133dd22dd00a0a6bfe398d2e28dd58b2fab4b82c2c8f59005",
+   "size": 616928,
+   "asset": "truthbooks__chemgc_round03_truthbook_bw.47e2ff5a.pdf"
+  },
+  "truthbooks/chemgc_round04_truthbook_bw.pdf": {
+   "sha256": "6b6a9d7d1020cd36e2df1cb529fd0ac1d2ea5753005aa8b38d5efddc27dd561f",
+   "size": 538696,
+   "asset": "truthbooks__chemgc_round04_truthbook_bw.6b6a9d7d.pdf"
+  },
+  "truthbooks/chemgc_round05_truthbook_bw.pdf": {
+   "sha256": "f5dc8c5cdf51fd80ead30070992e37e6d9c36f5b3f33a7381e3be83e98ab92a1",
+   "size": 611744,
+   "asset": "truthbooks__chemgc_round05_truthbook_bw.f5dc8c5c.pdf"
+  },
+  "truthbooks/chemgc_round06_truthbook_bw.pdf": {
+   "sha256": "8278d3c76d03e54c67c9b0deb2e9c4cc46397fa4af78e74b94866d560050061b",
+   "size": 572577,
+   "asset": "truthbooks__chemgc_round06_truthbook_bw.8278d3c7.pdf"
+  },
+  "truthbooks/chemgc_round07_truthbook_bw.pdf": {
+   "sha256": "abba5263d3a99169ea72c38c67e265c648df186bb5f5e190d1ed27eed096d8ab",
+   "size": 542788,
+   "asset": "truthbooks__chemgc_round07_truthbook_bw.abba5263.pdf"
+  },
+  "truthbooks/chemgc_round08_truthbook_bw.pdf": {
+   "sha256": "ee8b48c1e3506e006535e6a5d1e6059cc7641aac5f15a9b3b16530d4ffc9dd46",
+   "size": 534664,
+   "asset": "truthbooks__chemgc_round08_truthbook_bw.ee8b48c1.pdf"
+  },
+  "truthbooks/chemgc_round09_truthbook_bw.pdf": {
+   "sha256": "933f7d151f4321fb1ae519027d0b2265d52ebbfc9a7af5902098482cf7290a9c",
+   "size": 560904,
+   "asset": "truthbooks__chemgc_round09_truthbook_bw.933f7d15.pdf"
+  },
+  "truthbooks/chemgc_round10_truthbook_bw.pdf": {
+   "sha256": "7e7b6241d5025f6eff38aed3aee72475812b53f4d18ebf6a6277d726af63c7b7",
+   "size": 701346,
+   "asset": "truthbooks__chemgc_round10_truthbook_bw.7e7b6241.pdf"
+  },
   "volumes/chem1_volume1_rounds1to9.pdf": {
    "sha256": "249989ec235f0b64d4f5272fc85db60349f40301310d3ef0b6d82ad385071aeb",
    "size": 27301510,
@@ -1265,6 +1315,16 @@
    "sha256": "73325a524d908bbdd623c9a61c0f33780b03368d41584f503754413e39b4e86b",
    "size": 5345069,
    "asset": "volumes__chem2n_volume2_rounds10to18.73325a52.pdf"
+  },
+  "volumes/chemgc_volume1_rounds1to5.pdf": {
+   "sha256": "23eb7fd34f2210564b6a9fc52b89ef89d68991fb8c1126af621540d5eb027161",
+   "size": 3050976,
+   "asset": "volumes__chemgc_volume1_rounds1to5.23eb7fd3.pdf"
+  },
+  "volumes/chemgc_volume2_rounds6to10.pdf": {
+   "sha256": "1023cba445aac3fcdbb48a38c3e9f6bd23bc1787d999ad2afdc6e3f96d308521",
+   "size": 2999792,
+   "asset": "volumes__chemgc_volume2_rounds6to10.1023cba4.pdf"
   },
   "wb_submit_1page.pdf": {
    "sha256": "4b3ff098c2691b3deea50a261747521e2a38866c150cc2be7ad02ec465a0c506",
