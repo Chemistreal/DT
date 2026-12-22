@@ -551,6 +551,18 @@ console.log('[문자] 두 원천(서버 문자발송 탭 · pending.html)이 같
     if (a !== b) bad.push([c, sc, nm, att, a, b]);
   }))));
   T('첫 응시 미달의 재시 안내가 글자까지 같다(과목 5 · 점수 6 · 이름 꼴 3)', bad.length === 0, bad.length && JSON.stringify(bad[0]));
+  /* 재시까지 보고 못 넘긴 학생(2026-12-22 · M-1) — 두 쪽 다 **마지막에 본 시도**의 이름과 점수를 적는다.
+     예전에는 서버가 늘 첫 응시 점수를 적어서, 어디서 복사했느냐에 따라 학부모가 다른 점수를 받았다. */
+  const bad2 = [];
+  [['재시', '재시'], ['재재시', '재재시'], ['재재재시', '재시 3차']].forEach(([lab, shown]) => ['가상갑', '가상갑 가나중'].forEach(nm => {
+    const rows = [{ name: nm, course: 'ch1', round: 7, attempt: '첫 응시', score: 61.67, pass: false, t: 1, link: L }];
+    for (let i = 1; i <= lab.length - 1; i++) rows.push({ name: nm, course: 'ch1', round: 7, attempt: '재'.repeat(i) + '시', score: 61.67 + 4 * i, pass: false, t: 1 + i, link: L });
+    const last = rows[rows.length - 1];
+    const a = W1.shareMsg({ name: nm, course: 'ch1', round: 7, att: shown, score: last.score.toFixed(2), next: '재시', link: L }, '1');
+    const b = ctx.sendSummary_(rows.slice().reverse()).msg;
+    if (a !== b || b.indexOf('7회 ' + shown + '에서 ' + last.score.toFixed(2) + '점으로') < 0 || /첫 응시에서/.test(b)) bad2.push([lab, nm, a, b]);
+  }));
+  T('재시 미달의 재시 안내도 글자까지 같다 — 마지막에 본 시도의 이름과 점수', bad2.length === 0, bad2.length && JSON.stringify(bad2[0]));
   T('점수가 글자로 와도(화면의 복사 단추) 같다', W1.shareMsg({ name: '가상갑', course: 'ch1', round: 7, att: '첫 응시', score: '61.67', link: L }, '1') === ctx.sendRetakeMsg_('가상갑', KO.ch1, 7, 61.67, L));
   const all = ['1', '2', '3'].map(s => W1.shareMsg({ name: '가상갑', course: 'ch1', round: 7, att: '재시', score: 61.67, link: L }, s))
     .concat(W1.retakeBacklogMsg({ name: '가상갑', course: 'ch1', rounds: [3, 5], link: L }), ctx.sendRetakeMsg_('가상갑', KO.ch1, 7, 61.67, L));

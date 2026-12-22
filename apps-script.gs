@@ -3125,10 +3125,15 @@ function sendPassMsg_(name, courseKo, round, jeongsi, passScore, passAttempt, li
    · «조금 못 미쳤습니다» 는 통과선과 7점 안일 때만. 첫 응시 미달의 37%가 70점 미만이었다.
    · 재시는 «틀린 개념만» 이 아니라 **틀린 개념을 중심으로 60문항**이다(엔진이 늘 60문항을 낸다). */
 function shortOf_(score) { var g = PASS_SCORE - Number(score); return isFinite(g) && g <= 7 ? '조금 못 미쳤습니다' : '못 미쳤습니다'; }
-function sendRetakeMsg_(name, courseKo, round, firstScore, link) {
+/* 점수는 **마지막에 본 시도**의 것을 적는다(2026-12-22 · 결정 대장 M-1). 예전에는 이 탭이 늘 첫 응시 점수를 적어서,
+   재시까지 보고도 못 넘긴 학생의 학부모가 pending.html 의 복사 단추로 받은 글과 다른 점수를 받았다 — 재시에서 75점을
+   받았는데 «첫 응시 62점» 이라는 글을 다시 받으면 재시를 안 본 것으로 읽힌다. 첫 응시만 본 학생의 글은 전과 한 글자도 같다.
+   att: 그 시도의 라벨(없거나 첫 응시면 «첫 응시» · 재시부터는 attDisp_ 의 이름 — pending.html 의 attDisp 와 같은 말). */
+function sendRetakeMsg_(name, courseKo, round, score, link, att) {
+  var an = attOrd_(att) >= 1 ? attDisp_(att) : '첫 응시';
   return '[다원교육 영재관 · 화학] ' + name + ' 학생 재시 안내\n\n'
     + '안녕하세요, 화학 조준모입니다.\n\n'
-    + name + ' 학생이 ' + courseKo + ' ' + round + '회 첫 응시에서 ' + pt_(firstScore) + '점으로 통과선(' + PASS_SCORE + '점)에 ' + shortOf_(firstScore) + '. 저희 반은 틀린 개념을 다시 잡아 통과까지 마무리하는 재시 과정을 둡니다.\n\n'
+    + name + ' 학생이 ' + courseKo + ' ' + round + '회 ' + an + '에서 ' + pt_(score) + '점으로 통과선(' + PASS_SCORE + '점)에 ' + shortOf_(score) + '. 저희 반은 틀린 개념을 다시 잡아 통과까지 마무리하는 재시 과정을 둡니다.\n\n'
     + '아래 링크에서 취약 개념을 강의록으로 보강한 뒤 재시를 보면 됩니다. 재시는 틀린 개념을 중심으로 60문항을 새로 내며, 처음 본 문항과 겹치지 않습니다.\n\n'
     + '▶ ' + link + '\n\n'
     + '이번 주 안에 마무리하면 다음 회차를 편하게 이어갈 수 있습니다. 감사합니다.\n\n조준모 드림';
@@ -3143,8 +3148,9 @@ function sendSummary_(rowsOfSC) {
   /* 이름 칸에 학교를 붙여 낸 학생('홍길동 두레중')도 문자에는 이름까지만(pending 의 justName 과 같다). */
   var name = splitSchool_(latest.name).name, ck = SEND_COURSE_KO[latest.course] || latest.course, round = latest.round, link = latest.link;
   if (passAtt) return { status: '통과', msg: sendPassMsg_(name, ck, round, jeongsi, passAtt.score, passAtt.attempt, link) };
-  var baseScore = jeongsi ? jeongsi.score : att[0].score;   // 정시 없으면 가장 이른 기록 점수
-  return { status: '재시 안내', msg: sendRetakeMsg_(name, ck, round, baseScore, link) };
+  /* 마지막에 본 시도(시도 순서가 가장 뒤 · 같으면 늦게 낸 것) — pending_ 의 lastRow 와 같은 줄을 고른다. */
+  var lastAtt = att[att.length - 1];
+  return { status: '재시 안내', msg: sendRetakeMsg_(name, ck, round, lastAtt.score, link, lastAtt.attempt) };
 }
 
 /* 설문(화학1 돌아보기) 줄의 문자 — 점수·통과가 없다. 링크는 진단 보고서(Word 저장 단추가 있는 화면). */
