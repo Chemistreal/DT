@@ -401,6 +401,64 @@ console.log('[재시 신호] 찍기 구간 · 연달아 · 한쪽 답 · 명단 
   T('stale 은 예전 그대로(셸 호환)', P.stale.length === 2);
 }
 
+console.log('[재시 횟수] 재시를 두 번 넘게 보고도 통과 전이면 딱지 · 막지는 않는다');
+{
+  fresh([
+    row('가상갑', '가나중', 'ch1', 3, '첫 응시', 55, 6 * DAY), row('가상갑', '가나중', 'ch1', 3, '재시', 70, 5 * DAY), row('가상갑', '가나중', 'ch1', 3, '재재시', 75, 4 * DAY),
+    row('가상을', '가나중', 'ch1', 3, '첫 응시', 70, 4 * DAY), row('가상을', '가나중', 'ch1', 3, '재시', 75, 3 * DAY),
+    row('가상병', '가나중', 'ch1', 3, '첫 응시', 70, 4 * DAY),
+  ], []);
+  const P = get({ action: 'pending' }).pending, of = n => P.active.filter(p => p.name === n)[0] || {};
+  const RT = f => /^재시 \d+번/.test(f);
+  T('재시 두 번 · 통과 전 → 횟수와 딱지', of('가상갑').retakes === 2 && (of('가상갑').flags || []).indexOf('재시 2번 · 아직 통과 전') >= 0, JSON.stringify([of('가상갑').retakes, of('가상갑').flags]));
+  T('재시 한 번은 딱지가 없다', of('가상을').retakes === 1 && !(of('가상을').flags || []).some(RT), JSON.stringify(of('가상을').flags));
+  T('재시를 안 봤으면 0', of('가상병').retakes === 0 && !(of('가상병').flags || []).some(RT));
+  T('딱지가 붙어도 다음 재시는 그대로 열려 있다(통과할 때까지)', of('가상갑').nextNeeded === '재재재시', of('가상갑').nextNeeded);
+  T('횟수 세기 — 같은 시도가 두 줄이어도 한 번', ctx.retakeCount_([{ attempt: '재시' }, { attempt: '재시' }, { attempt: '첫 응시' }]) === 1 && ctx.retakeCount_([]) === 0);
+}
+
+console.log('[반복 개념] 서로 다른 회차의 첫 응시에서 두 번 이상 틀린 개념 — 선생님 화면만');
+{
+  const W = (name, course, round, att, ago, mis, extra) => row(name, '가나중', course, round, att, 70, ago, Object.assign({ 13: mis }, extra || {}));
+  fresh([
+    /* 가상갑: «결합 기초» 를 세 회차 첫 응시에서 모두 틀림. «옥텟 규칙» 은 1회 재시와 3회 첫 응시 — 재시는 안 센다. */
+    W('가상갑', 'ch1', 1, '첫 응시', 20 * DAY, '결합 기초 / 루이스 전자점식'), W('가상갑', 'ch1', 1, '재시', 19 * DAY, '옥텟 규칙'),
+    W('가상갑', 'ch1', 2, '첫 응시', 13 * DAY, '결합 기초 / 몰 정의'), W('가상갑', 'ch1', 3, '첫 응시', 6 * DAY, '결합 기초 / 옥텟 규칙'),
+    /* 가상을: «루이스 전자점식» 은 1·2회에 틀리고 3회(물었다)에는 맞힘 → 잡혀 가는 중. 이름이 갈린 «불활성 기체» 는 대표 이름으로 합친다. */
+    W('가상을', 'ch1', 1, '첫 응시', 20 * DAY, '루이스 전자점식'), W('가상을', 'ch1', 2, '첫 응시', 13 * DAY, '루이스 전자점식 / 불활성 기체'),
+    W('가상을', 'ch1', 3, '첫 응시', 6 * DAY, '비활성 기체'),
+    /* 가상병: 회차별 개념 표에 없는 회차(일반화학 40 · 41회) — 틀린 회차만 물은 것으로 센다. */
+    W('가상병', 'gc', 40, '첫 응시', 9 * DAY, '자기성'), W('가상병', 'gc', 41, '첫 응시', 2 * DAY, '자기성'),
+    /* 오래된 기록: 가상정은 명단에 없어 빠지고, 가상무는 명단에 있어 남는다. 검사용 줄은 언제나 빠진다. */
+    W('가상정', 'ch1', 1, '첫 응시', 110 * DAY, '결합 기초'), W('가상정', 'ch1', 2, '첫 응시', 100 * DAY, '결합 기초'),
+    W('가상무', 'ch1', 1, '첫 응시', 110 * DAY, '결합 기초'), W('가상무', 'ch1', 2, '첫 응시', 100 * DAY, '결합 기초'),
+    W('테스트갑', 'ch1', 1, '첫 응시', 9 * DAY, '결합 기초', { 15: 'TEST' }), W('테스트갑', 'ch1', 2, '첫 응시', 2 * DAY, '결합 기초', { 15: 'TEST' }),
+    /* 한 회차만 틀린 학생은 표에 없다 */
+    W('가상기', 'ch1', 1, '첫 응시', 9 * DAY, '결합 기초'), W('가상기', 'ch1', 2, '첫 응시', 2 * DAY, '몰 정의'),
+  ], [{ label: '화학1 토6-9', course: 'ch1', students: ['가상갑', '가상을', '가상무'] }]);
+  const R = get({ action: 'repeatmis' }).repeat, of = n => R.rows.filter(r => r.name === n)[0], it = (n, m) => ((of(n) || {}).list || []).filter(x => x.mis === m)[0];
+  T('창구로 읽힌다 · 기본 60일 · 두 회차부터', R && R.days === 60 && R.minRounds === 2 && Array.isArray(R.rows), JSON.stringify(R).slice(0, 120));
+  T('세 회차 첫 응시에서 틀린 개념 — 회차 · 물은 횟수 · 고질 · 아직 안 잡힘', JSON.stringify(it('가상갑', '결합 기초')) === JSON.stringify({ mis: '결합 기초', rounds: [1, 2, 3], asked: 3, chronic: true, open: true }), JSON.stringify(it('가상갑', '결합 기초')));
+  T('재시에서 틀린 것은 세지 않는다 · 한 회차만 틀린 개념은 안 싣는다', of('가상갑').list.length === 1, JSON.stringify(of('가상갑').list));
+  T('나중 회차에서 맞혔으면 open 이 꺼진다(물은 3회 가운데 2회)', JSON.stringify(it('가상을', '루이스 전자점식')) === JSON.stringify({ mis: '루이스 전자점식', rounds: [1, 2], asked: 3, chronic: true, open: false }), JSON.stringify(it('가상을', '루이스 전자점식')));
+  T('갈린 이름은 대표 이름으로 합친다', !!it('가상을', '비활성 기체') && it('가상을', '비활성 기체').rounds.join() === '2,3' && !it('가상을', '불활성 기체'), JSON.stringify(of('가상을').list));
+  T('아직 안 잡힌 개념이 앞에 선다', of('가상을').list[0].mis === '비활성 기체' && of('가상을').open === 1, JSON.stringify(of('가상을').list.map(x => x.mis)));
+  T('표에 없는 회차는 틀린 회차만 센다(고질 문턱 3회에 못 미침)', JSON.stringify(it('가상병', '자기성')) === JSON.stringify({ mis: '자기성', rounds: [40, 41], asked: 2, chronic: false, open: true }), JSON.stringify(it('가상병', '자기성')));
+  T('학생 줄에 과목 · 본 회차 수 · 성적표 링크가 실린다', of('가상갑').course === 'ch1' && of('가상갑').taken === 3 && of('가상갑').reportLink === 'L' && of('가상갑').school === '가나중', JSON.stringify(Object.assign({}, of('가상갑'), { list: 0 })));
+  T('오래된 기록은 명단에 있는 학생만', !of('가상정') && !!of('가상무') && of('가상무').inRoster === true, JSON.stringify(R.rows.map(r => r.name)));
+  T('기간을 넓히면 나온다', ctx.repeatMis_(200).rows.some(r => r.name === '가상정') && get({ action: 'repeatmis', days: '200' }).repeat.days === 200);
+  T('검사용 줄과 한 회차만 틀린 학생은 없다', !of('테스트갑') && !of('가상기'));
+  T('아직 안 잡힌 개념이 많은 학생이 위에', R.rows.map(r => r.open).every((n, i, a) => i === 0 || a[i - 1] >= n), JSON.stringify(R.rows.map(r => [r.name, r.open])));
+  /* 통계에서 뺀 묶음은 여기서도 뺀다 */
+  SHEETS['_meta']._rows[0][0] = '["가나중-가상갑#ch1#3"]';
+  const R2 = get({ action: 'repeatmis' }).repeat.rows.filter(r => r.name === '가상갑')[0];
+  T('통계 제외 묶음은 뺀다', R2 && R2.list[0].rounds.join() === '1,2' && R2.taken === 2, JSON.stringify(R2 && R2.list));
+  SHEETS['_meta']._rows[0][0] = '';
+  /* 이름이 실리는 창구다 — 익명 창구가 이름을 싣게 되면 안 되고, 시트에 적는 것도 없어야 한다. */
+  T('익명 창구(cohortmis)는 그대로 익명', get({ action: 'cohortmis' }).rows.every(r => !('name' in r)));
+  T('읽기만 한다(새 탭 없음) · 삼킨 예외 0건', !Object.keys(SHEETS).some(n => /반복|repeat/i.test(n)) && errRows().length === 0, JSON.stringify([Object.keys(SHEETS), errRows()]));
+}
+
 console.log('[다시 풀기 막기] 학교 끝 학년 숫자만 다르게 적어도 막는다');
 {
   fresh([row('테스트갑', '가나초4', 'ch1', 1, '첫 응시', 73.3, DAY, { 7: '4' })]);
@@ -500,6 +558,12 @@ console.log('[문자] 두 원천(서버 문자발송 탭 · pending.html)이 같
   T('재시를 설명하는 문장은 다섯 글이 모두 같다', all.every(m => m.split(LINE).length === 2), all.find(m => m.split(LINE).length !== 2));
   T('60문항인 재시를 «짧게» · «금방» · «틀린 개념만» 이라 하지 않는다', !all.some(m => /짧게|금방|오래 걸리지|틀린 개념만/.test(m)));
   T('문장 끝에 마침표가 빠지지 않는다', all.every(m => !/(습니다|니다|주세요) [가-힣]/.test(m)), all.find(m => /(습니다|니다|주세요) [가-힣]/.test(m)));
+  /* 밀린 회차가 셋 이상인 학생의 글(2026-12-22) — 회차를 한 통에 모으고, 가장 오래된 하나만 먼저 하자고 한다. 재시 설명 문장과 뼈대는 같다. */
+  const hv = W1.retakeBacklogMsg({ name: '가상갑 가나중', course: 'ch1', rounds: [6, 3, 5], link: L });
+  T('밀린 회차 셋 이상 — 회차를 모두 적고 가장 오래된 회차 하나부터', /^\[다원교육 영재관 · 화학\] 가상갑 학생 밀린 재시 안내\n\n안녕하세요, 화학 조준모입니다\./.test(hv)
+    && /가상갑 학생의 화학Ⅰ 3·5·6회 재시가 아직 남아/.test(hv) && /3개까지 쌓이면/.test(hv) && /가장 오래된 3회부터 하나만 먼저/.test(hv) && hv.split('▶ ' + L).length === 2 && /감사합니다\.\n\n조준모 드림$/.test(hv), hv);
+  T('그 글도 재시 설명 문장이 같고 · 학교를 싣지 않고 · 재촉하는 말이 없다', hv.split(LINE).length === 2 && !/가나중/.test(hv) && !/짧게|금방|오래 걸리지|틀린 개념만|반드시|꼭 /.test(hv) && !/(습니다|니다|주세요) [가-힣]/.test(hv), hv);
+  T('두 회차까지는 예전 글 그대로', !/쌓이면/.test(W1.retakeBacklogMsg({ name: '가상갑', course: 'ch1', rounds: [3, 5], link: L })) && /가장 오래된 3회부터 하나씩/.test(W1.retakeBacklogMsg({ name: '가상갑', course: 'ch1', rounds: [3, 5], link: L })));
   /* 통과 문자: 서버는 재시 횟수를 일부러 드러내지 않는다(정한 결정). */
   const pm = ctx.sendSummary_([{ name: '가상갑', course: 'ch1', round: 7, attempt: '첫 응시', score: 60, pass: false, t: 1, link: L }, { name: '가상갑', course: 'ch1', round: 7, attempt: '재시', score: 70, pass: false, t: 2, link: L },
     { name: '가상갑', course: 'ch1', round: 7, attempt: '재재재시', score: 85, pass: true, t: 3, link: L }]).msg;

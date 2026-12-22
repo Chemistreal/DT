@@ -116,6 +116,26 @@ body{font-family:'Noto Sans CJK KR','Noto Sans KR',system-ui,sans-serif;margin:0
 .nswhat b{color:var(--char)} .nswhat .nd{color:var(--red);font-weight:700}
 .nsrow .sentmark{margin-top:0}
 .copybtn.ns1{border-left-color:#3b82f6}
+.copybtn.ns1.heavy{border-left-color:#ef4444}
+/* 밀린 회차가 셋 이상인 학생 — 붉은 딱지(.flag)와 같은 줄에 서되 채운 색으로 한 단계 세게. */
+.flag.owed{color:#fff;background:#B4432F;border-color:#B4432F}
+.nsrow .flag{margin-top:0}
+/* 반복해서 틀리는 개념 — 학생마다 한 줄 · 개념은 누르면 강의가 열리는 조각. */
+.rpcard{background:#fff;border:1px solid var(--line);border-radius:11px;padding:4px 13px 10px;margin-bottom:8px}
+.rprow{padding:9px 0 3px;border-top:1px dashed var(--line);margin-top:6px}
+.rprow:first-child{border-top:0;margin-top:0}
+.rpname{font-weight:700;font-size:14px;color:#374151}
+.rpsub{font-size:12.5px;color:var(--muted);margin-left:6px}
+.rpsub a{color:inherit}
+.rpchips{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.rpchip{display:inline-block;font-size:12.5px;line-height:1.45;color:var(--char);background:#f5f7f7;border:1px solid var(--line);border-radius:7px;padding:3px 8px;text-decoration:none;overflow-wrap:anywhere}
+a.rpchip{border-bottom:2px solid #9bb5b2}
+.rpchip small{font-size:11.5px;color:var(--muted);font-weight:600;margin-left:4px}
+.rpchip.chronic{color:#8a2a1c;background:#FBEBE9;border-color:#f0c9c2}
+a.rpchip.chronic{border-bottom-color:#d98e80}
+.rpchip.healed{opacity:.72}
+.rpmore{margin-top:6px}
+.rpmore summary{font-size:12.5px;color:var(--muted);cursor:pointer}
 .copybtn.a1{border-left-color:#3b82f6}
 .copybtn.a2{border-left-color:#8b5cf6}
 /* 최종 안내는 재시 쪽 3단계(.s3)와 **같은 붉은 띠**다. 두 흐름에서 같은
@@ -416,9 +436,22 @@ function stageName(kind, stage){
 /* ── 재원생의 밀린 재시(2주 넘음 · 명단에 있는 학생) — 학생당 한 통 (점검 dt-teacher-8) ──
    «통과할 때까지 재시» 가 원칙인데 2주만 지나면 접힌 칸으로 사라졌다. 여러 회차가 밀렸으면 한 통에 모으고,
    가장 오래된 회차부터 하나씩 하자고 쓴다. 링크는 가장 오래된 회차의 성적표(재시 단추가 거기 있다). */
+/* 밀린 회차가 셋 이상이면 글이 달라진다(2026-12-22). 백업을 보니 통과 못 한 회차가 있는 학생 29명 가운데 8명이
+   3회차 이상 밀려 있었다. 누적 시험이라 쌓일수록 새 회차도 버거워진다는 것과, 이번 주에는 **가장 오래된 하나만**
+   하자는 것, 집에서 시간을 한 번 정해 달라는 부탁을 적는다. 한 통에 모으고 링크는 하나인 것은 같다. */
 function retakeBacklogMsg(d){
   var course=COURSE[d.course]||d.course;
   var rs=(d.rounds||[]).slice().sort(function(a,b){return a-b;});
+  if(rs.length>=3){
+    return '[다원교육 영재관 · 화학] '+justName(d.name)+' 학생 밀린 재시 안내\n\n'
+      +'안녕하세요, 화학 조준모입니다.\n\n'
+      +justName(d.name)+' 학생의 '+course+' '+roundsPhrase(rs)+' 재시가 아직 남아 있어 따로 안내드립니다. 저희 반 시험은 앞 회차 내용을 계속 다시 묻는 누적 시험이라, '
+      +'통과하지 못한 회차가 '+rs.length+'개까지 쌓이면 새 회차를 따라가기가 점점 어려워집니다.\n\n'
+      +'한꺼번에 하기는 부담이 크니, 이번 주에는 가장 오래된 '+rs[0]+'회부터 하나만 먼저 마무리하면 좋겠습니다. '
+      +'아래 링크(성적표)에서 취약 개념을 강의록으로 보강한 뒤 재시를 보면 됩니다. 재시는 틀린 개념을 중심으로 60문항을 새로 내며, 처음 본 문항과 겹치지 않습니다.\n\n'
+      +'▶ '+d.link+'\n\n'
+      +'댁에서 재시 볼 시간을 한 번 정해 주시면 큰 도움이 됩니다. 한 회차씩 마칠 때마다 리포트에 바로 반영됩니다. 감사합니다.\n\n조준모 드림';
+  }
   return '[다원교육 영재관 · 화학] '+justName(d.name)+' 학생 밀린 재시 안내\n\n'
     +'안녕하세요, 화학 조준모입니다.\n\n'
     +justName(d.name)+' 학생의 '+course+' '+roundsPhrase(rs)+' 재시가 아직 남아 있습니다. 저희 반은 통과할 때까지 재시로 마무리하는데, '
@@ -936,8 +969,39 @@ function markRow(btn){
   });
 }
 /* 재시 신호(서버가 계산 · 무한 재시는 그대로 — 딱지만). */
+/* ── 밀린 회차(2026-12-22) ───────────────────────────────────────────────────
+   한 학생이 한 과목에서 **통과 못 한 회차가 몇 개인가**. 2주 안(active)과 2주 넘은 것(stale)을 함께 센다 — 목록이
+   둘로 갈려 있어서, 회차마다 한 줄씩 보면 «이 학생은 세 회차가 밀렸다» 가 안 보였다(백업 2026-12-22: 통과 못 한 회차가
+   있는 29명 가운데 8명이 3회차 이상). OWED_MIN 개부터 붉은 딱지를 붙이고, 학부모 문자도 그 회차를 한 통에 모은다.
+   같은 이름이 다른 학생키로 통과해 있는 줄(alsoPassed)은 세지 않는다 — 이미 통과한 학생일 수 있다. */
+var OWED_MIN=3, _OWED={};
+function owedKey(p){ return (p.studentKey||justName(p.name)+'|'+(p.school||''))+'#'+p.course; }
+function owedBuild(P){
+  _OWED={};
+  ((P&&P.active)||[]).concat((P&&P.stale)||[]).forEach(function(p){
+    if(p.alsoPassed&&p.alsoPassed.length) return;
+    var k=owedKey(p); (_OWED[k]||(_OWED[k]=[])).push(p);
+  });
+  Object.keys(_OWED).forEach(function(k){ _OWED[k].sort(function(x,y){ return Number(x.round)-Number(y.round); }); });
+}
+function owedOf(p){ return _OWED[owedKey(p)]||[]; }
+function roundsOf(ps){ return ps.map(function(x){ return Number(x.round); }); }
+/* shown: 그 줄이 이미 적어 보인 회차들 — 밀린 회차가 그것과 다를 때만 딱지에 회차를 적는다. */
+function owedTagHTML(p, shown){
+  var o=owedOf(p); if(o.length<OWED_MIN) return '';
+  var rs=roundsOf(o), same=shown && shown.join(',')===rs.join(',');
+  return '<span class="flag owed">밀린 회차 '+o.length+'개'+(shown&&!same?' · '+esc(roundsPhrase(rs)):'')+'</span>';
+}
+function retakeN(p){
+  if(p.retakes!=null) return Number(p.retakes)||0;
+  var a=String(p.lastAttempt||''), n=0; for(var i=0;i<a.length;i++){ if(a.charAt(i)==='재') n++; }   // 옛 서버 판 — 마지막 시도 이름으로 센다
+  return n;
+}
 function flagsHTML(p){
-  var f=(p.flags||[]).map(function(x){ return '<span class="flag">'+esc(x)+'</span>'; }).join('');
+  var fl=(p.flags||[]).slice(), rn=retakeN(p);
+  /* 재시를 두 번 넘게 보고도 통과 전(2026-12-22). 서버가 딱지를 주지만, 옛 판이 돌 때도 보이게 여기서도 센다. 막지 않는다. */
+  if(rn>=2 && !fl.some(function(x){ return /^재시 \d+번/.test(x); })) fl.unshift('재시 '+rn+'번 · 아직 통과 전');
+  var f=owedTagHTML(p, [Number(p.round)])+fl.map(function(x){ return '<span class="flag">'+esc(x)+'</span>'; }).join('');
   if(p.tookMin!=null) f+='<span class="flag" style="color:#41595A;background:#fff;border-color:var(--line)">걸린 시간 '+esc(p.tookMin)+'분</span>';
   return f?'<div>'+f+'</div>':'';
 }
@@ -1009,23 +1073,33 @@ function notStarted(P){
     by[k].push(p);
   });
   out.forEach(function(ps){ ps.sort(function(x,y){ return Number(x.round)-Number(y.round); }); });
+  owedBuild(P);
   var far=function(ps){ return Math.max.apply(null, ps.map(function(p){ return Number(p.days); })); };
-  var sent=function(ps){ return SENT[pkey(ps[0])]?1:0; };
-  return out.sort(function(a,b){ return sent(a)-sent(b) || far(b)-far(a); });      // 안 보낸 사람 먼저 · 오래된 순
+  var sent=function(ps){ return SENT[pkey(nsMsgRows(ps)[0])]?1:0; };
+  var owed=function(ps){ return Math.max(owedOf(ps[0]).length, ps.length); };
+  /* 안 보낸 사람 먼저 · 통과 못 한 회차가 많이 밀린 학생 먼저(2026-12-22) · 오래된 순 */
+  return out.sort(function(a,b){ return sent(a)-sent(b) || owed(b)-owed(a) || far(b)-far(a); });
 }
+/* 그 학생에게 보낼 한 통이 담을 줄들 — 밀린 회차가 OWED_MIN 개 이상이면 재시를 봤지만 통과 못 한 회차까지 모두,
+   아니면 아직 시작 안 한 회차만. 보낸 표시는 이 가운데 가장 오래된 회차에 남는다. */
+function nsMsgRows(ps){ var o=owedOf(ps[0]); return o.length>=OWED_MIN ? o : ps; }
 function notStartedHTML(P){
   var g=notStarted(P); if(!g.length) return '';
   return '<div class="sec-h">재시 미시작 <span class="tag" style="background:var(--red)">'+g.length+'</span><span style="font-weight:600;color:var(--muted);font-size:13px">· 미달 뒤 '+NS_DAYS+'일 지남 · 재시 0번</span></div>'
-    +'<div class="muted-note">첫 응시에서 통과하지 못한 뒤 재시를 한 번도 시작하지 않은 학생입니다. 지난 기록을 보면 재시는 시작하면 대부분 통과했습니다. 먼저 챙길 수 있게 따로 모았고, 아래 목록에도 그대로 있습니다.</div>'
+    +'<div class="muted-note">첫 응시에서 통과하지 못한 뒤 재시를 한 번도 시작하지 않은 학생입니다. 지난 기록을 보면 재시는 시작하면 대부분 통과했습니다. 먼저 챙길 수 있게 따로 모았고, 아래 목록에도 그대로 있습니다. 통과 못 한 회차가 많이 밀린 학생이 위에 서고, '+OWED_MIN+'개부터는 <b>밀린 회차</b> 딱지가 붙습니다. 그 학생의 단추는 밀린 회차를 한 통에 모아 «이번 주에는 가장 오래된 회차 하나만» 을 안내합니다.</div>'
     +'<div class="nscard">'+g.map(function(ps){
-      var p=ps[0], many=ps.length>1, days=Math.max.apply(null, ps.map(function(x){ return Number(x.days); }));
-      return '<div class="nsrow'+(SENT[pkey(p)]?' sent':'')+'"><span class="nsname">'+esc(justName(p.name))+'</span>'
-        +'<span class="nswhat">'+(p.school?esc(p.school)+' · ':'')+'<b>'+(COURSE[p.course]||esc(p.course))+' '+esc(many?roundsPhrase(ps.map(function(x){ return Number(x.round); })):p.round+'회')+'</b>'
-        +(many?'':' '+esc(pt(p.score))+'점')+' · <span class="nd">'+esc(days)+'일째</span></span>'
-        +sentHTML('pend', p.name, p.course, p.round)
-        +(p.reportLink?'<div class="copygrp abx-btns"'+(many?' data-kind="rtback" data-rounds="'+escAttr(ps.map(function(x){ return x.round; }).join(','))+'"':'')
-          +' data-link="'+escAttr(p.reportLink)+'" data-name="'+escAttr(p.name)+'" data-course="'+escAttr(p.course)+'" data-round="'+escAttr(p.round)+'" data-att="'+escAttr(p.lastAttempt)+'" data-score="'+escAttr(pt(p.score))+'" data-next="'+escAttr(p.nextNeeded)+'">'
-          +'<button class="copybtn ns1" data-stage="1" data-orig="'+(many?'밀린 재시 안내':'재시 안내')+' 복사" onclick="copyShare(this)">'+(many?'밀린 재시 안내':'재시 안내')+' 복사</button></div>':'')
+      var p=ps[0], days=Math.max.apply(null, ps.map(function(x){ return Number(x.days); }));
+      /* ms: 한 통에 담을 줄(밀린 회차가 셋 이상이면 통과 못 한 회차 모두) · m0: 그 가운데 가장 오래된 회차 — 링크와 보낸 표시가 여기에 붙는다. */
+      var ms=nsMsgRows(ps), m0=ms[0], many=ms.length>1, heavy=ms.length>=OWED_MIN, link=m0.reportLink||p.reportLink;
+      var label=heavy?'밀린 회차 '+ms.length+'개 안내':(many?'밀린 재시 안내':'재시 안내');
+      return '<div class="nsrow'+(SENT[pkey(m0)]?' sent':'')+'"><span class="nsname">'+esc(justName(p.name))+'</span>'
+        +'<span class="nswhat">'+(p.school?esc(p.school)+' · ':'')+'<b>'+(COURSE[p.course]||esc(p.course))+' '+esc(ps.length>1?roundsPhrase(roundsOf(ps)):p.round+'회')+'</b>'
+        +(ps.length>1?'':' '+esc(pt(p.score))+'점')+' · <span class="nd">'+esc(days)+'일째</span></span>'
+        +owedTagHTML(p, roundsOf(ps))
+        +sentHTML('pend', m0.name, m0.course, m0.round)
+        +(link?'<div class="copygrp abx-btns"'+(many?' data-kind="rtback" data-rounds="'+escAttr(roundsOf(ms).join(','))+'"':'')
+          +' data-link="'+escAttr(link)+'" data-name="'+escAttr(m0.name)+'" data-course="'+escAttr(m0.course)+'" data-round="'+escAttr(m0.round)+'" data-att="'+escAttr(m0.lastAttempt)+'" data-score="'+escAttr(pt(m0.score))+'" data-next="'+escAttr(m0.nextNeeded)+'">'
+          +'<button class="copybtn ns1'+(heavy?' heavy':'')+'" data-stage="1" data-orig="'+label+' 복사" onclick="copyShare(this)">'+label+' 복사</button></div>':'')
         +'</div>';
     }).join('')+'</div>';
 }
@@ -1036,6 +1110,7 @@ function render(P, ABS, absFail, PASS, MERGE){
   if(MERGE!==undefined) _LASTMERGE=MERGE;
   MERGE=_LASTMERGE;
   var a0=P.active||[], s0=P.stale||[];
+  owedBuild(P);
   migrateHidden(a0.concat(s0));
   /* 재재시까지 떨어진 학생도 따로 묶지 않는다 — 재시는 통과할 때까지 끝이 없어서(선생님 결정 2026-09-28)
      그 학생도 그냥 «재시 필요» 다(다음은 재시 3차 …). 예전에는 «선생님과 1:1» 로 갈라 두었다.
@@ -1058,7 +1133,8 @@ function render(P, ABS, absFail, PASS, MERGE){
     +'<div class="stat stl"><div class="n">'+s.length+'</div><div class="l">이탈 추정 (2주+)</div></div>'
     +'<div class="stat pss"><div class="n">'+pass.length+'</div><div class="l">통과 (2주 내)</div></div>'
     +'<div class="stat"><div class="n">'+(P.activeDays||14)+'</div><div class="l">기준 일수</div></div></div>';
-  h+='<div class="tools"><button class="btn p" onclick="load()">새로고침</button></div>'+srcLineHTML();
+  h+='<div class="tools"><button class="btn p" onclick="load()">새로고침</button>'
+    +'<button class="btn" id="repeatJump" style="'+(repeatN()?'':'display:none')+'" onclick="repeatGo()">반복해서 틀리는 개념 보기 ↓</button></div>'+srcLineHTML();
   h+=notStartedHTML(P);                                    // 맨 위 — 시작만 하면 되는 학생부터
 
   // 시험 미응시 (roster 미응시자 기준) · 온라인 응시 안내
@@ -1072,7 +1148,7 @@ function render(P, ABS, absFail, PASS, MERGE){
 
   h+='<div class="sec-h">재시 필요 <span class="tag">'+a.length+'</span><span style="font-weight:600;color:var(--muted);font-size:13px">· 오래된 순</span>'+(_ACTIVE.length?'<button class="zipbtn" style="margin-left:auto" onclick="zipRetakePending(this)">재시지 ZIP ('+_ACTIVE.length+'명)</button>':'')+'</div>';
   if(!a.length){ h+='<div class="empty">2주 이내 재시 미응시 학생이 없습니다.</div>'; }
-  else{ h+='<div class="muted-note">첫 응시(또는 재시) 미통과 후 다음 재시를 아직 보지 않은 학생입니다. 토요일 수업 전에 확인하세요. 문자를 복사하면 <b>보낸 표시</b>가 시트에 남아(어느 기기에서나 같습니다) 그 줄은 흐려져 아래로 내려갑니다. 빨간 딱지는 손을 내밀어야 할 신호입니다(찍기 구간 · 연달아 응시 · 한쪽 답).</div>'; h+=a.map(rowHTML).join(''); }
+  else{ h+='<div class="muted-note">첫 응시(또는 재시) 미통과 후 다음 재시를 아직 보지 않은 학생입니다. 토요일 수업 전에 확인하세요. 문자를 복사하면 <b>보낸 표시</b>가 시트에 남아(어느 기기에서나 같습니다) 그 줄은 흐려져 아래로 내려갑니다. 빨간 딱지는 손을 내밀어야 할 신호입니다(찍기 구간 · 연달아 응시 · 한쪽 답 · 재시를 두 번 넘게 보고도 통과 전 · 밀린 회차 셋 이상). 재시는 통과할 때까지 그대로 열려 있고, 딱지는 알려 주기만 합니다.</div>'; h+=a.map(rowHTML).join(''); }
 
   if(bl.length){
     /* 학생마다 한 통 — 여러 회차가 밀렸으면 한 문자에 모은다. */
@@ -1080,12 +1156,16 @@ function render(P, ABS, absFail, PASS, MERGE){
     h+='<div class="sec-h">재원생 · 밀린 재시 <span class="tag">'+bl.length+'</span><span style="font-weight:600;color:var(--muted);font-size:13px">· 2주 넘음 · 명단에 있는 학생</span></div>'
       +'<div class="muted-note">2주가 지나 예전에는 «이탈 추정» 으로 접히던 줄 가운데, 명단에 지금 있는 학생 몫입니다. 통과할 때까지 재시가 원칙이라 따로 세웁니다. 학생당 한 통으로 가장 오래된 회차부터 하나씩 하자고 안내합니다.</div>';
     Object.keys(by).forEach(function(k){
-      var ps=by[k].slice().sort(function(x,y){ return Number(x.round)-Number(y.round); }), p0=ps[0];
+      var ps=by[k].slice().sort(function(x,y){ return Number(x.round)-Number(y.round); });
+      /* 밀린 회차가 셋 이상이면 2주 안의 통과 못 한 회차까지 한 통에 모은다(위 «재시 미시작» 의 단추와 같은 글 · 같은 보낸 표시). */
+      var ow=owedOf(ps[0]), heavy=ow.length>=OWED_MIN, ms=heavy?ow:ps, p0=ms[0], dd=ps.map(function(p){ return Number(p.days); });
+      var lb=heavy?'밀린 회차 '+ms.length+'개 안내 복사':'밀린 재시 안내 복사';
       h+='<div class="row warn"><div class="rinfo"><div class="rname">'+esc(p0.name)+'</div><div class="rsub">'+esc(p0.school||'')+'</div>'
-        +'<div class="rwhat"><b>'+(COURSE[p0.course]||esc(p0.course))+' '+ps.map(function(p){ return esc(p.round)+'회'; }).join(' · ')+'</b> 재시 남음 · 가장 오래된 것 '+ps[ps.length-1].days+'일 → 가장 최근 '+ps[0].days+'일</div>'
+        +'<div class="rwhat"><b>'+(COURSE[p0.course]||esc(p0.course))+' '+ps.map(function(p){ return esc(p.round)+'회'; }).join(' · ')+'</b> 재시 남음 · 가장 오래된 것 '+Math.max.apply(null, dd)+'일 → 가장 최근 '+Math.min.apply(null, dd)+'일</div>'
+        +'<div>'+owedTagHTML(p0, roundsOf(ps))+'</div>'
         +sentHTML('pend', p0.name, p0.course, p0.round)
-        +'<div class="copygrp" data-kind="rtback" data-name="'+escAttr(p0.name)+'" data-course="'+escAttr(p0.course)+'" data-rounds="'+escAttr(ps.map(function(p){return p.round;}).join(','))+'" data-link="'+escAttr(p0.reportLink||'')+'">'
-        +'<button class="copybtn s1" data-orig="밀린 재시 안내 복사" onclick="copyShare(this)">밀린 재시 안내 복사</button></div>'
+        +'<div class="copygrp" data-kind="rtback" data-name="'+escAttr(p0.name)+'" data-course="'+escAttr(p0.course)+'" data-rounds="'+escAttr(roundsOf(ms).join(','))+'" data-link="'+escAttr(p0.reportLink||'')+'">'
+        +'<button class="copybtn s1" data-orig="'+lb+'" onclick="copyShare(this)">'+lb+'</button></div>'
         +'</div></div>';
     });
   }
@@ -1105,6 +1185,9 @@ function render(P, ABS, absFail, PASS, MERGE){
     h+=pass.map(passRowHTML).join('');
   }
 
+  /* 반복해서 틀리는 개념 — 연락할 목록(위)이 끝난 자리에 둔다. 자료는 따로 받아 와 이 칸만 다시 그린다(paintRepeat). */
+  h+='<div id="repeatBox">'+repeatHTML(_REPEAT)+'</div>';
+
   if(s.length){
     h+='<div class="stale"><details><summary>장기 미응시 · 이탈 추정 ('+s.length+'명, 알람 제외) ▾</summary>'
       +'<div class="muted-note">2주 이상 같은 시험의 재시를 보지 않았고 <b>지금 명단에 없는</b> 학생입니다. 학원을 그만둔 경우가 섞일 수 있어 자동 알람에서는 제외합니다. 명단에 있는 학생 몫은 위 «밀린 재시» 에 따로 있습니다.</div>'
@@ -1114,6 +1197,98 @@ function render(P, ABS, absFail, PASS, MERGE){
   /* 셸에서 반을 고른 채 넘어왔으면 그 반으로 데려간다. 다시 그릴 때마다
      부른다 — 회차를 바꾸면 화면이 통째로 다시 서기 때문이다. */
   gotoClsFromQuery();
+}
+
+/* ── 반복해서 틀리는 개념(2026-12-22) ─────────────────────────────────────────────────────
+   학생마다, **서로 다른 회차의 첫 응시**에서 두 번 이상 틀린 개념을 모아 보여 준다(서버 repeatmis · 대표 이름).
+   성적표는 한 학생씩만 보여 줘서 «누가 무엇을 되풀이하나» 를 수업 전에 한눈에 볼 자리가 없었다.
+   · 붉은 조각 = 성적표의 «반복해서 막히는 곳» 과 같은 판정(물은 회차 3번 이상 · 절반 넘게 틀림).
+   · 흐린 조각 = 그 개념을 가장 최근에 물은 회차에서는 맞혔다(잡혀 가는 중) — 접어 둔다.
+   · 조각을 누르면 그 개념의 강의가 새 창으로 열린다(concept-lecture-dt.json · 성적표의 강의 문과 같은 표).
+   이 표는 선생님 화면에만 있다. 학생 화면에는 두지 않는다 — 이름만 알면 남의 약한 개념이 보이는 길이 된다.
+   자료를 못 받으면(옛 서버 판 · 서버가 밀림) 이 칸만 조용히 빠지고 나머지 화면은 그대로다. */
+var _REPEAT=null, RP_STU=8, RP_CHIP=8;
+function repeatN(){ return (_REPEAT&&_REPEAT.rows&&_REPEAT.rows.length)||0; }
+function repeatGo(){ var b=document.getElementById('repeatBox'); if(b&&b.scrollIntoView) b.scrollIntoView({behavior:'smooth', block:'start'}); }
+function paintRepeat(){
+  var b=document.getElementById('repeatBox'); if(b) b.innerHTML=repeatHTML(_REPEAT);
+  var j=document.getElementById('repeatJump'); if(j) j.style.display=repeatN()?'':'none';
+}
+function loadRepeat(tok){
+  fetchJSON_(STATUS_URL+'?action=repeatmis&token='+tok+'&t='+Date.now(), 2).then(function(j){
+    if(!j||!j.ok||!j.repeat||!j.repeat.rows) return;
+    _REPEAT=j.repeat; paintRepeat(); loadLec();
+  });
+}
+/* 강의 대응표 — 조각에 강의 문을 단다. 못 받으면 조각은 이름만 선다. */
+var LEC=null, LEC_ASKED=false, LEC_SCOPED={ch1s:1, ch2n:1};
+function loadLec(){
+  if(LEC_ASKED || typeof fetch!=='function') return;
+  LEC_ASKED=true;
+  fetch('concept-lecture-dt.json').then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(d){ if(!d||!d.lectures) return; LEC=d; paintRepeat(); })
+    .catch(function(){});
+}
+/* 개념 이름(대표 이름) → 강의 주소. 성적표 lecFor · lecUnitlessKey 와 같은 차례다.
+   ① 그 과목의 «과목/단원|이름» 키(대표 이름이 같은 원본 이름 포함)가 **한 자리**로 모이면 그 자리
+   ② 여러 자리로 갈리면(단원마다 강의가 다른 이름) 이 표는 단원을 모르니 문을 달지 않는다 — 엉뚱한 단원의 강의를 걸지 않는다
+   ③ 과목 키가 없으면 이름 표(map) — 과목 안에서만 찾는 과목(ch1s · ch2n)은 여기로 내려가지 않는다(화학Ⅰ 강의로 샌다)
+   주소 꼴이 맞을 때만 만든다(지어내지 않는다). round = 그 개념을 틀린 마지막 회차(강의 쪽 띠가 읽는다). */
+function lecDoor(mis, course, round){
+  if(!LEC||!mis||!course) return '';
+  var cf=ChemEngine.misCanon, mk=cf(mis), bu=LEC.byUnit||{}, mp=LEC.map||{}, sc=LEC.sec||{}, pre=course+'/', spots={}, no='', sec='';
+  for(var k in bu){ if(k.indexOf(pre)!==0) continue; var nm=k.slice(k.indexOf('|')+1);
+    if(nm===mis||cf(nm)===mk) spots[bu[k]+'#'+(sc[k]||'')]=1; }
+  var sk=Object.keys(spots);
+  if(sk.length>1) return '';
+  if(sk.length===1){ no=sk[0].split('#')[0]; sec=sk[0].split('#')[1]; }
+  else if(LEC_SCOPED[course]) return '';
+  else if(mp[mis]){ no=mp[mis]; sec=sc[mis]||''; }
+  else{ for(var s in mp){ if(cf(s)===mk){ no=mp[s]; sec=sc[s]||''; break; } } }
+  var f=no&&LEC.lectures&&LEC.lectures[no]&&LEC.lectures[no].file;
+  if(!f||!/^lec-[\w-]+\.html$/.test(f)) return '';
+  var r=Number(round), q='?from=dt'+((r>=1&&r<=99&&Math.floor(r)===r)?'&c='+encodeURIComponent(course)+'&r='+r:'');
+  return (LEC.base||'https://chemistreal.github.io/exam/')+f+q+(sec==='q'?'#q':/^\d\d$/.test(sec)?'#s'+sec:'');
+}
+function repeatChipHTML(x, course){
+  var rs=(x.rounds||[]).map(Number), href=lecDoor(x.mis, course, rs[rs.length-1]);
+  var cls='rpchip'+(x.chronic?' chronic':'')+(x.open?'':' healed');
+  var tip='물은 회차 '+esc(x.asked)+'번 가운데 '+rs.length+'번 틀림'+(x.open?'':' · 가장 최근에는 맞힘');
+  var body=esc(x.mis)+'<small>'+esc(roundsPhrase(rs))+'</small>';
+  return href ? '<a class="'+cls+'" href="'+escAttr(href)+'" target="_blank" rel="noopener" title="'+tip+' · 강의 열기">'+body+'</a>'
+              : '<span class="'+cls+'" title="'+tip+'">'+body+'</span>';
+}
+function repeatRowHTML(s){
+  var open=(s.list||[]).filter(function(x){ return x.open; }), healed=(s.list||[]).filter(function(x){ return !x.open; });
+  var top=open.slice(0, RP_CHIP), rest=open.slice(RP_CHIP).concat(healed);
+  var chip=function(x){ return repeatChipHTML(x, s.course); };
+  return '<div class="rprow"><span class="rpname">'+esc(justName(s.name))+'</span>'
+    +'<span class="rpsub">'+(s.school?esc(s.school)+' · ':'')+(COURSE[s.course]||esc(s.course))+' · 본 회차 '+esc(s.taken)+'개 · 아직 안 잡힌 개념 '+open.length+'개'
+    +(s.reportLink?' · <a href="'+escAttr(s.reportLink)+'" target="_blank" rel="noopener">성적표</a>':'')+'</span>'
+    +(top.length?'<div class="rpchips">'+top.map(chip).join('')+'</div>':'')
+    +(rest.length?'<details class="rpmore"><summary>'+(top.length?'그 밖 ':'')+rest.length+'개'+(healed.length?' (가장 최근에는 맞힌 개념 '+healed.length+'개 포함)':'')+' ▾</summary><div class="rpchips">'+rest.map(chip).join('')+'</div></details>':'')
+    +'</div>';
+}
+function repeatHTML(RP){
+  var rows=(RP&&RP.rows)||[]; if(!rows.length) return '';
+  var top=rows.slice(0, RP_STU), rest=rows.slice(RP_STU);
+  return '<div class="sec-h">반복해서 틀리는 개념 <span class="tag">'+rows.length+'</span><span style="font-weight:600;color:var(--muted);font-size:13px">· 서로 다른 회차의 첫 응시에서 두 번 이상</span></div>'
+    +'<div class="muted-note">회차마다 <b>첫 응시</b>만 보고, 같은 개념을 서로 다른 회차에서 두 번 이상 틀린 학생입니다. 아직 안 잡힌 개념이 많은 학생이 위에 섭니다. '
+    +'<b>붉은 조각</b>은 성적표의 «반복해서 막히는 곳» 과 같은 판정(물은 회차 3번 이상 · 절반 넘게 틀림)입니다. 조각의 숫자는 틀린 회차이고, 누르면 그 개념의 강의가 새 창으로 열립니다. '
+    +'최근 '+esc(RP.days||60)+'일 안에 기록이 있거나 지금 명단에 있는 학생만 싣습니다. 이 표는 선생님 화면에만 있습니다.</div>'
+    +'<div class="rpcard">'+top.map(repeatRowHTML).join('')+'</div>'
+    +(rest.length?'<details class="rpmore"><summary>그 밖 '+rest.length+'명 ▾</summary><div class="rpcard" style="margin-top:8px">'+rest.map(repeatRowHTML).join('')+'</div></details>':'');
+}
+function demoRepeat(){
+  var R='https://chemistreal.github.io/DT/report.html?student=';
+  return { days:60, minRounds:2, generatedAt:'2026-06-20 14:30', rows:[
+    {name:'심청',school:'새얼중',year:'2',course:'ch1',taken:6,lastRound:12,days:3,inRoster:true,open:2,reportLink:R+'demo3',list:[
+      {mis:'몰 정의',rounds:[7,10,12],asked:4,chronic:true,open:true},
+      {mis:'결합 에너지',rounds:[9,12],asked:3,chronic:true,open:true},
+      {mis:'결합 기초',rounds:[3,5],asked:5,chronic:false,open:false}]},
+    {name:'성춘향',school:'한별중',year:'2',course:'ch2',taken:4,lastRound:5,days:9,inRoster:true,open:1,reportLink:R+'demo1',list:[
+      {mis:'반감기',rounds:[3,5],asked:2,chronic:false,open:true}]}
+  ]};
 }
 
 function demo(){
@@ -1236,7 +1411,7 @@ function allGet(){
   });
 }
 function load(){
-  if(Q.has('demo')){ render(demo(), demoAbs(), false, demoPass(), demoMerge()); return; }
+  if(Q.has('demo')){ _REPEAT=demoRepeat(); render(demo(), demoAbs(), false, demoPass(), demoMerge()); loadLec(); return; }
   document.getElementById('app').innerHTML='<div class="loading">불러오는 중…</div>';
   var tok=encodeURIComponent(admTok());
   Promise.all([bundleGet(tok), allGet()]).then(function(res2){
@@ -1251,6 +1426,8 @@ function load(){
     if(!P||!P.ok||!P.pending){ document.getElementById('app').innerHTML=failBox(); return; }
     render(P.pending, (A&&A.ok&&A.absentees)?A.absentees:null, !(A&&A.ok), (S&&S.ok&&S.passed)?S.passed:null,
            (M&&M.ok&&M.plan)?M.plan:undefined);
+    /* 반복해서 틀리는 개념은 화면이 선 뒤에 따로 묻는다 — 늦거나 못 받아도 연락할 목록을 막지 않는다. */
+    loadRepeat(tok);
   }).catch(function(e){
     document.getElementById('app').innerHTML=failBox(String(e));
   });

@@ -329,6 +329,96 @@ async function assertNoOverflow(page, label) {
     assert(!(await page.$('.nscard')) && !(await page.$$eval('.sec-h', es => es.map(e => e.textContent).join('|'))).includes('재시 미시작'), '해당 학생이 없는데 묶음이 섰다');
   }, { clipboard: true, adminGate: true });
 
+  /* ── 5-1-2. 밀린 회차 · 재시 횟수 · 반복해서 틀리는 개념 (2026-12-22) ────────────────────────
+     ① 통과 못 한 회차가 많이 밀린 학생이 «재시 미시작» 맨 위로 — 셋 이상이면 딱지와 그 회차를 모두 담은 한 통
+     ② 한 회차에서 재시를 두 번 넘게 보고도 통과 전이면 딱지(막지 않는다 — 다음 재시 단추는 그대로)
+     ③ 학생마다 서로 다른 회차의 첫 응시에서 두 번 이상 틀린 개념 · 강의 문. 자료를 못 받으면 그 칸만 빠진다. */
+  await test('pending · 밀린 회차 셋 이상은 위로 · 재시 N번 딱지 · 반복해서 틀리는 개념 표', async page => {
+    const lec = JSON.parse(fs.readFileSync(path.join(ROOT, 'concept-lecture-dt.json'), 'utf8'));
+    const mk = (name, course, round, att, days, more) => Object.assign({ studentKey: '가나중-' + name, name, school: '가나중', year: '2', course, round, lastAttempt: att,
+      score: 71, nextNeeded: att === '정시' ? '재시' : att + '재', days, lastDate: '12/1', reportLink: 'https://chemistreal.github.io/DT/report.html?student=' + name + round, inRoster: true }, more || {});
+    const P = { activeDays: 14, generatedAt: 'T', active: [
+      mk('가상갑', 'ch1', 9, '정시', 4),                                                    // 가상갑: 2 · 9회 미시작(둘) — 가장 오래됐지만 밀린 회차는 둘
+      mk('가상을', 'ch1', 8, '정시', 5),                                                    // 가상을: 3 · 6회는 재시를 보고도 통과 전 + 8회 미시작 → 밀린 회차 셋
+      mk('가상병', 'ch1', 7, '재재시', 2, { retakes: 2, flags: ['재시 2번 · 아직 통과 전', '찍기 구간 두 번'] }),
+      mk('테스트갑', 'ch1', 7, '재재재시', 2)                                               // 옛 서버 판(retakes 없음) — 화면이 마지막 시도 이름으로 센다
+    ], stale: [ mk('가상을', 'ch1', 3, '재시', 40, { retakes: 1 }), mk('가상을', 'ch1', 6, '재시', 25, { retakes: 1 }), mk('가상갑', 'ch1', 2, '정시', 50) ] };
+    let RP = { days: 60, minRounds: 2, generatedAt: 'T', rows: [
+      { studentKey: '가나중-가상을', name: '가상을', school: '가나중', year: '2', course: 'ch1', taken: 6, lastRound: 8, days: 5, inRoster: true, open: 3,
+        reportLink: 'https://chemistreal.github.io/DT/report.html?student=rp1', list: [
+          { mis: '몰 정의', rounds: [3, 6, 8], asked: 4, chronic: true, open: true },
+          { mis: '결합 에너지', rounds: [6, 8], asked: 2, chronic: false, open: true },
+          { mis: '비활성 기체', rounds: [3, 8], asked: 3, chronic: true, open: true },             // 단원마다 강의가 갈리는 이름 — 문을 달지 않는다
+          { mis: '결합 기초', rounds: [1, 2], asked: 6, chronic: false, open: false } ] },        // 가장 최근에는 맞힘 — 접어 둔다
+      { studentKey: '가나중-가상병', name: '가상병', school: '가나중', year: '2', course: 'ch1', taken: 3, lastRound: 7, days: 2, inRoster: true, open: 1, reportLink: '',
+        list: [ { mis: '표에 없는 개념', rounds: [5, 7], asked: 2, chronic: false, open: true } ] } ] };
+    const posts = [];
+    await page.route('**/macros/s/**', route => {
+      const r = route.request(), u = new URL(r.url()), cb = u.searchParams.get('callback') || '', act = u.searchParams.get('action');
+      let body = { ok: true };
+      if (r.method() === 'POST') { try { posts.push(JSON.parse(r.postData() || '{}')); } catch (e) {} }
+      else if (act === 'pending') body.pending = P;
+      else if (act === 'absentees') body.absentees = { classes: [], generatedAt: 'T' };
+      else if (act === 'passed') body.passed = { passed: [], generatedAt: 'T' };
+      else if (act === 'repeatmis') { if (RP) body.repeat = RP; else body = { ok: false, error: 'unknown action' }; }
+      const j = JSON.stringify(body);
+      return route.fulfill({ status: 200, contentType: cb ? 'application/javascript' : 'application/json', body: cb ? cb + '(' + j + ');' : j });
+    });
+    await page.goto(BASE + 'pending.html'); await page.waitForSelector('.nscard', { timeout: 15000 });
+    /* ① 줄 세우기 · 딱지 · 한 통 */
+    const ns = await page.$$eval('.nsrow', es => es.map(e => ({ name: e.querySelector('.nsname').textContent, what: e.querySelector('.nswhat').textContent,
+      tag: (e.querySelector('.flag.owed') || {}).textContent || '', btn: e.querySelector('.copybtn').textContent })));
+    assert(ns.length === 2 && ns[0].name === '가상을' && ns[1].name === '가상갑', '밀린 회차가 많은 학생이 위가 아니다: ' + JSON.stringify(ns));
+    assert(/8회 71\.00점 · 5일째/.test(ns[0].what) && ns[0].tag === '밀린 회차 3개 · 3·6·8회' && ns[0].btn === '밀린 회차 3개 안내 복사', '셋 이상 밀린 줄이 다르다: ' + JSON.stringify(ns[0]));
+    assert(/2·9회 · 50일째/.test(ns[1].what) && !ns[1].tag && ns[1].btn === '밀린 재시 안내 복사', '두 회차 줄에 딱지가 붙었다: ' + JSON.stringify(ns[1]));
+    const clip = async sel => { await page.click(sel); await page.waitForTimeout(400); return page.evaluate(() => navigator.clipboard.readText()); };
+    const heavy = await clip('.nsrow:nth-child(1) .copybtn');
+    assert(/가상을 학생의 화학Ⅰ 3·6·8회 재시가 아직 남아/.test(heavy) && /3개까지 쌓이면/.test(heavy) && /가장 오래된 3회부터 하나만 먼저/.test(heavy) && /student=%EA%B0%80%EC%83%81%EC%9D%843|student=가상을3/.test(heavy)
+      && heavy.split('재시는 틀린 개념을 중심으로 60문항을 새로 내며, 처음 본 문항과 겹치지 않습니다.').length === 2 && !/가나중/.test(heavy), '셋 이상 밀린 학생의 글이 다르다: ' + heavy);
+    const ms = posts.filter(p => p.action === 'marksent')[0];
+    assert(ms && ms.kind === 'pend' && ms.name === '가상을' && Number(ms.round) === 3 && ms.stage === '밀린 재시', '보낸 표시가 가장 오래된 회차에 남지 않았다: ' + JSON.stringify(ms));
+    assert(/보냄/.test(await page.$eval('.nsrow:nth-child(1) .sentslot', e => e.textContent)), '그 줄에 보낸 표시가 안 붙었다');
+    const light = await clip('.nsrow:nth-child(2) .copybtn');
+    assert(/2·9회 재시가 아직 남아/.test(light) && /가장 오래된 2회부터 하나씩/.test(light) && !/쌓이면/.test(light), '두 회차 글이 바뀌었다: ' + light);
+    /* 아래 «재원생 · 밀린 재시» 의 같은 학생도 같은 한 통 · 같은 보낸 표시 */
+    const bl = await page.evaluate(() => { const r = [].slice.call(document.querySelectorAll('.row')).filter(e => /가상을/.test(e.textContent) && e.querySelector('.copygrp[data-kind="rtback"]'))[0];
+      return r ? { tag: (r.querySelector('.flag.owed') || {}).textContent || '', btn: r.querySelector('.copybtn').textContent, rounds: r.querySelector('.copygrp').getAttribute('data-rounds'), sent: r.querySelector('.sentslot').textContent } : null; });
+    assert(bl && bl.tag === '밀린 회차 3개 · 3·6·8회' && bl.btn === '밀린 회차 3개 안내 복사' && bl.rounds === '3,6,8' && /보냄/.test(bl.sent), '밀린 재시 묶음이 다르다: ' + JSON.stringify(bl));
+    /* ② 재시 횟수 딱지 — 서버가 준 것 · 옛 판이면 화면이 센 것 · 막지 않는다 */
+    const flags = await page.evaluate(() => { const o = {}; [].forEach.call(document.querySelectorAll('.row'), r => { const n = r.querySelector('.rname'); if (!n) return;
+      (o[n.textContent.trim()] || (o[n.textContent.trim()] = [])).push([].map.call(r.querySelectorAll('.flag'), f => f.textContent).join('|')); }); return o; });
+    assert((flags['가상병'] || []).some(f => /^재시 2번 · 아직 통과 전\|찍기 구간 두 번/.test(f)), '서버가 준 재시 횟수 딱지가 없다(또는 두 번 붙었다): ' + JSON.stringify(flags['가상병']));
+    assert((flags['테스트갑'] || []).some(f => /재시 3번 · 아직 통과 전/.test(f)), '옛 서버 판에서 화면이 재시 횟수를 세지 않았다: ' + JSON.stringify(flags['테스트갑']));
+    assert((flags['가상갑'] || []).every(f => !/재시 \d+번|밀린 회차/.test(f)), '재시를 안 본 학생에게 딱지가 붙었다: ' + JSON.stringify(flags['가상갑']));
+    assert((flags['가상을'] || []).some(f => /밀린 회차 3개 · 3·6·8회/.test(f)), '«재시 필요» 줄에 밀린 회차 딱지가 없다: ' + JSON.stringify(flags['가상을']));
+    const stillOpen = await page.evaluate(() => { const r = [].slice.call(document.querySelectorAll('.row')).filter(e => /가상병/.test(e.textContent) && e.querySelector('.copybtn.s1'))[0]; return !!r && !r.querySelector('.copybtn.s1').disabled; });
+    assert(stillOpen, '재시를 두 번 본 학생의 안내 단추가 막혔다(재시는 통과할 때까지다)');
+    /* ③ 반복해서 틀리는 개념 */
+    await page.waitForSelector('#repeatBox .rprow', { timeout: 15000 });
+    await page.waitForSelector('#repeatBox a.rpchip', { timeout: 15000 });      // 강의 대응표가 온 뒤
+    const rp = await page.evaluate(() => ({ head: document.querySelector('#repeatBox .sec-h').textContent, jump: getComputedStyle(document.getElementById('repeatJump')).display,
+      rows: [].map.call(document.querySelectorAll('#repeatBox .rprow'), r => ({ name: r.querySelector('.rpname').textContent, sub: r.querySelector('.rpsub').textContent,
+        top: [].map.call(r.querySelectorAll(':scope > .rpchips .rpchip'), c => ({ t: c.textContent, tag: c.tagName, href: c.getAttribute('href') || '', cls: c.className, target: c.getAttribute('target') || '' })),
+        more: (r.querySelector('.rpmore summary') || {}).textContent || '', folded: [].map.call(r.querySelectorAll('.rpmore .rpchip'), c => c.textContent + '/' + c.className) })) }));
+    assert(/^반복해서 틀리는 개념 2/.test(rp.head) && rp.jump !== 'none', '표 머리 또는 바로 가기 단추가 다르다: ' + JSON.stringify([rp.head, rp.jump]));
+    const a = rp.rows[0], b = rp.rows[1];
+    assert(a.name === '가상을' && /가나중 · 화학Ⅰ · 본 회차 6개 · 아직 안 잡힌 개념 3개 · 성적표/.test(a.sub), '학생 줄이 다르다: ' + JSON.stringify(a));
+    const want = (nm, no, sec, r) => lec.base + lec.lectures[no].file + '?from=dt&c=ch1&r=' + r + '#s' + sec;
+    assert(lec.map['몰 정의'] && lec.byUnit['ch1/엔탈피|결합 에너지'], '검사가 기대는 대응표 자리가 사라졌다');
+    assert(a.top[0].t === '몰 정의3·6·8회' && a.top[0].tag === 'A' && a.top[0].target === '_blank' && /chronic/.test(a.top[0].cls)
+      && a.top[0].href === want('몰 정의', lec.map['몰 정의'], lec.sec['몰 정의'], 8), '이름 표로 가는 강의 문이 다르다: ' + JSON.stringify(a.top[0]));
+    assert(a.top[1].t === '결합 에너지6·8회' && !/chronic/.test(a.top[1].cls) && a.top[1].href === want('결합 에너지', lec.byUnit['ch1/엔탈피|결합 에너지'], lec.sec['ch1/엔탈피|결합 에너지'], 8), '과목 자리로 가는 강의 문이 다르다: ' + JSON.stringify(a.top[1]));
+    assert(a.top[2].t === '비활성 기체3·8회' && a.top[2].tag === 'SPAN' && !a.top[2].href, '단원마다 강의가 갈리는 이름에 문이 달렸다: ' + JSON.stringify(a.top[2]));
+    assert(a.top.length === 3 && /^그 밖 1개 \(가장 최근에는 맞힌 개념 1개 포함\)/.test(a.more) && a.folded.length === 1 && /^결합 기초1·2회\/.*healed/.test(a.folded[0]), '가장 최근에 맞힌 개념을 접어 두지 않았다: ' + JSON.stringify([a.top.length, a.more, a.folded]));
+    assert(b.name === '가상병' && b.top.length === 1 && b.top[0].tag === 'SPAN' && !/성적표/.test(b.sub), '강의가 없는 개념 · 링크 없는 학생 줄이 다르다: ' + JSON.stringify(b));
+    await assertNoOverflow(page, 'pending-owed-repeat');
+    /* 옛 서버 판(창구를 모른다)이면 표만 빠지고 나머지는 그대로 */
+    RP = null;
+    await page.reload(); await page.waitForSelector('.nscard', { timeout: 15000 }); await page.waitForTimeout(2500);
+    const gone = await page.evaluate(() => ({ box: document.getElementById('repeatBox').innerHTML, jump: getComputedStyle(document.getElementById('repeatJump')).display, ns: document.querySelectorAll('.nsrow').length }));
+    assert(gone.box === '' && gone.jump === 'none' && gone.ns === 2, '창구가 없을 때 표가 남았거나 다른 목록이 깨졌다: ' + JSON.stringify(gone));
+  }, { clipboard: true, adminGate: true });
+
   /* ── 5-2. 「같은 사람으로 처리해 줘」 ────────────────────────────────
      합치는 함수는 오래전부터 있었지만 **스크립트 편집기에서만** 부를 수 있었다.
      걸지 않은 자는 없는 자와 같다 — 화면에 문이 났는지, 그 문이 무엇을 합칠지

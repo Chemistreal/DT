@@ -1225,6 +1225,9 @@ function readOne_(action, e, token) {
   var deny = { ok: false, error: 'auth' };
   if (action === 'pending') { if (!adminOk_(token)) return deny;
     return { ok: true, pending: computePending_(14) }; }
+  /* 반복해서 틀리는 개념(학생 이름이 실린다 — pending 과 같은 문). 선생님 화면만 부른다. */
+  if (action === 'repeatmis') { if (!adminOk_(token)) return deny;
+    return { ok: true, repeat: repeatMis_(Number(e.parameter.days || 0) || 0) }; }
   if (action === 'roster') { if (!adminOk_(token)) return deny;
     var rc = getRoster_();
     return { ok: true, classes: rc, fp: rosterFp_(rc) }; }
@@ -2043,6 +2046,8 @@ function computePending_(activeDays) {
       /* 사람이 손을 내밀어야 할 신호(점검 pedagogy-5 · 선생님 결정 2026-12-10: 횟수 제한 대신 기록해 보여 준다).
          무한 재시는 그대로다 — 딱지만 붙인다. */
       flags: retakeFlags_(rows),
+      /* 이 회차에서 재시를 몇 번 봤나(0 = 아직 시작 전). 화면이 «재시 N번 · 아직 통과 전» 딱지와 줄 세우기에 쓴다. */
+      retakes: retakeCount_(rows),
       tookMin: lastRow.ms ? Math.round(lastRow.ms / 6000) / 10 : null,
       /* 이 묶음에 무엇이 있었나. «정시 73.3» 만 있으면 재시 기록이 아예 없다는
          뜻이고, 그것만 알아도 선생님이 다음에 무엇을 볼지 정할 수 있다. */
@@ -2088,10 +2093,18 @@ function inRosterOf_(roster, name, school, course) {
    · 찍기 구간 두 번: 최근 두 시도가 모두 61.7점 이하(OX 60문항을 찍었을 때 95% 가 들어가는 구간)
    · 연달아 응시: 이어진 두 시도의 간격이 15분 안
    · 한쪽 답 90%: 마지막 시도의 O/X 답이 90% 넘게 한쪽(전부 O 로 내는 꼴)
-   · 빨리 냄: 마지막 시도의 걸린 시간이 5분 안(화면이 시간을 보낸 저장분만) */
+   · 빨리 냄: 마지막 시도의 걸린 시간이 5분 안(화면이 시간을 보낸 저장분만)
+   · 재시 N번 · 아직 통과 전: 재시를 두 번 넘게 보고도 통과 전(2026-12-22). 백업을 보니 한 회차를 한 주 안에 8번 · 11번
+     본 묶음이 있었고 점수가 46~85점을 오갔다. «재시는 통과할 때까지» 는 그대로다 — 막지 않고, 선생님이 알게만 한다. */
+function retakeCount_(rows) {
+  var seen = {};
+  (rows || []).forEach(function (r) { var o = attOrd_(r.attempt); if (o >= 1) seen[o] = 1; });
+  return Object.keys(seen).length;
+}
 function retakeFlags_(rows) {
   var out = [], rs = rows.slice().sort(function (a, b) { return attOrd_(a.attempt) - attOrd_(b.attempt) || rowMs_(a) - rowMs_(b); });
-  var n = rs.length, last = rs[n - 1];
+  var n = rs.length, last = rs[n - 1], rt = retakeCount_(rows);
+  if (rt >= 2) out.push('재시 ' + rt + '번 · 아직 통과 전');
   if (n >= 2 && rs[n - 1].score <= 61.7 && rs[n - 2].score <= 61.7) out.push('찍기 구간 두 번');
   for (var i = 1; i < n; i++) { var g = rowMs_(rs[i]) - rowMs_(rs[i - 1]); if (rowMs_(rs[i - 1]) && g >= 0 && g < 15 * 60000) { out.push('연달아 응시(15분 안)'); break; } }
   var ans = String((last && last.answers) || '').toUpperCase(), o = 0, x = 0;
@@ -2099,6 +2112,72 @@ function retakeFlags_(rows) {
   if (o + x >= 20 && Math.max(o, x) / (o + x) >= 0.9) out.push('한쪽 답 ' + Math.round(100 * Math.max(o, x) / (o + x)) + '%');
   if (last && last.ms && last.ms < 5 * 60000) out.push('빨리 냄(' + Math.round(last.ms / 60000 * 10) / 10 + '분)');
   return out;
+}
+
+/* ── 반복해서 틀리는 개념 — 선생님 화면(pending.html)의 표(2026-12-22) ─────────────────────────
+   성적표는 학생 한 명의 «반복해서 막히는 곳» 만 보여 준다. 선생님이 **누가 무엇을 되풀이하는지** 한눈에 볼 자리는
+   없었다. 백업을 보니 학생 · 과목 묶음의 3분의 2가 같은 개념을 서로 다른 두 회차의 첫 응시에서 틀렸다.
+   · 회차마다 **첫 응시**만 본다 — 재시는 틀린 개념을 다시 물으니 겹쳐 세면 부풀려진다(cumulative_ 의 고질과 같은 셈).
+   · 이름은 대표 이름(misCanon). 서로 다른 REPEAT_MIN_ROUNDS 회차에서 틀린 개념만 싣는다.
+   · asked = 그 학생이 본 회차 가운데 그 개념을 물은 회차 수(ROUND_MIS · 표에 없는 회차는 틀린 것만 물은 것으로 센다).
+   · chronic = 선생님이 정한 고질 규칙(물은 회차 CHRONIC_MIN_ASKED 이상 · 그중 CHRONIC_MIN_RATE 이상 틀림) — 성적표와 같은 판정.
+   · open = 그 개념을 물은 **가장 최근** 회차에서도 틀렸다. false 면 그 뒤 회차에서는 맞혔다(잡혀 가는 중).
+   · 최근 days 일 안에 기록이 있거나 명단에 지금 있는 학생만. 통계 제외 묶음은 뺀다.
+   ⚠ 이름이 실린다 — 창구(repeatmis)는 pending · mistags 와 같은 문(adminOk_)으로만 연다. 학생 쪽 화면에는 걸지 않는다
+     (이름만 알면 남의 약한 개념을 보는 길이 된다). 공개 백업에도 싣지 않는다 — 시트에 적는 것이 없고 읽기만 한다. */
+var REPEAT_MIN_ROUNDS = 2;
+var REPEAT_DAYS = 60;
+function repeatMis_(days) {
+  days = Math.max(7, Math.min(400, Number(days) || REPEAT_DAYS));
+  var data = dtRaw_(vals_()); data.shift();
+  var all = data.map(mapRow_).filter(function (r) { return !r.isTest && r.studentKey; });
+  var excluded = getExcluded_();
+  var by = {};
+  all.forEach(function (r) {
+    if (excluded.indexOf(exKey_(r.studentKey, r.course, r.round)) >= 0) return;
+    var k = r.studentKey + '#' + r.course, g = by[k] || (by[k] = { first: {}, last: null });
+    var rd = String(Number(r.round)), f = g.first[rd];
+    if (!f || attOrd_(r.attempt) < attOrd_(f.attempt) || (attOrd_(r.attempt) === attOrd_(f.attempt) && rowMs_(r) < rowMs_(f))) g.first[rd] = r;
+    if (!g.last || rowMs_(r) >= rowMs_(g.last)) g.last = r;
+  });
+  var now = new Date(), roster = [], out = [];
+  try { roster = getRoster_() || []; } catch (eR) { roster = []; }
+  Object.keys(by).forEach(function (k) {
+    var g = by[k], wrong = {}, asked = {};
+    Object.keys(g.first).forEach(function (rd) {
+      var f = g.first[rd], wr = {}, ak = {};
+      (f.wrongMis || []).forEach(function (m) { var mk = misCanon(m); if (mk) wr[mk] = 1; });
+      (roundMisOf_(f.course, f.round) || []).forEach(function (m) { ak[m] = 1; });
+      Object.keys(wr).forEach(function (m) { ak[m] = 1; (wrong[m] || (wrong[m] = [])).push(Number(rd)); });
+      Object.keys(ak).forEach(function (m) { (asked[m] || (asked[m] = [])).push(Number(rd)); });
+    });
+    var list = Object.keys(wrong).filter(function (m) { return wrong[m].length >= REPEAT_MIN_ROUNDS; }).map(function (m) {
+      var w = wrong[m].slice().sort(function (a, b) { return a - b; }), a = asked[m], lastAsked = Math.max.apply(null, a);
+      return { mis: m, rounds: w, asked: a.length,
+               chronic: a.length >= CHRONIC_MIN_ASKED && w.length / a.length >= CHRONIC_MIN_RATE,
+               open: w.indexOf(lastAsked) >= 0 };
+    });
+    if (!list.length) return;
+    /* 아직 안 잡힌 것 먼저 · 고질 먼저 · 많이 틀린 것 먼저 · 최근에 틀린 것 먼저 */
+    list.sort(function (x, y) {
+      return (y.open ? 1 : 0) - (x.open ? 1 : 0) || (y.chronic ? 1 : 0) - (x.chronic ? 1 : 0) || y.rounds.length - x.rounds.length
+        || y.rounds[y.rounds.length - 1] - x.rounds[x.rounds.length - 1] || String(x.mis).localeCompare(String(y.mis), 'ko');
+    });
+    var last = g.last, d = last.date ? new Date(last.date) : now, ago = Math.floor((now - d) / 86400000);
+    var sp = splitSchool_(last.name), sch = last.school || sp.school;
+    var inR = inRosterOf_(roster, sp.name, sch, last.course);
+    if (ago > days && !inR) return;
+    out.push({
+      studentKey: last.studentKey, name: sp.name, school: sch, year: last.year, course: last.course,
+      taken: Object.keys(g.first).length, lastRound: last.round, reportLink: last.reportLink || '',
+      lastDate: Utilities.formatDate(d, 'Asia/Seoul', 'M/d'), days: ago, inRoster: inR,
+      open: list.filter(function (x) { return x.open; }).length, list: list
+    });
+  });
+  /* 아직 안 잡힌 개념이 많은 학생이 위로 · 같으면 되풀이한 개념 수 · 이름 */
+  out.sort(function (a, b) { return b.open - a.open || b.list.length - a.list.length || String(a.name).localeCompare(String(b.name), 'ko'); });
+  return { rows: out, days: days, minRounds: REPEAT_MIN_ROUNDS,
+           generatedAt: Utilities.formatDate(now, 'Asia/Seoul', 'yyyy-MM-dd HH:mm') };
 }
 
 /* ============================================================
