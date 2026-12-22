@@ -767,6 +767,73 @@ console.log('[수업 문자] 고친 글을 회차별로 남기고 다시 쓴다 
   T('「_오류」 0건', errRows().length === 0, JSON.stringify(errRows()));
 }
 
+console.log('[강의 열람] 어느 강의 문이 몇 번 눌렸나만 센다 · 누가 눌렀는지는 안 남긴다 · 꼴이 틀리면 버린다');
+{
+  const SH = () => SHEETS['_강의열람'];
+  const open = x => get(Object.assign({ action: 'lecopen', c: 'ch1', m: '가짜개념하나', l: '027', s: 's02', v: 'report-todo' }, x));
+  const stats = x => get(Object.assign({ action: 'lecopens' }, x));
+  fresh([row('가상갑', '가나중', 'ch1', 1, '첫 응시', 70, DAY)], [{ label: '화학1 토6-9', course: 'ch1', students: ['가상갑'] }]);
+  const today = ctx.todayStr_(), dayAgo = n => fmt(Date.now() - n * DAY, 'yyyy-MM-dd'), res0 = SHEETS['결과'].getLastRow();
+  const s0 = stats();
+  T('탭이 없어도 읽기는 빈 표(탭을 만들지 않는다)', s0.ok === true && s0.rows.length === 0 && s0.total === 0 && s0.days === 30 && !SH(), JSON.stringify(s0));
+  T('꼴이 틀린 요청은 탭도 만들지 않는다', open({ c: 'zz' }).counted === false && !SH());
+  const r1 = open();
+  T('한 번 누르면 한 줄', r1.ok === true && r1.counted === true && SH()._rows.length === 2
+    && JSON.stringify(SH()._rows[1]) === JSON.stringify([today, 'ch1', '가짜개념하나', '027', 's02', 'report-todo', 1]), JSON.stringify(SH()._rows));
+  T('같은 문을 다시 누르면 횟수만 오른다', open().counted === true && SH()._rows.length === 2 && SH()._rows[1][6] === 2);
+  T('절 · 화면 · 개념이 다르면 다른 줄', open({ s: 'q' }).counted && open({ s: '' }).counted && open({ v: 'seg-list' }).counted && open({ m: '가짜개념둘', l: '138' }).counted && SH()._rows.length === 6);
+  const n1 = SH()._rows.length;
+  T('과목 · 강의 번호 · 절 · 화면 꼴이 틀리면 안 센다', [{ c: 'zz' }, { c: 'constructor' }, { c: 'jm1' }, { l: '27' }, { l: '0027' }, { l: '000' }, { l: 'abc' }, { s: 's2' }, { s: 'x01' },
+    { v: 'REPORT' }, { v: 'a' }, { v: 'report todo' }, { v: 'report-todo-x' }].every(x => open(x).counted === false) && SH()._rows.length === n1);
+  T('개념은 비거나 60자를 넘으면 안 센다 · 줄바꿈은 빈칸으로', open({ m: '' }).counted === false && open({ m: '가'.repeat(61) }).counted === false
+    && open({ m: '가'.repeat(60) }).counted === true && open({ m: '가짜\n개념\t셋' }).counted === true && SH()._rows.some(x => x[2] === '가짜 개념 셋'));
+  open({ student: 'abc123', name: '가상갑', school: '가나중', round: 9, token: 'tok', m: '가짜개념넷' });
+  T('요청에 이름 · 코드 · 회차가 실려 와도 적지 않는다', SH()._rows.some(x => x[2] === '가짜개념넷') && !/가상갑|가나중|abc123|tok/.test(JSON.stringify(SH()._rows)) && SH()._rows.every(x => x.length === 7));
+  T('등호로 시작해도 수식이 되지 않고 그대로 읽힌다', open({ m: '=1+1' }).counted && SH()._rows.some(x => x[2] === "'=1+1") && stats().rows.some(x => x.mis === '=1+1'));
+  T('같은 수식 꼴을 다시 눌러도 같은 줄이 오른다(작은따옴표를 떼고 견준다)', (() => { const n = SH()._rows.length; return open({ m: '=1+1' }).counted && open({ m: "'=1+1" }).counted && SH()._rows.length === n && SH()._rows.filter(x => x[2] === "'=1+1")[0][6] === 3; })());
+  T('꺾쇠 · 주소가 든 글은 개념 이름이 아니다 — 안 센다', (() => { const n = SH()._rows.length; return ['<b>가짜</b>', '가짜 > 개념', 'http://example.test/x', 'https://example.test', 'www.example.test'].every(m => open({ m }).counted === false) && SH()._rows.length === n; })());
+  T('실제 개념 이름 꼴(식 · 기호)은 센다', ['광자 에너지 E=hc/λ', 'ΔS주위 = −ΔH/T', '금속-이온 반응의 이온 수·질량 변화'].every(m => open({ m }).counted === true));
+  T('결과 탭에는 한 줄도 안 쓴다', SHEETS['결과'].getLastRow() === res0);
+  T('묶음 창구(bundle)로는 세지 못한다', (() => { const n = JSON.stringify(SH()._rows); get({ action: 'bundle', want: 'lecopen,lecopens', c: 'ch1', m: '가짜개념하나', l: '027', s: 's02', v: 'report-todo' }); return JSON.stringify(SH()._rows) === n; })());
+
+  /* 어제 줄과 오늘 줄은 따로다 — 어제 것을 올리면 «최근 30일» 이 틀어진다. */
+  SH()._rows.splice(1, 0, [dayAgo(1), 'ch1', '가짜개념하나', '027', 's02', 'report-todo', 5], [dayAgo(60), 'ch2', '가짜옛개념', 50, '', 'report-list', 3]);
+  const before = SH()._rows.filter(x => x[0] === today && x[2] === '가짜개념하나' && x[4] === 's02' && x[5] === 'report-todo')[0][6];
+  open();
+  T('어제 누른 문을 오늘 누르면 오늘 줄이 오른다', SH()._rows[1][6] === 5 && SH()._rows.filter(x => x[0] === today && x[2] === '가짜개념하나' && x[4] === 's02' && x[5] === 'report-todo')[0][6] === before + 1);
+  const s = stats(), top = s.rows.filter(x => x.mis === '가짜개념하나' && x.sec === 's02')[0];
+  T('읽기: 같은 문은 날짜 · 화면을 합쳐 한 줄(화면별 횟수는 by)', !!top && top.lec === '027' && top.course === 'ch1' && top.n === before + 1 + 5 + 1 && top.last === today
+    && top.by['report-todo'] === before + 1 + 5 && top.by['seg-list'] === 1, JSON.stringify(top));
+  T('읽기: 많이 열린 문이 위', s.rows[0] === top || s.rows[0].n >= s.rows[1].n);
+  T('읽기: 30일 밖은 표에서 빠지고 «여태 열린 강의» 에는 남는다(27 로 바뀐 강의 번호도 세 자리로)', !s.rows.some(x => x.mis === '가짜옛개념') && s.opened.some(x => x.lec === '050' && x.n === 3)
+    && s.opened.some(x => x.lec === '027') && s.opened.some(x => x.lec === '138') && s.all === s.total + 3 && s.from === dayAgo(60) && s.since === dayAgo(29), JSON.stringify([s.opened, s.all, s.total, s.from, s.since]));
+  T('읽기: days 를 주면 그만큼(이상한 값이면 30일)', stats({ days: 90 }).rows.some(x => x.mis === '가짜옛개념') && stats({ days: 1 }).rows.every(x => x.last === today) && stats({ days: 'x' }).days === 30 && stats({ days: 9999 }).days === 30);
+
+  /* 주소만 알면 누구나 부른다 — 하루 상한을 넘으면 조용히 버린다. */
+  const keep = [ctx.LECOPEN_DAY_MAX, ctx.LECOPEN_DAY_KEYS, ctx.LECOPEN_ROWS_MAX], rowsNow = () => SH()._rows.filter(x => x[0] === today);
+  ctx.LECOPEN_DAY_KEYS = rowsNow().length;
+  T('하루에 새 문은 LECOPEN_DAY_KEYS 개까지 — 넘으면 새 줄을 안 만든다(있던 문은 계속 센다)', open({ m: '가짜새개념' }).counted === false && !SH()._rows.some(x => x[2] === '가짜새개념') && open().counted === true);
+  ctx.LECOPEN_DAY_MAX = rowsNow().reduce((a, x) => a + x[6], 0);
+  T('하루 횟수는 LECOPEN_DAY_MAX 까지 — 넘으면 있던 문도 안 오른다', (() => { const n = JSON.stringify(SH()._rows); return open().counted === false && JSON.stringify(SH()._rows) === n; })());
+  ctx.LECOPEN_DAY_MAX = keep[0]; ctx.LECOPEN_DAY_KEYS = keep[1];
+  ctx.LECOPEN_ROWS_MAX = SH().getLastRow();
+  T('탭이 LECOPEN_ROWS_MAX 줄에 닿으면 새 줄을 안 만든다(있던 문은 계속 센다)', open({ m: '가짜끝개념' }).counted === false && !SH()._rows.some(x => x[2] === '가짜끝개념') && open().counted === true);
+  ctx.LECOPEN_ROWS_MAX = keep[2];
+
+  LOCKFAIL = true;
+  T('잠금을 못 얻으면 세지 않고 끝낸다(오류로 적지도 않는다)', (() => { const n = JSON.stringify(SH()._rows); const r = open(); return r.ok === true && r.counted === false && JSON.stringify(SH()._rows) === n; })());
+  LOCKFAIL = false;
+  T('「_」 로 시작하는 탭이라 다음 문자발송 갱신 때 저절로 숨는다', (() => { const was = SH().isSheetHidden(); ctx.buildSendSheet(); return was === false && SH().isSheetHidden() === true; })());
+  PROPS.DT_ADMIN_KEY = 'k1';
+  T('열쇠를 정하면 읽기는 열쇠가 있어야 · 세는 것은 그대로(학생 화면에는 열쇠가 없다)', stats().needToken === true && stats({ token: 'k1' }).ok === true && open().counted === true);
+  delete PROPS.DT_ADMIN_KEY;
+  PROPS.GITHUB_TOKEN = 'x'; GH.length = 0; ctx.dailyBackup();
+  T('공개 백업에는 안 싣는다', GH.length > 0 && !GH.some(g => g.o && g.o.payload && /가짜개념|report-todo/.test(Buffer.from(JSON.parse(g.o.payload).content, 'base64').toString('utf8'))));
+  T('비공개 주간 사본에도 안 싣는다(학생 기록이 아니다)', !ctx.PRIV_TABS().includes('_강의열람'));
+  delete PROPS.GITHUB_TOKEN;
+  T('「_오류」 0건', errRows().length === 0, JSON.stringify(errRows()));
+}
+
 console.log('[성적표 담기] 같은 답을 다시 물으면 시트를 안 읽는다 · 열람은 그래도 센다');
 {
   fresh(baseRows(), ROST); PROPS.LINK_SALT = 'salt-x'; cacheOn();
@@ -939,7 +1006,8 @@ console.log('[성적표 담기] 시트에 쓰는 함수는 모두 판을 바꾸�
   const WR = /\.(setValues?|appendRow|deleteRows?|clearContents?|clear|moveRows|setFormulas?)\(/;
   /* 성적표 답에 안 실리는 탭 · 머리줄만 쓰는 함수 */
   const FREE = ['sheet_', 'errSheet_', 'logErr_', 'mergeLogSheet_', 'mergeLogAdd_', 'challengeSheet_', 'emptySaltHit_', 'buildSendSheet', '_rememberCode_',
-    'viewSheet_', 'logView_', 'feeSheet_', 'monthlyIncomeSnapshot', 'sentSheet_', 'markSent_', 'snoozeSheet_', 'snooze_', 'letterSave_'];
+    'viewSheet_', 'logView_', 'feeSheet_', 'monthlyIncomeSnapshot', 'sentSheet_', 'markSent_', 'snoozeSheet_', 'snooze_', 'letterSave_',
+    'lecOpen_'];
   /* 판은 부르는 쪽이 한 번에 바꾼다 */
   const HELP = ['deleteRowsDesc_', 'markDropped_', 'aliasAdd_', 'svFixLinks_', 'svMigrate_', 'setKeyLink_', 'onEditRow_'];
   const bumps = f => /repBump_\(\)/.test(FN[f] || '');

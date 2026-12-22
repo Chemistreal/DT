@@ -4648,9 +4648,49 @@ function lecLinkHTML(mis, course, unit, round){
   if(!h) return '';
   var note=lecNoteFor(mis, course, unit), i=h.indexOf('#'), t=i<0?'':h.slice(i);
   var at=t==='#q' ? '확인 문제 참고 · ' : (/^#s\d\d$/.test(t) ? '§'+t.slice(2)+' 참고 · ' : '');
-  return '<a class="leclink" href="'+rEsc(lecDtHref(h, course, round)).replace(/"/g,'&quot;')+'" target="_blank" rel="noopener">▶ 개념 강의 보기 ↗</a>'
+  /* data-lc · data-lm 은 «이 문이 몇 번 눌렸나» 를 셀 때만 쓴다(아래 lecPing) — 과목과 개념 이름뿐, 학생은 없다. */
+  var q=function(s){ return rEsc(s).replace(/"/g,'&quot;'); };
+  return '<a class="leclink" href="'+q(lecDtHref(h, course, round))+'" data-lc="'+q(course||'')+'" data-lm="'+q(typeof misLabel==='function'?misLabel(mis, course):mis)+'" target="_blank" rel="noopener">▶ 개념 강의 보기 ↗</a>'
     +(note ? '<div class="muted lecnote">'+rEsc(at+note)+'</div>' : '');
 }
+/* ── 강의 문이 실제로 열리나 센다 (2026-12-22 · 개선 분석 8) ─────────────────────────
+   개념은 모두 강의에 이어 두었는데, 그 문을 누르는지는 아무도 몰랐다. 문을 누르면 서버(lecOpen_ · 「_강의열람」)에
+   **과목 · 개념 · 강의 번호 · 절 · 어느 자리의 문인지**만 보낸다. 학생 코드 · 이름 · 회차는 보내지 않는다 —
+   그래서 서버는 «어느 문이 몇 번» 만 알고 «누가» 는 모른다.
+   · 기다리지 않는다. 보내기가 실패하거나 느려도 강의는 그대로 열린다(preventDefault 를 하지 않는다 · 통째로 감싼다).
+   · 세지 않는 화면(LEC_COUNT=false · boot 가 정한다): 미리보기(주소에 학생이 없다) · 선생님 화면이 여는 «학교-이름-토큰»
+     주소 · 선생님 기기(채점 앱 문을 통과했거나 관리 열쇠를 넣어 둔 브라우저) · 시험용(isTest) 기록만 있는 학생.
+   · 쓰기인데 GET 인 까닭은 서버 쪽 lecOpen_ 머리말에 있다(옛 판 서버가 모르는 POST 를 응시로 받는다). */
+var LEC_COUNT=false;
+function lecCountOk(student, isDemo, rows){
+  if(isDemo || !/^[0-9a-z]+$/i.test(student||'')) return false;
+  try{ if(localStorage.getItem('dt_admgate')==='ok' || localStorage.getItem('dt_admtok')) return false; }catch(e){}
+  return (rows||[]).some(function(r){ return r && !r.isTest; });
+}
+function lecWhere(a){
+  var at=[['.pqdoor,.pqlead','report-unit'],['.todohead','report-todo'],['.v2pv','report-next'],['.segcon','seg-list'],['.rx','report-list']];
+  for(var i=0;i<at.length;i++){ if(a.closest(at[i][0])) return at[i][1]; }
+  return 'report';
+}
+function lecPing(a){
+  try{
+    if(!LEC_COUNT || !REPORT_URL) return;
+    var href=a.getAttribute('href')||'', m=/\/lec-(\d{3})-[^\/?#]*\.html/.exec(href), t=/#(s\d\d|q)$/.exec(href);
+    var c=a.getAttribute('data-lc')||'', mis=(a.getAttribute('data-lm')||'').replace(/\s+/g,' ').trim().slice(0,60);
+    if(!m || !c || !mis) return;
+    var u=REPORT_URL+'?action=lecopen&c='+encodeURIComponent(c)+'&m='+encodeURIComponent(mis)+'&l='+m[1]+'&s='+(t?t[1]:'')+'&v='+lecWhere(a);
+    if(typeof fetch==='function'){ var p=fetch(u, {mode:'no-cors', keepalive:true, credentials:'omit', cache:'no-store'}); if(p && p.catch) p.catch(function(){}); }
+    else { (new Image()).src=u; }
+  }catch(e){}
+}
+/* 가운데 단추(새 탭)는 click 이 아니라 auxclick 으로 온다. 오른쪽 단추는 세지 않는다. */
+['click','auxclick'].forEach(function(ev){
+  document.addEventListener(ev, function(e){
+    if(ev==='auxclick' && e.button!==1) return;
+    var a=e.target&&e.target.closest?e.target.closest('a.leclink'):null;
+    if(a) lecPing(a);
+  }, true);
+});
 function segRankSec(states, course, from, to){
   var took=(states||[]).filter(function(s){ return s.state!=='miss'; })
                        .map(function(s){ return s.round; });
@@ -5041,6 +5081,7 @@ async function boot(){
     return;
   }
   var isDemo=!A;                                            // 파라미터가 아예 없을 때만 데모(미리보기)
+  LEC_COUNT=lecCountOk(student, isDemo, allRows);           // 강의 문 세기 — 미리보기 · 선생님 화면 · 시험용 기록은 안 센다
   if(!A){ var src=demoHard?SYN_HARD:SYN; var c=ChemEngine.cumulative(src); A=c[Object.keys(c)[0]]; allRows=src;
     if(demoHard){ CU=CUM_UNITS_HARD; CX=CUM_AXES_HARD; } }
   if(isDemo && !demoHard) RANK=DEMO_RANK;  // 데모(SYN)일 때만 데모 석차; 실제 학생은 실제 석차(없으면 석차 카드 숨김→qualCard)

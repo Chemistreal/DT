@@ -2429,6 +2429,122 @@ print(json.dumps(r))
     assert(/틀린 개념 «/.test(r.t) && r.mis.some(m => r.t.indexOf(m) >= 0), '강의 문이 이 학생이 틀린 개념이 아니다: ' + r.t.slice(0, 140));
   });
 
+  /* 2026-12-22 개선 분석 8 — 강의 문이 실제로 열리나. 문을 누르면 서버에 «과목 · 개념 · 강의 번호 · 절 · 자리» 만 보낸다.
+     학생 코드 · 이름 · 회차는 안 보낸다. 보내기가 실패해도 강의는 열린다. 미리보기 · 선생님 화면 · 선생님 기기 ·
+     시험용 기록에서는 안 보낸다. 가짜 학생(가나중)은 위 장면과 같다 — 화학Ⅱ 세 회차에서 «분자간힘» 을 다 틀렸다. */
+  const lecOpenScene = async (page, o) => {
+    o = o || {};
+    const CE = require(path.join(ROOT, 'chemengine.js'));
+    const RF = (c, n) => JSON.parse(fs.readFileSync(path.join(ROOT, 'appdata', 'round_' + c + '_' + String(n).padStart(2, '0') + '.json'), 'utf8')).jeongsi.items;
+    const flip = a => a === 'O' ? 'X' : 'O', K = '가상중-가나중', rows = [];
+    for (let r = 1; r <= 3; r++) { const items = RF('ch2', r), w = items.map((x, i) => i).filter(i => items[i].u === '분자간힘'), units = {};
+      items.forEach((it, i) => { const u = units[it.u] || (units[it.u] = { u: it.u, t: 0, w: 0 }); u.t++; if (w.indexOf(i) >= 0) u.w++; });
+      const score = Math.round(1000 * (60 - w.length) / 60) / 10;
+      rows.push({ studentKey: K, name: '가나중', school: '가상중', year: '2', course: 'ch2', round: r, attempt: '첫 응시', score, pass: score >= 80,
+        date: new Date(Date.UTC(2026, 8, r * 7, 1)).toISOString(), answers: items.map((it, i) => w.indexOf(i) >= 0 ? flip(it.a) : it.a).join(''),
+        wrongMis: w.map(i => items[i].mis), wrongAxes: {}, units: Object.keys(units).map(k => units[k]), axes: [], isTest: !!o.isTest }); }
+    const hits = [];
+    await page.route('**/macros/s/**', route => { const u = route.request().url();
+      if (/[?&]action=lecopen(&|$)/.test(u)) { hits.push({ url: u, method: route.request().method() });
+        if (o.fail === 'abort') return route.abort();
+        if (o.fail === 'hang') return;                                   // 답하지 않는다 — 서버가 멈춘 것처럼
+        return route.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"counted":true}' }); }
+      const cum = CE.cumulative(rows, '');
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, student: 'x', rows, excluded: [], cumulative: cum[Object.keys(cum)[0]], rank: null, ranks: [], cohort: null, challenges: [] }) }); });
+    /* 강의는 다른 저장소에 있다 — 새 창이 그 주소에 닿는지만 본다. */
+    await page.context().route('https://chemistreal.github.io/exam/**', route => route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: '<!doctype html><title>강의</title><p>강의</p>' }));
+    if (o.gate) await page.addInitScript(k => { try { localStorage.setItem(k, k === 'dt_admgate' ? 'ok' : 'k1'); } catch (e) {} }, o.gate);
+    await page.goto(BASE + 'report.html' + (o.q == null ? '?student=ab12cd' : o.q)); await page.waitForSelector('a.leclink', { timeout: 30000 });
+    const sel = o.sel || '.pqlead a.leclink';
+    const door = await page.$eval(sel, a => ({ href: a.getAttribute('href'), c: a.getAttribute('data-lc'), m: a.getAttribute('data-lm'), blank: a.target === '_blank' }));
+    const [pop] = await Promise.all([page.waitForEvent('popup', { timeout: 10000 }), page.click(sel)]);
+    await pop.waitForLoadState('domcontentloaded', { timeout: 10000 });
+    await page.waitForTimeout(400);
+    return { hits, door, popUrl: pop.url(), pop };
+  };
+  await test('성적표 강의 문 세기 · 누르면 한 번 보낸다 — 과목 · 개념 · 강의 번호 · 절 · 자리뿐(코드 · 이름 · 회차 없음)', async page => {
+    const r = await lecOpenScene(page);
+    assert(r.door.blank && /\/exam\/lec-\d{3}-/.test(r.door.href) && r.door.c === 'ch2' && r.door.m, '강의 문에 과목 · 개념 표가 없다: ' + JSON.stringify(r.door));
+    assert(r.hits.length === 1 && r.hits[0].method === 'GET', '한 번 눌렀는데 ' + r.hits.length + '번 보냈다: ' + JSON.stringify(r.hits));
+    const u = new URL(r.hits[0].url), q = u.searchParams, lec = /lec-(\d{3})-/.exec(r.door.href)[1], sec = (/#(s\d\d|q)$/.exec(r.door.href) || [])[1] || '';
+    assert(q.get('c') === 'ch2' && q.get('m') === r.door.m && q.get('l') === lec && q.get('s') === sec && q.get('v') === 'report-unit', '보낸 값이 문과 다르다: ' + u.search);
+    assert(JSON.stringify(Array.from(q.keys()).sort()) === '["action","c","l","m","s","v"]', '정한 여섯 칸 말고 다른 것을 보냈다: ' + u.search);
+    assert(!/ab12cd|가나중|가상중|student|token/.test(decodeURIComponent(u.search)), '학생을 알 수 있는 값이 실렸다: ' + u.search);
+    assert(r.popUrl === r.door.href, '새 창이 강의 주소가 아니다: ' + r.popUrl);
+    /* 다른 자리의 문은 자리 이름이 다르다 · 두 번 누르면 두 번 */
+    const where = await page.evaluate(() => [].slice.call(document.querySelectorAll('a.leclink')).map(a => lecWhere(a)));
+    assert(where.indexOf('report-unit') >= 0 && where.every(w => /^[a-z]{2,8}(-[a-z]{2,10})?$/.test(w)), '자리 이름이 서버가 받는 꼴이 아니다: ' + where.join(','));
+    const [p2] = await Promise.all([page.waitForEvent('popup'), page.keyboard.press('Enter')]);   // 방금 누른 문에 초점이 있다 — 자판으로도 센다
+    await p2.waitForLoadState('domcontentloaded'); await page.waitForTimeout(300);
+    assert(r.hits.length === 2, '자판(Enter)으로 연 것은 안 셌다: ' + r.hits.length);
+  });
+  await test('성적표 강의 문 세기 · 보내기가 실패하거나 서버가 답하지 않아도 강의는 열린다', async (page, errs) => {
+    const a = await lecOpenScene(page, { fail: 'abort' });
+    assert(a.hits.length === 1 && a.popUrl === a.door.href, '보내기가 끊겼을 때 강의가 안 열렸다: ' + a.popUrl);
+    await a.pop.close();
+    await page.unroute('**/macros/s/**');
+    const b = await lecOpenScene(page, { fail: 'hang' });
+    assert(b.hits.length === 1 && b.popUrl === b.door.href, '서버가 답하지 않을 때 강의가 안 열렸다: ' + b.popUrl);
+    assert(await page.evaluate(() => !!document.querySelector('.pqlead')), '성적표 화면이 그대로 남아 있지 않다');
+    assert(errs.length === 0, '보내기 실패가 화면 오류로 올라왔다: ' + errs[0]);
+  });
+  await test('성적표 강의 문 세기 · 미리보기 · 선생님 화면 · 선생님 기기 · 시험용 기록에서는 안 보낸다', async page => {
+    const cases = [['미리보기(학생 없음)', { q: '', sel: 'a.leclink' }], ['선생님 화면 주소(학교-이름-토큰)', { q: '?student=' + encodeURIComponent('가상중-가나중-abcd1234') }],
+      ['채점 앱 문을 통과한 기기', { gate: 'dt_admgate' }], ['관리 열쇠를 넣어 둔 기기', { gate: 'dt_admtok' }], ['시험용(isTest) 기록', { isTest: true }]];
+    for (const [name, o] of cases) {
+      const ctx = await BROWSER.newContext({ viewport: { width: 390, height: 844 } }); await controlNetwork(ctx);
+      const pg = await ctx.newPage();
+      try { const r = await lecOpenScene(pg, o);
+        assert(r.hits.length === 0, name + ' — 세면 안 되는데 보냈다: ' + JSON.stringify(r.hits));
+        assert(/\/exam\/lec-\d{3}-/.test(r.popUrl), name + ' — 강의는 열려야 한다: ' + r.popUrl);
+      } finally { await ctx.close(); }
+    }
+  });
+
+  /* 선생님이 보는 자리 — lecture-gap.html 아래쪽 «강의 문이 열렸나». 횟수는 서버(?action=lecopens)가 주고, 화면은
+     문이 달린 강의 목록과 맞춰 «한 번도 안 열린 강의» 를 센다. 열쇠가 필요하면 묻고, 옛 판 서버면 그렇다고 적는다. */
+  await test('강의 문 세기 · 선생님 화면(lecture-gap) — 최근 30일 표 · 한 번도 안 열린 강의 · 관리 열쇠 · 서버가 아직 모를 때', async page => {
+    const L = JSON.parse(fs.readFileSync(path.join(ROOT, 'concept-lecture-dt.json'), 'utf8'));
+    const linked = Array.from(new Set(Object.values(L.map).concat(Object.values(L.byUnit)))).sort();
+    let mode = 'ok'; const asked = [];
+    await page.route('**/macros/s/**', route => { const u = route.request().url(); asked.push(u);
+      const body = (mode === 'key' && !/[?&]token=k1(&|$)/.test(u)) ? { ok: false, error: 'auth', needToken: true, msg: '관리 열쇠가 필요합니다.' }
+        : mode === 'old' ? { ok: false, error: 'student key required' }
+        : mode === 'none' ? { ok: true, days: 30, since: '2026-11-23', from: '', total: 0, all: 0, rows: [], opened: [] }
+        : { ok: true, days: 30, since: '2026-11-23', from: '2026-12-01', total: 9, all: 12,
+            rows: [{ course: 'ch1', mis: '가짜개념 <b>하나</b>', lec: linked[0], sec: 's02', n: 7, last: '2026-12-22', by: { 'report-todo': 7 } },
+                   { course: 'ch2n', mis: '가짜개념둘', lec: linked[1], sec: 'q', n: 2, last: '2026-12-20', by: { 'seg-list': 2 } }],
+            opened: [{ lec: linked[0], n: 8 }, { lec: linked[1], n: 2 }, { lec: linked[2], n: 2 }, { lec: '999', n: 1 }] };
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }); });
+    const read = () => page.evaluate(() => ({ rows: [].slice.call(document.querySelectorAll('#lo-body tr')).map(tr => tr.textContent), inj: !!document.querySelector('#lo-body b'),
+      sum: document.getElementById('lo-sum').textContent, msg: document.getElementById('lo-msg').textContent, tbl: !document.getElementById('lo-tbl').hidden,
+      never: document.getElementById('lo-never').hidden ? -1 : document.querySelectorAll('#lo-never-l li').length, neverN: document.getElementById('lo-never-n').textContent,
+      key: !!document.getElementById('lo-key'), again: !!document.getElementById('lo-again') }));
+    await page.goto(BASE + 'lecture-gap.html'); await page.waitForSelector('#lo-tbl:not([hidden])', { timeout: 15000 });
+    let r = await read();
+    assert(asked.length === 1 && /[?&]action=lecopens&days=30(&|$)/.test(asked[0]) && !/token=/.test(asked[0]), '읽는 창구를 한 번, 열쇠 없이 불러야 한다: ' + asked.join(' | '));
+    assert(r.rows.length === 2 && r.rows[0].indexOf('7') === 0 && r.rows[0].indexOf(linked[0] + '강 ' + L.lectures[linked[0]].title) > 0 && /§02/.test(r.rows[0]) && /화학Ⅰ/.test(r.rows[0]), '첫 줄(횟수 · 강의 · 절 · 과목)이 틀리다: ' + r.rows[0]);
+    assert(/확인 문제/.test(r.rows[1]) && /화학Ⅱ 2022/.test(r.rows[1]), '둘째 줄이 틀리다: ' + r.rows[1]);
+    assert(!r.inj && /가짜개념 <b>하나<\/b>/.test(r.rows[0]), '개념 이름이 글자가 아니라 꼬리표로 들어갔다');
+    assert(/9번/.test(r.sum) && /2편/.test(r.sum) && r.sum.indexOf(linked.length + '편 가운데') > 0, '요약 칸이 틀리다: ' + r.sum);
+    assert(r.never === linked.length - 3 && r.neverN === String(linked.length - 3), '한 번도 안 열린 강의 수가 틀리다(표에 없는 강의 번호는 세지 않는다): ' + r.never + ' / ' + (linked.length - 3));
+    assert(/2026-12-01/.test(r.msg) && /12번/.test(r.msg), '세기 시작한 날 · 여태 횟수가 없다: ' + r.msg);
+    await assertNoOverflow(page, 'lecture-gap 390px');
+    mode = 'none'; await page.reload(); await page.waitForFunction(() => /아직 한 번도 세지 않았/.test(document.getElementById('lo-msg').textContent), null, { timeout: 15000 });
+    r = await read();
+    assert(!r.tbl && r.never === linked.length, '센 것이 없을 때는 표를 숨기고 모든 강의가 «안 열림» 이어야 한다: ' + JSON.stringify([r.tbl, r.never]));
+    mode = 'key'; await page.reload(); await page.waitForSelector('#lo-key', { timeout: 15000 });
+    r = await read();
+    assert(r.key && !r.tbl && /관리 열쇠/.test(r.msg), '열쇠가 필요할 때 표를 숨기고 열쇠 단추를 내야 한다: ' + r.msg);
+    await page.evaluate(() => localStorage.setItem('dt_admtok', 'k1')); await page.reload(); await page.waitForSelector('#lo-tbl:not([hidden])', { timeout: 15000 });
+    assert(/[?&]token=k1(&|$)/.test(asked[asked.length - 1]), '기억해 둔 열쇠를 실어 보내지 않았다: ' + asked[asked.length - 1]);
+    mode = 'old'; await page.reload(); await page.waitForSelector('#lo-again', { timeout: 15000 });
+    r = await read();
+    assert(!r.tbl && /서버가 아직 이 표를 주지 않/.test(r.msg), '옛 판 서버의 답을 빈 표로 읽었다: ' + r.msg);
+    /* 강의가 없는 주제(위쪽)는 그대로다 */
+    assert(await page.evaluate(() => /강의가 없는 주제/.test(document.querySelector('header h1').textContent) && !!document.querySelector('.sum')), '위쪽 «강의가 없는 주제» 가 사라졌다');
+  });
+
   /* pedagogy-7 — «먼저 다질 단원» 에 «기초 10문항» 단추. 이 학생에게 내도 되는 lvl 1 문장이 10개가 될 때만 선다.
      고르기(basic.js)는 성적표와 challenge.html 이 같이 쓴다. 먼저 그 규칙을 Node 에서 잰다: 안 배운 개념 · 안 본 회차의
      시험 문장 · 통과 전 회차에서 틀린 개념의 새 문장은 안 나온다. 그다음 단추와 화면, 그리고 저장 요청이 0건인지. */
