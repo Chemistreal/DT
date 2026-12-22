@@ -68,13 +68,17 @@ ROOT_PDF = True
 def doors():
     """**사람이 그 파일에 닿을 수 있는 길**이 적힌 글만 읽는다.
 
-    ⚠ **자를 두 번 좁혔다.**
+    ⚠ **자를 세 번 좁혔다.**
       ㄱ. 처음에는 `tools/*.py` 도 읽었다. 그랬더니 **이 파일의 KNOWN 목록이
           제 자신을 문으로 세어서** "다 걸린다 ✓" 가 나왔다. 자가 저를 보고
           초록불을 준 것이다.
       ㄴ. `README.txt`·`docs/*.md`·`tests/*.js` 도 뺐다. 글에 이름이 적힌 것과
           화면에서 눌러서 가는 것은 다르다 — 검사가 파일 이름을 쓴다고 학생이
           그 파일에 닿지는 않는다.
+
+      ㄷ. `pdf_manifest.json` 도 뺐다(2026-12-22). PDF 를 릴리스로 옮기며 생긴
+          **보관 목록**이라 저장소의 모든 PDF 이름이 적혀 있다. 그것까지 문으로
+          세니 무엇을 넣어도 "다 걸린다 ✓" 였다. 화면은 이 파일을 안 읽는다.
 
     남긴 것은 둘뿐이다. 화면(`*.html`)과 화면이 읽는 명단(`materials.json` 같은
     뿌리의 `*.json`). 이 둘이 사람이 실제로 지나는 길이다.
@@ -83,7 +87,7 @@ def doors():
     for pat in ('*.html', '*.json'):
         for p in glob.glob(os.path.join(ROOT, pat)):
             rel = os.path.relpath(p, ROOT)
-            if rel.split('/')[0] in DIRS:
+            if rel.split('/')[0] in DIRS or rel == 'pdf_manifest.json':
                 continue
             try:
                 text.append(open(p, encoding='utf-8', errors='ignore').read())
