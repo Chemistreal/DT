@@ -69,6 +69,26 @@ jobs:
         if: ${{ !cancelled() }}
         timeout-minutes: 2
         run: python3 tools/ci_steps.py --check
+      # 인쇄 PDF 는 git 이 아니라 릴리스 «pdf-store» 에 있다(2026-12-22 · PDF 분리). 목록(pdf_manifest.json)대로 받아
+      # 제자리에 둔 뒤에야 자료 목록 · 인쇄 검사 · 브라우저 검사가 PDF 를 본다. 목록만 먼저 올라오고 첨부가 없으면 여기서 빨간불.
+      - name: 인쇄 PDF 캐시
+        if: ${{ !cancelled() }}
+        uses: actions/cache@v4
+        with:
+          path: |
+            *.pdf
+            truthbooks/*.pdf
+            volumes/*.pdf
+            supplements/*.pdf
+          key: pdf-${{ hashFiles('pdf_manifest.json') }}
+          restore-keys: pdf-
+      - name: 인쇄 PDF 받기(목록대로)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 8
+        run: python3 tools/pdf_store.py pull
+      - name: 인쇄 PDF 가 목록과 같다
+        if: ${{ !cancelled() }}
+        run: python3 tools/pdf_store.py --check
       - name: 자료 목록이 실제 파일과 일치
         if: ${{ !cancelled() }}
         run: python3 tools/gen_materials.py --check

@@ -9,3 +9,11 @@ node_modules/
 creds.json
 client_secret*.json
 tools/_stage/
+
+# 인쇄 PDF 는 git 이 아니라 릴리스 «pdf-store» 에 둔다(tools/pdf_store.py · pdf_manifest.json).
+# 새로 받은 저장소에서는 python3 tools/pdf_store.py pull 로 받는다.
+/*.pdf
+/truthbooks/*.pdf
+/volumes/*.pdf
+/supplements/*.pdf
+/appdata/*.pdf

@@ -45,6 +45,7 @@
 화면은 그냥 열면 된다. 검사는 저장소 뿌리에서.
 
 ```bash
+python3 tools/pdf_store.py pull          # 새로 받은 저장소에서 먼저 — 인쇄 PDF 는 git 에 없다(아래 «인쇄 PDF»)
 python3 tools/regen.py                   # 원본(회차·은행·과목 설계)을 고친 뒤 — 다시 만들 것 전부 + 파이썬 검사 전부
 python3 tools/regen.py --check           # 다시 만들지 않고 검사만(CI 가 보는 --check 목록을 그대로 읽는다)
 python3 tools/page_doors.py --check      # 자만 돌릴 때는 이런 식으로 하나씩
@@ -61,10 +62,16 @@ NODE_PATH=tests/node_modules node tests/run.js
 - **«한 겹 더»** — 자주 나오는 100개는 성적표에 베껴 넣고(`deep_notes.json`), 나머지 화학Ⅰ·Ⅱ 546개는 `appdata/deep_more.json` 을 따로 받는다.
 - **과목 빌드 공통 검사** — `courses/course_lib.py`(선수노트 칸 · 가져온 문장의 해설 · 한 겹 더 길이). 새 과목은 여기부터 건다.
 
-선생님 손이 한 번 가는 것:
+- **검사 통과한 판만 학생 화면에** — Pages 는 Actions 로 나간다(2026-12-22 선생님이 Source 를 «GitHub Actions» 로 바꿈).
+  regression-tests 가 초록인 main 커밋만 `.github/workflows/pages.yml` 이 올린다.
 
-- **검사 통과한 판만 학생 화면에** — Settings → Pages → Source 를 «GitHub Actions» 로 바꾸는 것 하나
-  (`.github/workflows/pages.yml` 이 그 설정을 읽어 Actions 방식일 때만 올린다). 바꾸기 전에는 main 에 올라가는 대로 나간다.
+인쇄 PDF(2026-12-22 · git 기록 밖으로):
+
+- 문제지·해설지·OMR·선수노트·진리책 PDF 몸은 릴리스 **«pdf-store»** 첨부 파일이고, main 에는 목록 `pdf_manifest.json`
+  (경로 → sha256 · 크기 · 첨부 이름)만 있다. 학생 주소는 그대로 — Pages 가 나갈 때 목록대로 받아 같은 자리에 끼운다.
+- PDF 를 새로 찍었으면: `python3 tools/pdf_store.py push` → 끝나면 `pdf_manifest.json` 을 커밋해 main 에.
+  순서를 거꾸로 하면 CI 가 «첨부 없음» 으로 막는다. `status` 로 무엇이 바뀌었는지 본다.
+- 릴리스와 «pdf-inbox» 가지는 지우지 않는다(가지는 Actions 가 PDF 를 옮긴 뒤 스스로 지운다).
 
 저절로 켜지는 것:
 

@@ -61,6 +61,9 @@ jobs:
         with:
           # 검사를 받은 바로 그 커밋. 그 사이에 main 이 앞으로 갔으면 그 커밋은 자기 검사가 끝난 뒤 따로 나간다.
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      # 인쇄 PDF 는 릴리스 «pdf-store» 에서 목록(pdf_manifest.json)대로 받아 같은 자리에 끼운다 — 학생 주소는 그대로.
+      - name: 인쇄 PDF 받기
+        run: python3 tools/pdf_store.py pull && python3 tools/pdf_store.py --check
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
