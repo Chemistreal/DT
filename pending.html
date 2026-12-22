@@ -346,7 +346,8 @@ function shareMsg(d, stage){
    잘한 아이가 가장 조용한 셈이다.
 
    한 번에 통과한 것과 재시로 마무리한 것은 다른 이야기다. 재시로 통과한
-   학생에게 "한 번에 넘겼다" 고 쓰면 안 읽어 본 티가 난다. 시도 수로 가른다. */
+   학생에게 "한 번에 넘겼다" 고 쓰면 안 읽어 본 티가 난다. 시도 수로 가른다.
+   ⚠ 재재시 · 재재재시여도 «재시» 로만 적는다 — 몇 번째인지는 서버 문자(sendPassMsg_)도 일부러 안 드러낸다. */
 function passMsg(d){
   var course=COURSE[d.course]||d.course;
   var sc=Number(d.score), tries=Number(d.tries)||1;
@@ -357,7 +358,7 @@ function passMsg(d){
       +(sc>=100?'만점입니다. ':(sc>=95?'거의 흐트러짐이 없었습니다. ':''))
       +'재시 없이 한 번에 통과선(80점)을 넘겼습니다.';
   }else{
-    how=justName(d.name)+' 학생이 '+course+' '+d.round+'회 '+(d.att||'재시')+'에서 '+d.score+'점으로 통과했습니다. '
+    how=justName(d.name)+' 학생이 '+course+' '+d.round+'회 재시에서 '+d.score+'점으로 통과했습니다. '
       +'첫 응시에서 놓친 개념을 다시 잡아 통과까지 마무리했습니다. 틀린 것을 그냥 넘기지 않고 끝까지 메운 과정이라, '
       +'점수보다 그 과정이 남습니다.';
   }

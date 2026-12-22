@@ -504,6 +504,8 @@ console.log('[문자] 두 원천(서버 문자발송 탭 · pending.html)이 같
   const pm = ctx.sendSummary_([{ name: '가상갑', course: 'ch1', round: 7, attempt: '첫 응시', score: 60, pass: false, t: 1, link: L }, { name: '가상갑', course: 'ch1', round: 7, attempt: '재시', score: 70, pass: false, t: 2, link: L },
     { name: '가상갑', course: 'ch1', round: 7, attempt: '재재재시', score: 85, pass: true, t: 3, link: L }]).msg;
   T('서버 통과 문자는 몇 번째 재시인지 적지 않는다', /재시 85\.00점 통과/.test(pm) && !/재재|3차|2차|3번|세 번/.test(pm), pm);
+  const pw = W1.passMsg({ name: '가상갑', course: 'ch1', round: 7, att: '재재재시', score: 85, tries: 4, link: L });
+  T('화면에서 복사하는 통과 문자도 몇 번째 재시인지 적지 않는다', /7회 재시에서 85점으로 통과했습니다/.test(pw) && !/재재|3차|2차|4번|네 번/.test(pw), pw);
 }
 
 console.log('[백업] 싣는 것은 그대로(칸 목록이 바뀌지 않았다)');
