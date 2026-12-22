@@ -199,6 +199,8 @@ a:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
 .qdepth b{color:var(--teal-d)}
 .pqlead{font-size:13px;color:var(--ink);background:var(--brass-soft);border:1px solid #E9DCC0;border-radius:9px;padding:9px 12px;margin:2px 0 10px}.pqlead b{color:var(--amber)}
 .pqrow{padding:9px 0;border-bottom:1px solid var(--line2)}
+.pqbase:empty{display:none}.pqbase .cbtnnote{margin-top:6px;color:var(--sub)}
+.basebtn{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;padding:13px 16px;min-height:44px;background:var(--teal);color:#fff;border-radius:12px;text-decoration:none;font-weight:700;font-size:15px}.basebtn:hover{background:var(--teal-d)}.basebtn .cgo{font-size:13px;white-space:nowrap}
 .pqdoor{font-size:13px;color:var(--ink2);margin-top:6px}.pqdoor .leclink{margin:6px 0 2px}
 .pqrow:last-child{border-bottom:0}
 .pqhead{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:5px}
@@ -577,6 +579,24 @@ details.morefold>summary:after{content:' ▾';margin-left:4px}details.morefold[o
 .dxbt{margin-top:7px}
 @media(max-width:540px){ .dxbar{grid-template-columns:minmax(96px,46%) 1fr 36px} }
 .foot .footbtns{margin-bottom:16px}
+/* PDF 요약 2쪽(sumFill) — 화면 밖에서 820px 폭으로 짜서 찍는다. 폭 규칙(@media)을 두지 않는다 */
+.sumdoc{position:absolute;left:-10000px;top:0;width:820px;background:#fff;color:var(--ink);font-size:13px;line-height:1.6;text-align:left}
+.sd-page{box-sizing:border-box;width:820px;padding:4px 12px 14px;overflow:hidden}
+.sd-head{display:flex;justify-content:space-between;align-items:flex-end;padding:8px 0 10px;border-bottom:2px solid var(--g8)}
+.sd-head .t{font-size:21px;font-weight:800;color:var(--g9);line-height:1.3}.sd-head .m{text-align:right;font-size:12px;color:var(--mut)}
+.sd-lede{margin:14px 0;font-size:15px;line-height:1.7}.sd-lede b{color:var(--g8)}
+.sd-tiles{display:flex;gap:8px;margin-bottom:14px}
+.sd-tile{flex:1;border:1px solid var(--line);border-top:3px solid var(--g8);border-radius:8px;padding:9px 12px 7px}
+.sd-tile .v{font-size:30px;font-weight:800;line-height:1.15;color:var(--g9)}.sd-tile .v small{font-size:15px;color:var(--mut);font-weight:600}
+.sd-tile .k{font-size:13px;font-weight:700;margin-top:3px}.sd-tile .m{font-size:12px;color:var(--mut)}
+.sd-todo{background:var(--goldSoft);border:1px solid var(--goldBd);border-radius:10px;padding:12px 16px;margin-bottom:4px}
+.sd-todo .h{font-size:12px;font-weight:700;color:var(--goldInk)}.sd-todo .n{font-size:17px;font-weight:800;color:var(--g9)}.sd-todo .n span{font-size:12px;font-weight:600;color:var(--mut);margin-left:4px}
+.sd-todo .p{margin-top:7px;font-size:13px}.sd-todo .p>b:first-child{display:block;font-size:12px;color:var(--g8)}
+.sd-h{font-size:17px;font-weight:800;color:var(--g9);padding:14px 0 6px;border-bottom:1.5px solid var(--g8)}.sd-h span{font-size:12px;font-weight:600;color:var(--mut);margin-left:4px}
+.sd-item{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid var(--line2);font-size:13px;line-height:1.5}
+.sd-n{width:24px;font-weight:800;color:var(--goldInk);text-align:right}.sd-c{width:136px;font-weight:700;font-size:12px}.sd-c span{display:block;font-weight:500;font-size:12px;color:var(--mut)}
+.sd-s{flex:1;min-width:0}.sd-s .x,.sd-s .r{display:flex}.sd-s b{flex:none;width:60px;font-size:12px;line-height:1.7}.sd-s .x b{color:var(--rust)}.sd-s .r b{color:var(--ok)}.sd-s i{flex:1;min-width:0;font-style:normal}.sd-s .w{padding-left:60px;font-size:12px;color:var(--ink2)}
+.sd-p{padding:14px 0;font-size:13px}.sd-rest{padding:8px 0 0;font-weight:700;color:var(--g8);font-size:13px}.sd-foot{padding-top:8px;font-size:12px;color:var(--mut)}
 .heatrow .hu.long{width:150px}
 @media (max-width:560px){ .heatrow .hu.long{width:116px} }
 .foot .footbtns[hidden]{display:none}
@@ -809,7 +829,7 @@ html{color-scheme:light;-webkit-text-size-adjust:100%}
 <div class="hmeta"><div class="hdate" id="pubdate"></div><h1 class="hsub">DT 성적표</h1></div>
 </div></header>
 <div class="wrap"><div class="intro">매주 <b>누적 OX 진단</b>으로 화학 개념을 점검하고, 약한 곳은 <b>그 자리에서 다시 잡아</b> 통과까지 끌어올린 기록입니다.</div><div id="app"></div>
-  <div class="foot"><div class="footbtns" id="footbtns" hidden><button class="printbtn" id="docxBtn" type="button" onclick="DTDOCX.save()">성적표 Word 저장 ↓</button> <button class="printbtn" id="pdfBtn" type="button">PDF 파일로 저장 ↓</button> <button class="printbtn" id="printBtn" type="button" onclick="window.print()">인쇄</button>
+  <div class="foot"><div class="footbtns" id="footbtns" hidden><button class="printbtn" id="docxBtn" type="button" onclick="DTDOCX.save()">성적표 Word 저장 ↓</button> <button class="printbtn" id="pdfSumBtn" type="button">PDF 요약 2쪽 ↓</button> <button class="printbtn" id="pdfBtn" type="button">PDF 전체 ↓</button> <button class="printbtn" id="printBtn" type="button" onclick="window.print()">인쇄</button>
   <div class="inapp" id="inappNote" hidden><b>카카오톡·네이버 같은 앱 안에서 여셨습니다.</b> 이 화면에서는 인쇄·파일 저장이 막힐 수 있어요. <span id="inappHow"></span>
     <div class="inappbtns"><a class="printbtn" id="openExt" href="#" hidden>다른 브라우저로 열기</a> <button class="printbtn" id="copyUrl" type="button">주소 복사</button></div><span class="inappmsg" id="copyMsg" aria-live="polite"></span></div></div><div class="footbrand">화학 · 다원교육 · 조준모</div><span class="live"><span class="pulse"></span>실시간 리포트: 회차가 쌓이면 이 링크가 자동으로 업데이트됩니다</span></div>
 </div>
@@ -2036,6 +2056,7 @@ const PREREQ={"gc": {"기초지식": [], "원자": ["기초지식"], "양자수"
 </script>
 <!-- 서술형 연습 — 문항 고르기(순수 함수 · Node 에서도 같은 답). 화면 · Word 가 같은 고른 것을 쓴다. -->
 <script src="essay.js"></script>
+<script src="basic.js"></script>
 <script>
 const $=s=>document.querySelector(s);
 const PASS=80;
@@ -2979,18 +3000,27 @@ function unitDepth(P){
   function d(u){ if(memo[u]!=null) return memo[u]; var ps=P[u]||[]; if(!ps.length){memo[u]=0;return 0;} var mx=0; ps.forEach(function(p){ var dp=d(p); if(dp+1>mx)mx=dp+1; }); memo[u]=mx; return mx; }
   Object.keys(P).forEach(function(u){d(u);}); return memo;
 }
-function prereqCard(){
-  var course=latest&&latest.course; var P=PREREQ&&PREREQ[course]; if(!P) return '';
+/* 약한 단원과 «먼저 다질 단원» — 선행 개념 점검 카드와 학생 본인용 보기가 같은 셈을 쓴다 */
+function prereqCalc(){
+  var course=latest&&latest.course; var P=PREREQ&&PREREQ[course]; if(!P) return null;
   var agg=(allRows&&allRows[0]&&allRows[0].units)?aggFromRows():{units:CU||CUM_UNITS};
   var M={}; (agg.units||[]).forEach(function(u){ if(u.t>=UNIT_MIN_Q) M[u.u]=(u.t-u.w)/u.t; });
   var TH=0.7, weak=Object.keys(M).filter(function(u){ return M[u]<TH; });
-  if(!weak.length) return '';
+  if(!weak.length) return null;
   var dep=unitDepth(P);
   weak.sort(function(a,b){ return ((dep[a]||0)-(dep[b]||0)) || (M[a]-M[b]); });
-  function pct(u){ return Math.round((M[u]!=null?M[u]:0)*100); }
-  function chip(u){ var m=M[u]; var cls=(m==null)?'pq-un':(m<0.5?'pq-lo':m<0.7?'pq-mid':'pq-hi'); return '<span class="pqchip '+cls+'">'+rEsc(u)+(m!=null?' '+pct(u)+'%':'')+'</span>'; }
   var roots=weak.filter(function(u){ var ps=P[u]||[]; return !ps.some(function(p){ return M[p]!=null && M[p]<TH; }); });
   var firstU = roots.length ? roots.slice().sort(function(a,b){return M[a]-M[b];})[0] : weak[0];
+  return {course:course, P:P, M:M, TH:TH, weak:weak, firstU:firstU};
+}
+function prereqLeadHTML(X){
+  return '<div class="pqlead">먼저 다질 단원 · <b>'+rEsc(unitLabel(X.firstU, X.course))+'</b> ('+Math.round(X.M[X.firstU]*100)+'%)'+unitDoorHTML(X.firstU, X.course)+baseSlotHTML(X.firstU)+'</div>';
+}
+function prereqCard(){
+  var X=prereqCalc(); if(!X) return '';
+  var P=X.P, M=X.M, TH=X.TH, weak=X.weak, firstU=X.firstU;
+  function pct(u){ return Math.round((M[u]!=null?M[u]:0)*100); }
+  function chip(u){ var m=M[u]; var cls=(m==null)?'pq-un':(m<0.5?'pq-lo':m<0.7?'pq-mid':'pq-hi'); return '<span class="pqchip '+cls+'">'+rEsc(u)+(m!=null?' '+pct(u)+'%':'')+'</span>'; }
   var rows=weak.slice(0,6).map(function(u){
     var ps=(P[u]||[]), weakPs=ps.filter(function(p){ return M[p]!=null && M[p]<TH; });
     var detail = weakPs.length
@@ -3000,13 +3030,13 @@ function prereqCard(){
   }).join('');
   return '<div class="card"><h2>선행 개념 점검</h2>'
     +'<p class="note" style="margin:-6px 0 10px">약한 단원이 어떤 선행 개념 위에 서는지 봅니다. 위층 단원이 약해도 그 아래 선행이 더 약하면 <b>선행부터 메우는 게 빠릅니다.</b> 빨강(50% 미만)·주황(50~70%)이 보강 대상입니다.</p>'
-    +'<div class="pqlead">먼저 다질 단원 · <b>'+rEsc(unitLabel(firstU, course))+'</b> ('+pct(firstU)+'%)'+unitDoorHTML(firstU, course)+'</div>'
+    +prereqLeadHTML(X)
     +rows+'</div>';
 }
 /* 「최우선」 단원으로 가는 문 (2026-12-10 점검 pedagogy-7) — 칩과 글뿐이라 눌러서 갈 곳이 없었다. 위층 개념 재시를 붙잡고
    있는 동안 선행 결손은 그대로 남는다. 이 학생이 그 단원에서 틀린 개념(없으면 그 단원의 다른 개념) 가운데 강의가 있는
    첫 개념의 강의를 건다. 단원은 받아 둔 회차 파일(_ROUND_ITEMS)의 문항 단원으로 찾는다 — 못 찾으면 문을 안 세운다.
-   «기초 10문항» 연습(challenge.html 의 기초 모드 · 그 단원 lvl 1 문항)은 아직 없다 — 학생 화면 쪽 몫. */
+   그 아래 «기초 10문항»(challenge.html?mode=base · 그 단원의 lvl 1 문장 10개) 단추는 그린 뒤에 fillBase 가 세운다. */
 function unitDoor(unit, course){
   var names=[], wrong={};
   (allRows||[]).forEach(function(r){ if(r&&r.course===course) (r.wrongMis||[]).forEach(function(m){ wrong[m]=1; }); });
@@ -3015,6 +3045,36 @@ function unitDoor(unit, course){
   names.sort(function(a,b){ return (misKeyIn(wrong,b)?1:0)-(misKeyIn(wrong,a)?1:0); });
   for(var i=0;i<names.length;i++){ if(lecFor(names[i], course, unit)) return {mis:names[i], wrong:misKeyIn(wrong,names[i])}; }
   return null;
+}
+/* ── «기초 10문항» 단추 (2026-12-22 pedagogy-7) — 이 학생에게 내도 되는 lvl 1 문장이 10개가 될 때만 세운다. 고르는 규칙은
+   basic.js 하나를 challenge.html 과 같이 쓰므로, 단추가 섰는데 들어가 보니 문항이 모자라는 일이 없다.
+     miss  이 회차까지 가운데 아직 안 본 회차(그 시험의 문장을 미리 보여 주지 않는다)
+     hold  통과 전 회차의 첫 응시에서 틀린 개념 코드(재시가 새 문장으로 다시 물을 개념 — 이미 본 문장만 낸다)
+   통과 전 회차의 문항을 못 받으면 hold 를 알 수 없으므로 단추를 안 세운다. 점수로 저장하는 것은 없다. */
+function baseSlotHTML(unit){ return '<div class="pqbase" data-unit="'+_esc(unit).replace(/"/g,'&quot;')+'"></div>'; }
+async function baseParams(){
+  var C=latest.course, R=Number(latest.round), miss=[], hold=[];
+  for(var r=1;r<=R;r++){
+    var at=roundAtts(C,r); if(!at.length){ miss.push(r); continue; }
+    if(at.some(function(x){ return x.pass; })) continue;
+    var it=await loadRoundItems(C,r).catch(function(){ return null; }), an=String(at[0].answers||'');
+    if(!it||!it.length||an.length!==it.length) return null;
+    it.forEach(function(x,k){ if(x.c&&an.charAt(k)!==x.a&&hold.indexOf(x.c)<0) hold.push(x.c); });
+  }
+  return {round:R, miss:miss, hold:hold};
+}
+async function fillBase(){
+  var slots=[].slice.call(document.querySelectorAll('.pqbase[data-unit]')); if(!slots.length||!latest||typeof DTBasic==='undefined') return;
+  var C=latest.course, sig=C+'#'+latest.round, o=await baseParams(); if(!o) return;
+  var res=await fetch('appdata/basic_'+C+'.json'), d=res.ok?await res.json():null; if(!d||sig!==latest.course+'#'+latest.round) return;
+  var stu=(new URLSearchParams(location.search).get('student')||'').trim();
+  slots.forEach(function(el){
+    var u=el.getAttribute('data-unit'); if(DTBasic.count(d,u,o)<DTBasic.NEED) return;
+    var href='challenge.html?mode=base&course='+C+'&round='+o.round+'&unit='+encodeURIComponent(u)
+      +(o.miss.length?'&miss='+o.miss.join(','):'')+(o.hold.length?'&hold='+o.hold.join(','):'')+(stu?'&stu='+encodeURIComponent(stu):'');
+    el.innerHTML='<a class="basebtn" href="'+_esc(href).replace(/"/g,'&quot;')+'"><span>'+_esc(u)+' 기초 10문항</span><span class="cgo">풀기 →</span></a>'
+      +'<p class="cbtnnote">'+(viewMe()?'이 단원의 기본 문장 10개예요. 시험 점수·석차에는 들어가지 않아요.':'이 단원의 기본 문장 10개입니다. 시험 점수·석차에는 들어가지 않습니다.')+'</p>';
+  });
 }
 function unitDoorHTML(unit, course){
   var d=unitDoor(unit, course); if(!d) return '';
@@ -3177,6 +3237,7 @@ function renderRoundEmbed(course,round){
   A=snap.A; allRows=snap.allRows; RANK=snap.RANK; COHORT=snap.COHORT; latest=snap.latest; latestRows=snap.latestRows; latestWrong=snap.latestWrong; window._deepWrong=snap.deep; window._roundMis=snap.rm; _EMBED=snap.em; window._dxRecent=snap.dxr; RECENTJ=snap.rj;
   return html;
 }
+function isLatestRound(course,round){ return !!latest&&course===latest.course&&Number(round)===Number(latest.round); }
 async function buildSolutions(course,round){
   var items=null; try{ items=await loadRoundItems(course,round); }catch(e){}
   if(!items||!items.length) return '';
@@ -3240,7 +3301,9 @@ async function buildSolutions(course,round){
        ⚠ **여기서 만든 것을 그대로 넘긴다.** Word 쪽에서 답안을 다시 맞춰
          보면 두 곳이 따로 세는 것이 되고, 언젠가 종이와 화면이 다른 말을
          한다. 순서(개념 많이 틀린 순)도 화면 그대로 실어 보낸다. */
-    try{
+    /* 보고 있는 회차의 것만 — 지난 회차 상세를 펼치면 이 함수가 그 회차로 다시 불린다. 예전에는 그때 덮어써서 Word 의
+       «이번 회차에서 틀린 문항» 자리에 지난 회차 오답이 실렸다(2026-12-22). */
+    if(isLatestRound(course,round)) try{
       var wbItems=[], wbCores={};
       order.forEach(function(m){ wbCores[m]=corePlain(m); gmap[m].forEach(function(it){
         /* f · lvl · core 는 화면과 같은 값이다 — f 는 정답이 X 이고 고친 문장이
@@ -3271,7 +3334,7 @@ async function buildSolutions(course,round){
   }else if(hasAns){
     /* 틀린 것이 없으면 Word 에도 «오답노트» 라는 빈 제목을 안 남긴다 —
        빠뜨린 줄 안다. */
-    try{ window.__wrongbook={ items:[], course:course, round:round }; }catch(e){}
+    if(isLatestRound(course,round)) try{ window.__wrongbook={ items:[], course:course, round:round }; }catch(e){}
     out+='<div class="soldiv"></div><div class="sol-none">이 회차에 틀린 문항이 없습니다. 완벽합니다.</div>';
   }
   return out+'</div>';
@@ -3501,6 +3564,47 @@ async function fillChronicDenom(){
     A.chronicMis.forEach(function(m){ if(m.mis===mis) mm=m; });
     if(mm) els[k].textContent=chronicFreqText(mm); }
 }
+/* ══ 같은 문장을 또 틀린 곳 (dt-data-4 · 2026-12-22) ═══════════════════════════════════════
+   「반복해서 막히는 곳」 은 개념 이름으로만 잇는다. 누적 시험은 앞 회차 문장을 글자 그대로 다시 내므로, 첫 응시
+   답(answers)과 회차 파일의 문항 차례를 맞대면 «3회와 9회에 같은 문장을 틀렸습니다» 까지 말할 수 있다.
+   samePairs 는 순수 함수다 — rounds: [{round, items, ans}] (첫 응시만). 답 길이와 문항 수가 다른 회차는 통째로
+   건너뛴다(엉뚱한 문항에 정오를 붙이지 않는다). 비운 문항은 «틀렸다» 로 세지 않는다. 뒤 회차에서 맞힌 문장은
+   recovered 로 갈라 세기만 한다 — 이미 고친 것을 다시 보라고 하지 않는다. */
+function samePairs(rounds){
+  var M={}, L=(rounds||[]).slice().sort(function(a,b){ return Number(a.round)-Number(b.round); });
+  L.forEach(function(R){ var it=R.items||[], an=String(R.ans||''); if(!it.length||an.length!==it.length) return;
+    it.forEach(function(x,k){ var g=an.charAt(k); if((g!=='O'&&g!=='X')||!x||!x.s||(x.a!=='O'&&x.a!=='X')) return;
+      var key=ChemEngine.norm(x.s)+'|'+x.a, m=M[key]||(M[key]={wrong:[],last:null}); m.x=x; m.last=(g===x.a);
+      if(g!==x.a&&m.wrong.indexOf(Number(R.round))<0) m.wrong.push(Number(R.round)); }); });
+  var still=[], recovered=[];
+  Object.keys(M).forEach(function(k){ var m=M[k]; if(m.wrong.length<2) return;
+    (m.last?recovered:still).push({s:m.x.s,a:m.x.a,f:m.x.f,w:m.x.w,mis:m.x.mis,u:m.x.u,rounds:m.wrong}); });
+  still.sort(function(a,b){ return (b.rounds.length-a.rounds.length)||(b.rounds[b.rounds.length-1]-a.rounds[a.rounds.length-1]); });
+  return {still:still, recovered:recovered};
+}
+function sameRoundsText(L){ return L.length===2?(L[0]+'회와 '+L[1]+'회에'):(L.map(function(r){ return r+'회'; }).join(' · ')+'에'); }
+function sameRowHTML(x, me){
+  return '<div class="rxqi"><b>'+sameRoundsText(x.rounds)+' 같은 문장을 틀렸'+(me?'어요':'습니다')+'</b><br><span class="rxqa">정답 '+x.a+'</span>'+_esc(x.s)
+    +((x.a==='X'&&x.f&&x.f!==x.s)?'<div class="segqf"><b>바르게 고치면</b> '+_esc(x.f)+'</div>':'')
+    +((x.a==='O'&&x.w)?'<div class="segqf"><b>까닭</b> '+md(x.w)+'</div>':'')+'</div>';
+}
+/* 그린 뒤에 채운다 — 응시한 회차 파일을 전부 받아야 하고(대개 fillChronicDenom 이 이미 받아 둔 것을 쓴다),
+   하나라도 못 받으면 아무 말도 안 한다(일부 회차만 보고 «없다» 고 하지 않는다). */
+async function fillSameWrong(){
+  var slot=document.getElementById('again-slot'); if(!slot||!latest||!A||!A.trend) return;
+  var C=latest.course, sig=trendSig(), tr=A.trend.filter(function(t){ return t.course===C; }); if(tr.length<2) return;
+  var got=await Promise.all(tr.map(function(t){ return loadRoundItems(C,t.round).catch(function(){ return null; }); }));
+  if(got.some(function(it){ return !it||!it.length; })||sig!==trendSig()) return;
+  slot=document.getElementById('again-slot'); if(!slot) return;
+  var P=samePairs(tr.map(function(t,i){ var f=roundAtts(C,t.round)[0]; return {round:t.round, items:got[i], ans:(f&&String(f.attempt||'').indexOf('재')<0)?f.answers:''}; }));
+  if(!P.still.length) return;
+  var me=slot.hasAttribute('data-me'), top=P.still.slice(0,4), more=P.still.slice(4), row=function(x){ return sameRowHTML(x,me); };
+  slot.innerHTML=(me?'<div class="card"><h2>같은 문장을 또 틀린 곳</h2>':'<div class="subhead" style="margin-top:16px">같은 문장을 또 틀린 곳 · '+P.still.length+'문장</div>')
+    +'<p class="note" style="margin:2px 0 6px">'+(me?'뒤 회차에 글자 그대로 다시 나온 문장이에요. 왜 그 답인지 소리 내어 설명해 보세요.'
+      :'뒤 회차에 <b>글자 그대로 다시 나온 문장</b>을 첫 응시에서 또 틀린 것입니다. 아이가 왜 그 답인지 말로 설명해 보게 해 주세요.')+'</p>'
+    +top.map(row).join('')+(more.length?'<details class="morefold"><summary>나머지 '+more.length+'문장 보기</summary>'+more.map(row).join('')+'</details>':'')
+    +(P.recovered.length?'<p class="note" style="margin:8px 0 0">두 번 이상 틀렸다가 뒤 회차에서 맞힌 문장도 '+P.recovered.length+'개 있'+(me?'어요.':'습니다.')+'</p>':'')+(me?'</div>':'');
+}
 /* ══ 첫 화면 머리 (2026-12-10 점검 dt-report-4) ═══════════════════════════════════════════
    화학Ⅰ·Ⅱ·일반화학(학생 104명 중 89명)의 첫 화면(390×844)에 누구 것인지 · 무슨 과목 몇 회인지 · 통과했는지 ·
    이번 주에 뭘 하면 되는지가 없었다 — 이름(.hero .who)은 석차 카드·처방 코멘트 뒤 943~1,426px 에 있었다.
@@ -3608,6 +3712,8 @@ function renderMeHTML(){
   h+='<div id="main-sols"></div>';
   var ch=(A.chronicMis||[]).slice(0,4);
   if(ch.length) h+='<div class="card"><h2>되풀이해서 막히는 개념</h2>'+ch.map(function(m){ return '<div class="rx"><div class="top"><span class="nm">'+_esc(misLabel(m.mis, C))+'</span><span class="freq">'+_esc(chronicFreqText(m))+'</span></div>'+lecLinkHTML(m.mis, C, '', L.round)+'</div>'; }).join('')+'</div>';
+  h+='<div id="again-slot" data-me="1"></div>';
+  var _pq=prereqCalc(); if(_pq) h+='<div class="card"><h2>먼저 다질 단원</h2>'+prereqLeadHTML(_pq)+'</div>';   /* 기초 10문항은 학생이 누르는 단추다 */
   h+=essayOn()?essayCardHTML():'<div id="essay-slot"></div>';
   h+='<p class="vback"><a href="'+_esc(meHref(false)).replace(/"/g,'&quot;')+'">학부모용 전체 성적표 보기 →</a></p>';
   return h;
@@ -3902,6 +4008,7 @@ function render(commit){
     ${_chHasB?misLegendHTML():''}
     ${(A.chronicMis.length||_c1chr.length)?A.chronicMis.map(m=>`<div class="rx"><div class="top"><span class="nm">${misLabel(m.mis, latest&&latest.course)}</span>${_chB[m.mis]}<span class="freq" data-mis="${_esc(m.mis).replace(/"/g,'&quot;')}">${chronicFreqText(m)}</span></div>${lecLinkHTML(m.mis, latest&&latest.course, '', latest&&latest.round)}${carryAlsoHTML(m.mis)}${oneOf(m.mis, latest&&latest.course)?`<div class="ol"><b>핵심:</b> ${md(oneOf(m.mis, latest&&latest.course))}</div>`:''}${chronicQs(m.mis)}</div>`).reduce(chronicFold,'')+_c1chr.map(carryChronicRx).join('')
       :'<p class="muted">'+chronicNoneText()+'</p>'}
+    <div id="again-slot"></div>
     ${V2?'':carrySecHTML()}
     ${review.length?`<div class="subhead" style="margin-top:16px">한 번씩 놓친 곳, 복습 시점</div>
     <p class="note" style="margin:2px 0 10px">이전 회차에 놓쳤던 개념 중 <b>지금이 다시 볼 때</b>인 것만 골랐습니다(1 → 3 → 7회차 간격). 지금 가볍게 점검하면 오래 갑니다.</p>
@@ -4836,6 +4943,11 @@ async function renderSegment(){
         + '</ul>'+(ledger.stuck.length>12?'<div class="segmore">외 '+(ledger.stuck.length-12)+'개</div>':'')
         +'<p class="segnote" style="margin:8px 0 0">여기 있는 개념부터 다시 보는 것이 다음 회차에 가장 크게 남습니다.</p></div>';
     }
+    /* 개념이 아니라 글자까지 같은 문장을 또 틀린 곳 — 회차를 건너 문장을 잇는다(samePairs) */
+    var _same=samePairs(J.rounds).still;
+    if(_same.length) h+='<div class="segbox no" id="seg-same"><div class="segboxh">같은 문장을 또 틀렸습니다 · '+_same.length+'문장</div>'
+      +_same.slice(0,8).map(function(x){ return sameRowHTML(x,false); }).join('')
+      +(_same.length>8?'<div class="segmore">외 '+(_same.length-8)+'문장</div>':'')+'</div>';
     h+='</div>';
   }
 
@@ -4871,6 +4983,7 @@ async function renderSegment(){
      를 읽는데 그건 전 회차 것이다). 구간 문서에서 누르면 다른 문서를 받는다 —
      감춘다. 인쇄는 화면 그대로라 그냥 둔다. */
   var db=document.getElementById('docxBtn'); if(db) db.style.display='none';
+  var sb=document.getElementById('pdfSumBtn'); if(sb) sb.style.display='none';   /* 요약 2쪽도 한 회차 문서다 */
   var fbs=document.getElementById('footbtns'); if(fbs) fbs.hidden=false;   /* 그린 것이 있을 때만 인쇄 단추를 세운다 */
   var lv=document.querySelector('.foot .live');
   if(lv) lv.innerHTML='<span class="pulse"></span>'+SEG.from+'~'+SEG.to+'회 구간 종합입니다 · 전체 기간은 평소 성적표 링크에서 보실 수 있습니다';
@@ -4972,6 +5085,8 @@ async function boot(){
   render();
   try{ await fillMainSolutions(); }catch(e){}
   try{ await fillChronicDenom(); }catch(e){}
+  try{ await fillSameWrong(); }catch(e){}
+  try{ await fillBase(); }catch(e){}
   try{ await loadEssay(); }catch(e){ ESSAY=null; }
   essayFill();
 }
@@ -5557,9 +5672,90 @@ window.addEventListener('afterprint', function(){ var b=document.getElementById(
 
 /* ── PDF 파일 · 앱 안 브라우저 (2026-12-10 점검 dt-report-5) ────────────────────────────────────
    «인쇄 · PDF로 저장»(window.print) 은 카카오톡·네이버 앱 안에서 눌러도 아무 일이 없다(KMChC 학부모 신고 · kmpdf.js).
-   «PDF 파일로 저장» 은 화면을 찍어 A4 PDF 파일을 만들고(rptpdf.js), Word 와 함께 공유 창 · 내려받기 · «파일 열기» 로 건넨다.
+   «PDF 전체» 는 화면을 찍어 A4 PDF 파일을 만들고(rptpdf.js), Word 와 함께 공유 창 · 내려받기 · «파일 열기» 로 건넨다.
    앱 안이면 «인쇄» 단추를 접고, 맨 아래에 «다른 브라우저로 열기»(카카오톡) 또는 메뉴 안내와 «주소 복사» 를 세운다. */
 function pdfFileName(){ try{ return justNameRep((A&&A.info&&A.info.name)||'')+'_'+(CRSLBL[latest.course]||'')+'_'+latest.round+'회'; }catch(e){ return ''; } }
+/* ── PDF 요약 2쪽 (2026-12-22 dt-report-5 의 남은 몫) — 전체본은 많이 틀린 학생이면 A4 20쪽이 넘는다. 부모가 한 번에
+   볼 것만: 첫 문단 · 점수 타일 · 이번 주 할 일 · 틀린 문장과 옳은 문장.
+   첫 문단은 화면에 선 글을, 숫자는 RPT(Word «한 장 요약» 과 같은 값)를, 문장은 __wrongbook(화면 오답노트와 같은 차례)을
+   그대로 쓴다 — 여기서 다시 셈하지 않는다.
+   2쪽을 넘지 않는 까닭: 쪽마다 높이를 정해 둔 상자(SUM_PAGE)에 문장을 한 줄씩 넣어 보고, 둘째 쪽이 차면 멈춘 뒤
+   «나머지 N개는 전체본에 있습니다» 를 적는다. 재는 일은 실제로 찍는 사본에서 한다(rptpdf.js 의 onclone) — 글꼴이 바뀌어도 맞는다.
+   모양은 전용 클래스(.sd-*)만 쓴다. 휴대폰 폭 규칙(@media)이 끼면 휴대폰에서 누른 요약이 달라진다. */
+var SUM_PAGE=1140;      /* A4 한 쪽 = 820px 폭에서 1160px. 쪽 끝 여유를 뺀 상자 높이 */
+function sumTiles(M){
+  var L=M.latest, at=roundAtts(latest.course, latest.round), T=[], np=M.rounds.filter(function(r){ return !r.passed; });
+  var q0=qLab(L.js, at[0]), qL=qLab(L.fs, at[at.length-1]), again=at.length>1;
+  T.push({v:pt(L.fs), u:'점', k:(again?'최종 점수':'첫 응시 점수')+' · '+(L.passed?'통과':'통과 전'), m:qL?'맞은 문항 '+qL:''});
+  if(again) T.push({v:pt(L.js), u:'점', k:'첫 응시 점수', m:q0?'맞은 문항 '+q0:''});
+  T.push({v:String(M.passedN), u:' / '+M.taken, k:'통과한 회차', m:np.length?np.slice(0,6).map(function(r){ return r.round; }).join('·')+(np.length>6?' 등 '+np.length+'개':'')+'회 재시 중':'응시한 회차 모두 통과'});
+  if(M.avgGain>0) T.push({v:'+'+pt(M.avgGain), u:'점', k:'재시로 올린 점수', m:'점수가 오른 회차 평균'});
+  return T;
+}
+async function sumData(){
+  var me=viewMe(), C=latest.course, wb=window.__wrongbook, R0=buildReportModel();
+  if(!wb||!isLatestRound(wb.course, wb.round)){ window.__wrongbook=null; try{ await buildSolutions(C, latest.round); }catch(e){} wb=window.__wrongbook; }
+  var q=function(s){ var e=document.querySelector('#app '+s); return e?e.innerHTML:''; };
+  var tg=weekTarget(), todo=null;
+  if(tg) todo={name:misLabel(tg.mis, C), why:tg.why==='retake'?'재시가 다시 묻는 개념':tg.why==='chronic'?'되풀이해서 막히는 개념':'이번 회차에 틀린 개념',
+    ask:askLineFor(tg.mis, C), core:coreOf(tg.mis, C)||oneOf(tg.mis, C)||''};
+  var nm=justNameRep((A.info&&A.info.name)||'')||'학생', sc=(A.info&&A.info.school)||'', lab=nameWithSchool(nm, sc), d=latestDateK();
+  /* 심화 첫 문단은 «아래 두 개만 미리 보면 됩니다» · «아래 «되풀이되는 오개념»» 으로 다음 절을 가리킨다 — 요약에는 그 절이 없으니 이름을 적는다 */
+  var X=!me&&R0.v2x, ex=[];
+  if(X&&X.preview&&X.preview.items.length) ex.push(['다음 주 '+X.preview.round+'회 전에 미리 볼 개념', X.preview.items.map(function(x){ return x.m; })]);
+  if(X&&X.chronic.length&&(X.stage==='last'||!ex.length)) ex.push(['되풀이되는 오개념', X.chronic.map(function(x){ return x.m; })]);
+  return {me:me, extra:ex, crs:CRSLBL[C]||'화학', round:latest.round, who:lab+' 학생'+(sc&&lab===nm?' · '+sc:''), date:d||'',
+    lede:q('.v2lede')||[q('.hero .line'),q('.hero .linesub')].filter(Boolean).join(' '), tiles:sumTiles(R0), todo:todo, items:wb?wb.items:null};
+}
+function sumItemHTML(it, full){
+  var right=it.a==='O';     /* 정답이 O 인 문장은 문장 자체가 옳다 — «틀린 문장» 이라 적지 않는다 */
+  return '<div class="sd-item"><div class="sd-n">'+it.n+'</div><div class="sd-c">'+_esc(misLabel(it.mis, latest.course))+'<span>정답 '+_esc(it.a)+(it.mine?' · 내 답 '+_esc(it.mine):'')+'</span></div><div class="sd-s">'
+    +(right?'<div class="r"><b>옳은 문장</b><i>'+_esc(it.s)+'</i></div>':'<div class="x"><b>틀린 문장</b><i>'+_esc(it.s)+'</i></div>'+(it.f?'<div class="r"><b>옳은 문장</b><i>'+_esc(it.f)+'</i></div>':''))
+    +(full&&it.w?'<div class="w">'+_esc(String(it.w).replace(/\*\*/g,''))+'</div>':'')+'</div></div>';
+}
+/* el 을 요약 문서로 채운다. 돌려주는 것: {pages, shown, rest}. 자리가 남으면 해설까지, 모자라면 문장만 싣는다. */
+function sumFill(el, D){
+  var T=D.todo, L=D.items||[], me=D.me, doc=el.ownerDocument;
+  var foot='<div class="sd-foot">'+BRAND+'</div>';
+  var head='<div class="sd-head"><div><div class="t">DT 성적표 요약 · '+_esc(D.crs)+' '+D.round+'회</div></div><div class="m">'+_esc(D.who)+'<br>'+D.round+'회 응시'+(D.date?' '+_esc(D.date):'')+'</div></div>'
+    +'<div class="sd-lede">'+D.lede+'</div>'
+    +'<div class="sd-tiles">'+D.tiles.map(function(t){ return '<div class="sd-tile"><div class="v">'+_esc(t.v)+'<small>'+_esc(t.u)+'</small></div><div class="k">'+_esc(t.k)+'</div><div class="m">'+_esc(t.m)+'</div></div>'; }).join('')+'</div>'
+    +'<div class="sd-todo"><div class="h">이번 주 할 일</div>'+(T
+      ? '<div class="n">「'+_esc(T.name)+'」 하나 '+(me?'다시 보기':'확인하기')+' <span>'+_esc(T.why)+'</span></div>'
+        +(me?'':'<div class="p"><b>아이에게 이렇게 물어봐 주세요</b>“'+_esc(T.ask)+'”</div>')
+        +(T.core?'<div class="p"><b>'+(me?'핵심 정리':'잘 대답하지 못하면, 이렇게 설명해 주세요')+'</b>'+md(T.core)+'</div>':'')
+      : '<div class="p">이번 회차에 틀린 개념이 없습니다. 맞힌 문제도 왜 그 답인지 말로 설명해 보기</div>')
+    +D.extra.map(function(x){ return '<div class="p"><b>'+_esc(x[0])+'</b>'+x[1].map(function(n){ return '「'+_esc(n)+'」'; }).join(' · ')+'</div>'; }).join('')+'</div>';
+  var ttl=function(more){ return '<div class="sd-h">틀린 문장과 옳은 문장 <span>'+(more?'이어서':D.round+'회 첫 응시에서 틀린 '+L.length+'문항')+'</span></div>'; };
+  function build(full){
+    el.innerHTML='<div class="sd-page">'+head+'</div>';
+    var pg=el.firstChild, pages=1, shown=0, open=false, node, t=doc.createElement('div');
+    var put=function(html){ t.innerHTML=html; return pg.appendChild(t.firstChild); };
+    var fits=function(){ return pg.offsetHeight<=SUM_PAGE-(pages===2?64:shown+1<L.length?12:36); };   /* 끝줄(이름) · 둘째 쪽은 «나머지 N개» 줄 자리를 남긴다 */
+    if(!L.length) put('<div class="sd-p">'+(D.items?D.round+'회에 틀린 문항이 없습니다.':'이 회차의 문항별 기록을 불러오지 못해 틀린 문장을 싣지 못했습니다.')+'</div>');
+    while(shown<L.length){
+      var h=open?null:put(ttl(pages===2)); node=put(sumItemHTML(L[shown], full));
+      if(fits()){ open=true; shown++; continue; }
+      pg.removeChild(node); if(h) pg.removeChild(h);
+      if(pages===2) break;
+      pg.style.height=SUM_PAGE+'px';
+      pg=doc.createElement('div'); pg.className='sd-page dtpdf-break'; el.appendChild(pg); pages=2; open=false;
+    }
+    var rest=L.length-shown;
+    if(rest) put('<div class="sd-rest">나머지 '+rest+'개는 전체본에 있습니다</div>');
+    put(foot);
+    return {pages:pages, shown:shown, rest:rest, full:full};
+  }
+  var r=build(true); return r.rest?build(false):r;
+}
+async function saveSummary(btn){
+  var D=await sumData(), el=document.createElement('div'), P=window.DTRPTPDF, nm=pdfFileName();
+  el.className='sumdoc'; el.setAttribute('aria-hidden','true'); document.body.appendChild(el);
+  try{
+    sumFill(el, D);
+    return await P.save({root:el, name:nm+'_요약', title:'DT 성적표 요약 · '+nm.replace(/_/g,' '), button:btn, onclone:function(doc, c){ window.__sumLast=sumFill(c, D); }});
+  } finally { el.remove(); }
+}
 /* rptpdf.js 는 이 스크립트 뒤에 읽힌다 — 문서를 다 읽은 뒤에 잇는다 */
 document.addEventListener('DOMContentLoaded', function(){
   var P=window.DTRPTPDF; if(!P) return;
@@ -5568,6 +5764,8 @@ document.addEventListener('DOMContentLoaded', function(){
     /* 서술형 모범 답안 쪽(인쇄 때만 붙는 것)은 PDF 에 안 넣는다 — 화면에서 «답 확인» 으로 연다 */
     P.save({root:'.wrap', name:pdfFileName(), title:'DT 성적표 · '+pdfFileName().replace(/_/g,' '), button:pb}).catch(function(){});
   });
+  var qb=document.getElementById('pdfSumBtn');
+  if(qb) qb.addEventListener('click', function(){ saveSummary(qb).catch(function(){}); });
   if(!P.inApp()) return;
   var note=document.getElementById('inappNote'), pr=document.getElementById('printBtn'), ext=document.getElementById('openExt'), how=document.getElementById('inappHow');
   if(note) note.hidden=false;

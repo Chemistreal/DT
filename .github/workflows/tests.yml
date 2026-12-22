@@ -246,6 +246,11 @@ jobs:
       - name: 과목별 은행 파일이 원본 은행과 같다
         if: ${{ !cancelled() }}
         run: python3 tools/split_banks.py --check
+      # 성적표 「먼저 다질 단원」 의 «기초 10문항» 이 읽는 단원별 lvl 1 문장(appdata/basic_<과목>.json). 은행이나 회차
+      # 파일을 고치고 다시 안 뽑으면 고친 문장이 연습에 옛 글로 남는다(2026-12-22).
+      - name: 기초 10문항 자료가 은행·회차 파일과 같다
+        if: ${{ !cancelled() }}
+        run: python3 tools/base_drill.py --check
       # 인쇄 PDF(문제지·해설지·정답표)는 회차 JSON 에서 찍는다. JSON 만 고치고 PDF 를 다시 안
       # 찍으면 학생 손에 옛 정답이 간다 — check_print ⑤ 가 해설지 정답과 JSON 정답을 맞춰 보는
       # 유일한 자인데 CI 에 없었다(2026-12-21). PyMuPDF·poppler(pdftotext·pdffonts)가 필요하다.

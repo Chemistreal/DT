@@ -768,6 +768,60 @@ async function assertNoOverflow(page, label) {
     assert(/lec-011/.test(r.withUnit), '단원을 넘기면 그 단원 강의여야 한다: ' + r.withUnit);
   });
 
+  /* lec-sys-11 — 확인 문제(#q)로 잇는 자리는 해설 한 문항이 근거인데, 그 문항은 exam 쪽에서 다시 뽑힌다.
+     근거 글자(qref)가 사라지면, qref 가 비면, 이어진 수가 줄면, 바닥 파일이 없으면 자가 빨간불이어야 한다.
+     exam 저장소 대신 임시 폴더에 강의 껍데기를 만들어 재므로 CI 에서도 같은 값이 나온다. */
+  await test('강의 링크 자 · 확인 문제 근거 글자 · 바닥 파일 — 사라지거나 줄면 빨간불', async page => {
+    const { execFileSync } = require('child_process');
+    const code = `
+import contextlib, io, json, os, sys, tempfile
+sys.path.insert(0, os.path.join(${JSON.stringify(ROOT)}, 'tools'))
+import lec_link as L
+T = tempfile.mkdtemp()
+doc = L.load(L.MAP)
+def write(d, drop=None):
+    pages = {}
+    for k, x in d['sec'].items():
+        n = d['byUnit'].get(k) or d['map'].get(k)
+        p = pages.setdefault(n, {'a': set(), 'q': []})
+        p['a'].add('q' if x == 'q' else 's' + x)
+        if x == 'q' and k != drop: p['q'].append(d['qref'].get(k, ''))
+    for n, p in pages.items():
+        body = ''.join('<div class="sec" id="%s"></div>' % a for a in sorted(p['a']) if a != 'q')
+        body += '<div class="sec lq" id="q"><p>%s</p><p class="lq__src">끝</p></div>' % '</p><p>'.join(x.replace('&', '&amp;').replace('<', '&lt;') for x in p['q'])
+        body += '<div class="hw">%s</div>' % (doc['qref'].get(drop, '') if drop else '')
+        io.open(os.path.join(T, d['lectures'][n]['file']), 'w', encoding='utf-8').write(body)
+def run(d=None, seal=None, drop=None):
+    m = os.path.join(T, 'map.json'); io.open(m, 'w', encoding='utf-8').write(json.dumps(d or doc, ensure_ascii=False))
+    write(d or doc, drop)
+    keep = L.MAP, L.SEAL, L.EXAM
+    L.MAP, L.SEAL, L.EXAM = m, seal or keep[1], T
+    sys.argv = ['lec_link.py', '--check']
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out): rc = L.main()
+    L.MAP, L.SEAL, L.EXAM = keep
+    return [rc, out.getvalue()]
+cp = lambda: json.loads(json.dumps(doc))
+q = sorted(k for k, x in doc['sec'].items() if x == 'q')
+solo = '속도 결정 단계'
+r = {'n': len(q), 'ok': run(), 'gone': run(drop=solo)}
+d = cp(); d['qref'].pop(q[0]); r['none'] = run(d)
+d = cp(); d['qref'][q[0]] = '차'; r['short'] = run(d)
+hi = os.path.join(T, 'hi.json'); was = L.load(L.SEAL)['바닥']
+io.open(hi, 'w', encoding='utf-8').write(json.dumps({'바닥': {'문항': was['문항'] + 1, '오개념': was['오개념']}}))
+r['less'] = run(seal=hi); r['noseal'] = run(seal=os.path.join(T, 'none.json'))
+print(json.dumps(r))
+`;
+    const r = JSON.parse(execFileSync('python3', ['-c', code], { encoding: 'utf8', maxBuffer: 16 << 20 }).trim().split('\n').pop());
+    assert(r.n >= 60, '확인 문제로 잇는 자리가 너무 적다: ' + r.n);
+    assert(r.ok[0] === 0, '멀쩡한 표인데 빨간불이다: ' + r.ok[1].slice(-300));
+    assert(r.gone[0] === 1 && /사라졌다\*\* 1: 속도 결정 단계 → 107#q/.test(r.gone[1]), '근거 글자가 확인 문제에서 빠졌는데 못 잡았다(숙제 칸에만 남은 글자를 확인 문제로 읽나): ' + r.gone[1].slice(-300));
+    assert(r.none[0] === 1 && /근거 글자\(qref\)가 없다 1/.test(r.none[1]), 'qref 가 빈 자리를 못 잡았다');
+    assert(r.short[0] === 1 && /너무 짧거나/.test(r.short[1]), '한 글자짜리 근거를 받았다');
+    assert(r.less[0] === 1 && /줄었다\*\* — 이어진 문항/.test(r.less[1]), '이어진 문항이 줄었는데 초록이다');
+    assert(r.noseal[0] === 1 && /바닥 파일이 없다/.test(r.noseal[1]), '바닥 파일이 없는데 초록이다');
+  });
+
   /* 은행의 문장·개념 이름·해설은 JSON 글자 그대로다. innerHTML 에 날로 넣으면
      「Q<K 정반응·Q>K 역반응」 의 <K …> 가 태그로 먹혀 『QK 역반응』 이 된다 —
      2026-09-11 은행을 회차 파일에서 다시 만들며 GC-123 에서 실제로 그랬다.
@@ -2105,6 +2159,52 @@ async function assertNoOverflow(page, label) {
     assert(/DTRPTPDF\.deliver/.test(fs.readFileSync(path.join(ROOT, 'report_docx.js'), 'utf8')), 'Word 저장이 앱 안 길(deliver)을 안 쓴다');
   });
 
+  /* 2026-12-22 dt-report-5 의 남은 몫 — PDF 를 «요약 2쪽» 과 «전체» 로 나눴다. 요약은 첫 문단 · 점수 타일 · 이번 주 할 일 ·
+     틀린 문장과 옳은 문장이고, 60문항을 다 틀려도 2쪽을 안 넘는다(넘치면 «나머지 N개는 전체본에 있습니다»).
+     가짜 html2canvas 는 진짜처럼 onclone 을 부르고, 찍는 자리의 실제 높이로 쪽을 나눈다. */
+  await test('report · PDF 요약 2쪽 — 다 틀려도 2쪽 · 나머지 N개 · 옳은 문장을 «틀린 문장» 이라 안 적는다 · 지난 회차를 펼쳐도 이번 회차 것', async page => {
+    const CE = require(path.join(ROOT, 'chemengine.js')), flip = a => a === 'O' ? 'X' : 'O';
+    const RF = (c, n) => JSON.parse(fs.readFileSync(path.join(ROOT, 'appdata', 'round_' + c + '_' + String(n).padStart(2, '0') + '.json'), 'utf8')).jeongsi.items;
+    const row = (c, r, w) => { const items = RF(c, r), units = {}; items.forEach((it, i) => { const u = units[it.u] || (units[it.u] = { u: it.u, t: 0, w: 0 }); u.t++; if (w.indexOf(i) >= 0) u.w++; });
+      const score = Math.round(1000 * (items.length - w.length) / items.length) / 10;
+      return { studentKey: '가상중-가나중', name: '가나중', school: '가상중', year: '2', course: c, round: r, attempt: '첫 응시', score, pass: score >= 80, date: new Date(Date.UTC(2026, 8, r * 7, 1)).toISOString(),
+        answers: items.map((it, i) => w.indexOf(i) >= 0 ? flip(it.a) : it.a).join(''), wrongMis: w.map(i => items[i].mis), wrongAxes: {}, units: Object.keys(units).map(k => units[k]), axes: [], isTest: false }; };
+    let rows = [];
+    await page.route('**/macros/s/**', route => { const cum = CE.cumulative(rows, '');
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, student: 'x', rows, excluded: [], cumulative: cum[Object.keys(cum)[0]], rank: null, ranks: [], cohort: null, challenges: [] }) }); });
+    await page.route('**/cdnjs.cloudflare.com/**', route => route.fulfill({ status: 200, contentType: 'text/javascript', body: /html2canvas/.test(route.request().url())
+      ? 'window.html2canvas=async function(el,o){ if(el.classList.contains("sumdoc")){ await o.onclone(document,el); document.documentElement.classList.remove("dtpdf"); window.__sum={t:el.innerText, h:[].map.call(el.querySelectorAll(".sd-page"),function(p){return [p.offsetHeight,p.scrollHeight];}), w:[].map.call(el.querySelectorAll(".sd-item"),function(p){return p.scrollWidth-p.clientWidth;})}; } var c=document.createElement("canvas"); c.width=Math.round(820*o.scale); c.height=Math.round(el.offsetHeight*o.scale); return c; };'
+      : 'window.jspdf={jsPDF:function(){ var n=1; return {addPage:function(){n++;},addImage:function(){},setFontSize:function(){},setTextColor:function(){},text:function(){},setProperties:function(){},output:function(){ return new Blob(["%PDF-1.4 "+n],{type:"application/pdf"}); }}; }};' }));
+    const all = c => RF(c, 5).map((x, i) => i), few = [0, 7, 14];
+    for (const [c, w, q] of [['ch1', all('ch1'), ''], ['ch1s', all('ch1s'), ''], ['gc', all('gc'), '&v=me'], ['ch2', few, ''], ['ch2n', [], '']]) {
+      rows = [row(c, 4, few), row(c, 5, w)];
+      const items = RF(c, 5), at = c + (q ? '(본인용)' : '') + ' ' + w.length + '개 틀림: ';
+      await page.goto(BASE + 'report.html?student=x' + q); await page.waitForSelector('#main-sols .sols', { timeout: 30000 });
+      await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.click('#pdfSumBtn')]);
+      const r = await page.evaluate(() => ({ last: window.__dtpdfLast, s: window.__sum, n: window.__sumLast, left: document.querySelectorAll('.sumdoc').length,
+        lede: (document.querySelector('#app .v2lede') || document.querySelector('#app .hero .line')).innerText, wb: window.__wrongbook.items.map(x => x.n) }));
+      assert(/^DT_성적표_.+_5회_요약\.pdf$/.test(r.last.name || '') && r.last.pages === (w.length > 40 ? 2 : 1) && r.n.pages === r.last.pages, at + '쪽 수나 이름이 다르다 ' + JSON.stringify([r.last, r.n]));
+      assert(r.s.h.every(p => p[0] <= 1161 && p[1] <= p[0]) && r.s.w.every(x => x <= 0), at + '쪽 상자 밖으로 글이 넘친다 ' + JSON.stringify(r.s.h));
+      assert(r.left === 0, at + '찍은 뒤 요약 상자가 화면에 남았다');
+      const flat = r.s.t.replace(/\s+/g, ' ');
+      assert(flat.indexOf(r.lede.replace(/\s+/g, ' ').trim()) >= 0, at + '첫 문단이 화면과 다르다');
+      assert(/통과한 회차/.test(flat) && /이번 주 할 일/.test(flat) && !/교재/.test(flat), at + '타일이나 이번 주 할 일이 없다');
+      assert(r.n.shown + r.n.rest === w.length && (r.n.rest ? r.n.shown >= 15 && flat.indexOf('나머지 ' + r.n.rest + '개는 전체본에 있습니다') >= 0 : !/전체본에 있습니다/.test(flat)), at + '나머지 줄이 틀렸다 ' + JSON.stringify(r.n));
+      r.wb.slice(0, r.n.shown).forEach(n => { const it = items[n - 1], sq = x => x.replace(/\s+/g, '');
+        assert(sq(flat).indexOf(sq((it.a === 'X' ? '틀린 문장' : '옳은 문장') + it.s)) >= 0 && (it.a !== 'X' || sq(flat).indexOf(sq('옳은 문장' + it.f)) >= 0), at + n + '번 문장이 없거나 옳고 그름이 뒤바뀌었다'); });
+      if (q) assert(!/아이에게/.test(flat), at + '학생 본인용 요약이 부모에게 말한다');
+      await assertNoOverflow(page, 'report-sum-' + c);
+    }
+    /* 지난 회차 상세를 펼쳐도 오답 목록은 이번 회차 것 — 예전에는 덮어써서 Word «이번 회차에서 틀린 문항» 이 지난 회차 것이 됐다 */
+    rows = [row('ch1', 4, [1, 2, 3, 4, 5]), row('ch1', 5, few)];
+    await page.goto(BASE + 'report.html?student=x'); await page.waitForSelector('#main-sols .sols', { timeout: 30000 });
+    const kept = await page.evaluate(async () => { await showRoundDetail('ch1', 4); return [__wrongbook.round, __wrongbook.items.length, /틀림 5/.test(document.getElementById('rc-exp-ch1-4').innerText)]; });
+    assert(JSON.stringify(kept) === '[5,3,true]', '지난 회차 상세가 이번 회차 오답 목록을 덮었다: ' + JSON.stringify(kept));
+    /* 구간 보고서는 한 회차 문서가 아니다 — 요약 단추를 안 세운다 */
+    await page.goto(BASE + 'report.html?student=x&c=ch1&seg=4-5'); await page.waitForSelector('.segsec', { timeout: 30000 });
+    assert(!(await page.isVisible('#pdfSumBtn')) && await page.isVisible('#pdfBtn'), '구간 보고서의 PDF 단추가 틀렸다');
+  });
+
   /* 2026-12-10 점검 dt-report-9 — 같은 것이 여러 카드에 되풀이돼 회차가 쌓일수록 끝없이 길어졌다(18회차 학생은 «회차별 기록»
      만 6.4화면). 회차별 기록은 최근 3회차만 · 다시 볼 개념은 고질 3개까지만 · 여정의 회차별 마무리는 최근 3회차만 펴고 접는다.
      접은 것은 인쇄할 때 편다. 강의 문·접는 줄은 손가락 높이(44px). */
@@ -2142,6 +2242,43 @@ async function assertNoOverflow(page, label) {
     assert(r.sums.length && r.sums.every(h => h >= 44), '접는 줄이 44px 보다 낮다: ' + r.sums.join(','));
     assert(r.printOpen && r.closed, '인쇄할 때 접은 것을 안 펴거나, 끝난 뒤 안 접는다');
     await assertNoOverflow(page, 'report-folds');
+  });
+
+  /* dt-data-4 — 「다시 볼 개념」 은 개념 이름으로만 이었다. 뒤 회차에 글자 그대로 다시 나온 문장을 또 틀렸으면 «N회와 M회에
+     같은 문장을 틀렸습니다» 로 문장까지 잇는다. 틀릴 문장·맞힐 문장을 정해 놓고 잰다. 학생 본인용 · 구간 보고서에도 선다. */
+  await test('report · 같은 문장을 또 틀린 곳 — 회차를 건너 문장을 잇고, 뒤에 맞힌 문장은 뺀다', async page => {
+    const CE = require(path.join(ROOT, 'chemengine.js'));
+    const RF = n => JSON.parse(fs.readFileSync(path.join(ROOT, 'appdata', 'round_ch2_' + String(n).padStart(2, '0') + '.json'), 'utf8')).jeongsi.items;
+    const flip = a => a === 'O' ? 'X' : 'O', at = {}, its = [1, 2, 3, 4, 5, 6].map(RF);
+    its.forEach((L, r) => L.forEach((x, i) => { const k = CE.norm(x.s); (at[k] = at[k] || []).push([r + 1, i, x]); }));
+    const X2 = Object.keys(at).filter(k => at[k].length === 2 && at[k][0][2].a === 'X' && at[k][0][2].f), X3 = Object.keys(at).filter(k => at[k].length === 3);
+    assert(X2.length >= 2 && X3.length >= 1, '되풀이되는 문장이 모자란다: ' + X2.length + ' · ' + X3.length);
+    const S1 = X2[0], ONCE = X2[1], REC = X3[0];      // 두 번 다 틀림 · 한 번만 틀림 · 두 번 틀리고 세 번째에 맞힘
+    const rows = its.map((L, r) => { const w = [], units = {};
+      L.forEach((x, i) => { const k = CE.norm(x.s), n = at[k].findIndex(p => p[0] === r + 1); if (k === S1 || (k === ONCE && n === 0) || (k === REC && n < 2)) w.push(i); });
+      L.forEach((x, i) => { const u = units[x.u] || (units[x.u] = { u: x.u, t: 0, w: 0 }); u.t++; if (w.indexOf(i) >= 0) u.w++; });
+      const score = Math.round(1000 * (L.length - w.length) / L.length) / 10;
+      return { studentKey: '가상중-가나중', name: '가나중', school: '가상중', year: '2', course: 'ch2', round: r + 1, attempt: '첫 응시', score, pass: score >= 80,
+        date: new Date(Date.UTC(2026, 8, (r + 1) * 4, 1)).toISOString(), answers: L.map((x, i) => w.indexOf(i) >= 0 ? flip(x.a) : x.a).join(''),
+        wrongMis: w.map(i => L[i].mis), wrongAxes: {}, units: Object.keys(units).map(k => units[k]), axes: [], isTest: false }; });
+    await page.route('**/macros/s/**', route => { const cum = CE.cumulative(rows, '');
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, student: 'x', rows, excluded: [], cumulative: cum[Object.keys(cum)[0]], rank: null, ranks: [], cohort: null, challenges: [] }) }); });
+    const both = at[S1].map(p => p[0]), want = both[0] + '회와 ' + both[1] + '회에 같은 문장을 틀렸';
+    for (const q of ['', '&v=me']) {
+      await page.goto(BASE + 'report.html?student=x' + q); await page.waitForSelector('#again-slot .rxqi', { timeout: 30000 });
+      const r = await page.evaluate(() => ({ rows: [].slice.call(document.querySelectorAll('#again-slot .rxqi')).map(e => e.textContent), t: document.getElementById('again-slot').textContent }));
+      assert(r.rows.length === 1 && r.rows[0].indexOf(want) === 0 && r.rows[0].indexOf(at[S1][0][2].s) > 0, (q || '학부모용') + ': 두 번 틀린 문장 하나만 서야 한다: ' + JSON.stringify(r.rows).slice(0, 300));
+      assert(r.rows[0].indexOf('바르게 고치면 ' + at[S1][0][2].f) > 0, (q || '학부모용') + ': 옳은 문장이 없다: ' + r.rows[0]);
+      assert(/뒤 회차에서 맞힌 문장도 1개 있/.test(r.t) && !/%/.test(r.t), (q || '학부모용') + ': 뒤에 맞힌 문장을 갈라 세지 않았거나 비율을 적었다: ' + r.t.slice(-80));
+      assert(q ? /틀렸어요/.test(r.t) && !/아이가/.test(r.t) : /틀렸습니다/.test(r.t), (q || '학부모용') + ': 말투가 그 화면의 것이 아니다');
+      await assertNoOverflow(page, 'report-again' + (q ? '-me' : ''));
+    }
+    /* 답 길이가 문항 수와 다르면 그 회차는 통째로 건너뛴다 · 비운 문항은 틀림이 아니다 */
+    const pure = await page.evaluate(() => { const it = [{ s: '가 나', a: 'O' }, { s: '다', a: 'X', f: '라' }], g = (a, b) => samePairs([{ round: 2, items: it, ans: b }, { round: 1, items: it, ans: a }]).still.map(x => x.s + x.rounds.join(''));
+      return [g('XX', 'XX'), g('XXX', 'XX'), g('--', 'XX'), g('XO', 'OO')]; });
+    assert(JSON.stringify(pure) === JSON.stringify([['가 나12'], [], [], ['다12']]), '문장 짝 셈이 다르다: ' + JSON.stringify(pure));
+    await page.goto(BASE + 'report.html?student=x&c=ch2&seg=1-6'); await page.waitForSelector('#seg-same', { timeout: 30000 });
+    assert((await page.$eval('#seg-same', e => e.textContent)).indexOf(want) > 0, '구간 보고서에 문장 짝이 없다');
   });
 
   /* 2026-12-10 점검 dt-report-12 — 회차 카드가 div+onclick 이라 키보드·읽기 도구로 안 열렸고, 금빛 바탕 위 금색 작은 글씨가
@@ -2193,6 +2330,91 @@ async function assertNoOverflow(page, label) {
     assert(/분자간힘/.test(r.t), '먼저 다질 단원이 «분자간힘» 이 아니다: ' + r.t);
     assert(/^https:\/\/chemistreal\.github\.io\/exam\/lec-/.test(r.href) && /from=dt/.test(r.href), '먼저 다질 단원에 강의 문이 없다: ' + r.t.slice(0, 120));
     assert(/틀린 개념 «/.test(r.t) && r.mis.some(m => r.t.indexOf(m) >= 0), '강의 문이 이 학생이 틀린 개념이 아니다: ' + r.t.slice(0, 140));
+  });
+
+  /* pedagogy-7 — «먼저 다질 단원» 에 «기초 10문항» 단추. 이 학생에게 내도 되는 lvl 1 문장이 10개가 될 때만 선다.
+     고르기(basic.js)는 성적표와 challenge.html 이 같이 쓴다. 먼저 그 규칙을 Node 에서 잰다: 안 배운 개념 · 안 본 회차의
+     시험 문장 · 통과 전 회차에서 틀린 개념의 새 문장은 안 나온다. 그다음 단추와 화면, 그리고 저장 요청이 0건인지. */
+  await test('기초 10문항 · 고르는 규칙 — 다섯 과목 · 안 배운 것과 안 본 시험 문장을 안 낸다 · 같은 사실을 두 번 안 묻는다', async page => {
+    const B = require(path.join(ROOT, 'basic.js')), last = { ch1: 18, ch1s: 10, ch2: 18, ch2n: 18, gc: 10 };
+    const src = fs.readFileSync(path.join(ROOT, 'report.html'), 'utf8'), P = JSON.parse(/\nconst PREREQ=(\{.*?\});\n/.exec(src)[1]);
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (const c of Object.keys(last)) {
+      const d = JSON.parse(fs.readFileSync(path.join(ROOT, 'appdata', 'basic_' + c + '.json'), 'utf8')), bank = JSON.parse(fs.readFileSync(path.join(ROOT, 'appdata', 'forms_' + c + '.json'), 'utf8'));
+      const lost = Object.keys(P[c]).filter(u => B.count(d, u, { round: last[c] }) < 10);
+      assert(!lost.length, c + ': 다 배우고도 10문항이 안 되는 단원 ' + lost.join(', '));
+      const where = {}, first = {};
+      for (let r = 1; r <= last[c]; r++) JSON.parse(fs.readFileSync(path.join(ROOT, 'appdata', 'round_' + c + '_' + String(r).padStart(2, '0') + '.json'), 'utf8')).jeongsi.items
+        .forEach(x => { (where[B.norm(x.s)] = where[B.norm(x.s)] || []).push(r); if (first[x.c] == null) first[x.c] = r; });
+      const R = Math.ceil(last[c] / 2), miss = [R - 1];
+      for (const u of Object.keys(P[c])) {
+        const all = B.pool(d, u, { round: R }), hold = [...new Set(all.map(x => x.c))].slice(0, 3), o = { round: R, miss, hold };
+        const L = B.pick(d, u, o, rnd);
+        assert(L.length === (B.count(d, u, o) >= 10 ? 10 : 0), c + '/' + u + ': 10개가 되는데 못 골랐거나 모자란데 냈다 ' + L.length);
+        B.pool(d, u, o).forEach(x => {
+          assert(first[x.c] <= R, c + '/' + u + ': 아직 안 배운 개념이 나온다 ' + x.c);
+          const w = where[B.norm(x.s)];
+          if (w) assert(w.some(r => r <= R && miss.indexOf(r) < 0), c + '/' + u + ': 안 본 회차의 시험 문장이 나온다: ' + x.s);
+          else assert(hold.indexOf(x.c) < 0, c + '/' + u + ': 재시가 다시 물을 개념의 새 문장이 나온다: ' + x.s);
+          const f = bank[x.c].forms.find(y => y.s === x.s);
+          assert(f && f.lvl === 1 && f.a === x.a, c + '/' + u + ': 은행의 lvl 1 문장·정답이 아니다: ' + x.s);
+        });
+        if (L.length) { assert(new Set(L.map(x => B.norm(x.f))).size === 10, c + '/' + u + ': 같은 사실을 두 번 묻는다');
+          const nO = L.filter(x => x.a === 'O').length; assert(nO >= 2 && nO <= 8, c + '/' + u + ': O/X 가 한쪽으로 쏠렸다 ' + nO); }
+      }
+    }
+  });
+  await test('기초 10문항 · 성적표 단추(10개가 될 때만) → 풀기 → 결과 · 서버로 아무것도 안 보낸다 · 심화 도전과 안 섞인다', async page => {
+    const CE = require(path.join(ROOT, 'chemengine.js'));
+    const RF = n => JSON.parse(fs.readFileSync(path.join(ROOT, 'appdata', 'round_ch2_' + String(n).padStart(2, '0') + '.json'), 'utf8')).jeongsi.items;
+    const flip = a => a === 'O' ? 'X' : 'O', rows = []; let holds = [];
+    for (const r of [1, 2, 4]) { const items = RF(r), w = items.map((x, i) => i).filter(i => items[i].u === '분자간힘' || (r === 4 && i % 4 === 0)), units = {};   // 3회는 안 봤다 · 4회는 통과 전
+      items.forEach((it, i) => { const u = units[it.u] || (units[it.u] = { u: it.u, t: 0, w: 0 }); u.t++; if (w.indexOf(i) >= 0) u.w++; });
+      const score = r === 4 ? 70 : Math.round(1000 * (60 - w.length) / 60) / 10; if (r === 4) holds = [...new Set(w.map(i => items[i].c))];
+      const row = { studentKey: '가상중-가나중', name: '가나중', school: '가상중', year: '2', course: 'ch2', round: r, attempt: '첫 응시', score, pass: r !== 4 && score >= 80,
+        date: new Date(Date.UTC(2026, 8, r * 7, 1)).toISOString(), answers: items.map((it, i) => w.indexOf(i) >= 0 ? flip(it.a) : it.a).join(''),
+        wrongMis: w.map(i => items[i].mis), wrongAxes: {}, units: Object.keys(units).map(k => units[k]), axes: [], isTest: false };
+      rows.push(row); if (!row.pass && r !== 4) rows.push(Object.assign({}, row, { attempt: '재시', score: 95, pass: true, wrongMis: [], answers: 'O'.repeat(20) })); }
+    let posts = 0;
+    await page.route('**/macros/s/**', route => { if (route.request().method() === 'POST') posts++; const cum = CE.cumulative(rows, '');
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, student: 'x', rows, excluded: [], cumulative: cum[Object.keys(cum)[0]], rank: null, ranks: [], cohort: null, challenges: [] }) }); });
+    for (const q of ['', '&v=me']) {
+      await page.goto(BASE + 'report.html?student=x' + q); await page.waitForSelector('.pqlead .basebtn', { timeout: 30000 });
+      const b = await page.evaluate(() => { const a = document.querySelector('.basebtn'), r = a.getBoundingClientRect(); return { href: a.getAttribute('href'), t: a.closest('.pqlead').textContent, h: r.height, lec: !!a.closest('.pqlead').querySelector('a.leclink') }; });
+      const sp = new URLSearchParams(b.href.split('?')[1]);
+      assert(/^challenge\.html\?mode=base&course=ch2&round=4&/.test(b.href) && sp.get('unit') === '분자간힘' && sp.get('stu') === 'x', '단추 주소가 다르다: ' + b.href);
+      assert(sp.get('miss') === '3', '안 본 회차를 안 넘긴다: ' + sp.get('miss'));
+      assert(JSON.stringify((sp.get('hold') || '').split(',').sort()) === JSON.stringify(holds.slice().sort()), '통과 전 회차에서 틀린 개념을 안 넘긴다: ' + sp.get('hold'));
+      assert(b.lec && b.h >= 44 && /석차에는 들어가지 않/.test(b.t), '강의 문·손가락 높이·«점수·석차에 안 들어간다» 가 없다: ' + JSON.stringify(b));
+      await assertNoOverflow(page, 'report-base' + (q ? '-me' : ''));
+    }
+    await page.click('.basebtn'); await page.waitForSelector('.btn', { timeout: 10000 });
+    const intro = await page.evaluate(() => document.body.innerText);
+    assert(/분자간힘 · 기초부터 다지기/.test(intro) && /4회까지 배운 범위/.test(intro) && /기록되지 않아요/.test(intro) && !/A밴드/.test(intro) && !/교재/.test(intro), '기초 첫 화면 글: ' + intro.slice(0, 200));
+    await page.click('.btn'); await page.waitForSelector('.q');
+    const quiz = await page.evaluate(() => ({ n: S.qs.length, ok: S.qs.every(q => DTBasic.pool(BASE.data, '분자간힘', baseOpt()).some(p => p.s === q.s && p.a === q.a)), key: _keepKey(), dis: document.querySelector('.card .btn').disabled }));
+    assert(quiz.n === 10 && quiz.ok && quiz.dis && /^base:분자간힘:/.test(quiz.key), '10문항이 아니거나 규칙 밖 문장·심화와 같은 보관 열쇠다: ' + JSON.stringify(quiz));
+    await page.evaluate(() => S.qs.forEach((q, i) => answer(i, i < 3 ? (q.a === 'O' ? 'X' : 'O') : q.a)));
+    await page.click('.card .btn'); await page.waitForSelector('.score');
+    const res = await page.evaluate(() => ({ t: document.body.innerText, copy: resultText(), save: S.save, pay: S.payload, fix: S.qs.filter((q, i) => q.a === 'X').every(q => document.body.innerText.indexOf('옳은 문장: ' + q.f.replace(/\*\*/g, '')) >= 0), back: (document.querySelector('.backrep') || {}).href || '' }));
+    assert(/7 \/ 10/.test(res.t) && /어디에도 기록되지 않습니다/.test(res.t) && res.fix, '결과·옳은 문장이 없다: ' + res.t.slice(0, 200));
+    assert(/^기초 10문항 · 화학Ⅱ 분자간힘 · 10문항 중 7 맞음/.test(res.copy) && !/심화/.test(res.copy), '결과 복사 글: ' + res.copy);
+    assert(res.save === null && res.pay === null && /report\.html\?student=x&c=ch2/.test(res.back), '저장 상태가 생겼거나 돌아갈 길이 없다: ' + JSON.stringify([res.save, res.pay, res.back]));
+    await assertNoOverflow(page, 'challenge-base');
+    await page.click('.btn'); await page.waitForTimeout(100);
+    assert(await page.evaluate(() => S.qs.length === 3 && S.view === 'quiz'), '틀린 문항만 다시 풀기가 안 된다');
+    await page.waitForTimeout(500);
+    assert(posts === 0, '기초 10문항이 서버로 ' + posts + '건을 보냈다 — 결과 탭·심화 집계에 섞인다');
+    /* 심화 도전은 그대로다 — 같은 탭에서 열어도 기초 판이 이어지지 않는다 */
+    await page.goto(BASE + 'challenge.html?course=ch2&round=4&stu=x'); await page.waitForTimeout(300);
+    assert(await page.evaluate(() => S.view === 'intro' && /A밴드/.test(document.body.innerText)), '심화 도전에 기초 판이 섞였다');
+    /* 낼 문장이 9개뿐이면 단추가 없다 · 자료를 못 받아도 없다 */
+    for (const body of [JSON.stringify({ units: { 분자간힘: [{ c: 'CH2-001', m: '가', r: 1, x: Array.from({ length: 9 }, (_, i) => ({ a: 'O', s: '문장 ' + i, n: [1] })) }] } }), null]) {
+      await page.route('**/appdata/basic_ch2.json', route => body ? route.fulfill({ status: 200, contentType: 'application/json', body }) : route.fulfill({ status: 404, body: '' }));
+      await page.goto(BASE + 'report.html?student=x'); await page.waitForSelector('.pqlead', { timeout: 30000 }); await page.waitForLoadState('networkidle'); await page.waitForTimeout(300);
+      assert(!(await page.$('.basebtn')), body ? '문장이 9개뿐인데 단추가 섰다' : '자료를 못 받았는데 단추가 섰다');
+      await page.unroute('**/appdata/basic_ch2.json');
+    }
   });
 
   /* 2026-12-10 — 점수는 저장할 때 이미 소수 한 자리로 반올림된다(37/60 = 61.67 → 61.7). 둘째 자리(«61.70»)는
@@ -2465,6 +2687,43 @@ async function assertNoOverflow(page, label) {
     await page.evaluate(() => { adminRound = { course: 'ch1', round: 1 }; toggleExclude('x', false); });
     await page.waitForTimeout(600);
     assert(posted === 0, '막아 뒀는데 저장이 나갔다 (' + posted + '건)');
+  }, { adminGate: true });
+
+  /* dt-data-4 — 누적 시험은 앞 회차 문장을 글자 그대로 다시 낸다. 반마다 «두 번 틀린 문장» 을 사람 수로 센다.
+     같은 문장이 두 회차에 나오는 자리를 회차 파일에서 직접 찾아, 누가 몇 회에 틀렸는지 정해 놓고 잰다. */
+  await test('admin · 두 번 틀린 문장 상위 10 — 문장별 사람 수 · 고른 반만 · 비율을 말하지 않는다', async page => {
+    const RF = n => JSON.parse(fs.readFileSync(path.join(ROOT, 'appdata', 'round_ch1_' + String(n).padStart(2, '0') + '.json'), 'utf8')).jeongsi.items;
+    const flip = a => a === 'O' ? 'X' : 'O', norm = t => t.replace(/\s+/g, ''), its = [1, 2, 3, 4].map(RF), at = {};
+    its.forEach((L, r) => L.forEach((x, i) => { (at[norm(x.s)] = at[norm(x.s)] || []).push([r + 1, i]); }));
+    const rep = Object.keys(at).filter(k => at[k].length >= 2);
+    assert(rep.length >= 3, '1~4회에 되풀이되는 문장이 셋이 안 된다: ' + rep.length);
+    /* 문장 A: 갑·을·병이 두 번 틀림 · 문장 B: 갑만 두 번 · 문장 C: 을이 한 번만(안 나와야 한다) */
+    const [A, B, C] = rep, wrongs = { 가상갑: [A, B], 가상을: [A], 가상병: [A] }, once = { 가상을: C };
+    const rows = [];
+    ['가상갑', '가상을', '가상병', '가나중'].forEach(nm => its.forEach((L, r) => {
+      const w = L.map((x, i) => i).filter(i => { const k = norm(L[i].s), n = at[k].findIndex(p => p[0] === r + 1);
+        return ((wrongs[nm] || []).indexOf(k) >= 0 && n < 2) || (once[nm] === k && n === 0); });
+      rows.push({ studentKey: '가상고-' + nm, name: nm, school: '가상고', course: 'ch1', round: r + 1, attempt: '첫 응시', score: 95, pass: true,
+        date: '2026-09-0' + (r + 1) + 'T01:00:00Z', answers: L.map((x, i) => w.indexOf(i) >= 0 ? flip(x.a) : x.a).join(''), isTest: false });
+      if (r === 0) rows.push(Object.assign({}, rows[rows.length - 1], { attempt: '재시', answers: 'X'.repeat(30) }));   // 재시는 안 센다
+    }));
+    await page.route('**/macros/s/**', route => route.fulfill({ status: 200, contentType: 'application/json',
+      body: JSON.stringify({ ok: true, rows, excluded: [], classes: [{ label: '가상반', course: 'ch1', students: ['가상을', '가나중'] }] }) }));
+    await page.goto(BASE + 'admin.html'); await page.waitForFunction(() => adminRows !== null, null, { timeout: 10000 });
+    await page.evaluate(() => adminPickRound('round_ch1_04.json'));
+    await page.waitForSelector('#twiceSlot .qitem', { timeout: 10000 });
+    const read = () => page.evaluate(() => [].slice.call(document.querySelectorAll('#twiceSlot .qitem')).map(e => e.textContent));
+    const all = await read(), txt = await page.$eval('#twiceSlot', e => e.textContent);
+    assert(all.length === 2, '두 번 틀린 문장은 둘인데 ' + all.length + '개다: ' + all.join(' | ').slice(0, 200));
+    assert(/^4명 중 3명/.test(all[0]) && norm(all[0]).indexOf(A) >= 0 && /가상갑\(\d·\d회\), 가상을/.test(all[0]), '많은 순이 아니거나 이름·회차가 없다: ' + all[0]);
+    assert(/^4명 중 1명/.test(all[1]) && norm(all[1]).indexOf(B) >= 0, '둘째 문장이 다르다: ' + all[1]);
+    assert(!/%/.test(txt), '비율(%)을 적었다 — 또 틀린 데에는 문항 난도가 섞여 있다: ' + txt.slice(0, 120));
+    await page.evaluate(() => { adminClass = '가상반'; render(); }); await page.waitForTimeout(400);
+    const cls = await read();
+    assert(cls.length === 1 && /^2명 중 1명/.test(cls[0]) && !/가상갑/.test(cls[0]), '고른 반만 세지 않는다: ' + cls.join(' | ').slice(0, 200));
+    await page.evaluate(() => adminPickRound('round_ch1_01.json')); await page.waitForTimeout(400);
+    assert((await page.$eval('#twiceSlot', e => e.innerHTML)) === '', '첫 회차에는 견줄 앞 회차가 없는데 칸이 섰다');
+    await assertNoOverflow(page, 'admin-twice');
   }, { adminGate: true });
 
   await test('home · 타일 링크 무결성', async page => {
@@ -4461,7 +4720,8 @@ async function assertNoOverflow(page, label) {
           hessNote: lecLinkHTML('헤스 법칙', 'ch2n', 'Ⅲ-1', 6),
           sys: lecFor('계의 종류', 'ch2n', ''), sysHtml: lecLinkHTML('계의 종류', 'ch2n', 'Ⅲ-2', 6),
           none: lecFor('표에 없는 개념 이름', 'ch2n', ''), noneHtml: lecLinkHTML('표에 없는 개념 이름', 'ch2n', 'Ⅲ-2', 6),
-          chal: [].slice.call(document.querySelectorAll('a')).filter(a => /challenge\.html/.test(a.getAttribute('href') || '')).length,
+          /* «먼저 다질 단원» 의 기초 10문항(mode=base)도 같은 화면이지만 심화 도전이 아니다 — 심화 링크만 센다(2026-12-22) */
+          chal: [].slice.call(document.querySelectorAll('a')).filter(a => /challenge\.html/.test(a.getAttribute('href') || '') && !/mode=base/.test(a.getAttribute('href'))).length,
           chalHref: ([].slice.call(document.querySelectorAll('a')).filter(a => /challenge\.html/.test(a.getAttribute('href') || ''))[0] || { getAttribute: () => '' }).getAttribute('href'),
           rx: card ? [].slice.call(card.querySelectorAll('.rx')).map(x => ({ nm: x.querySelector('.nm').textContent, ol: (x.querySelector('.ol') || {}).textContent || '' })) : null,
           prereq: !!(typeof PREREQ !== 'undefined' && PREREQ.ch2n), eng: typeof ENGINE !== 'undefined' && !!ENGINE['CH2N-001'] };
