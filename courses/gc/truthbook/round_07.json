@@ -1,0 +1,169 @@
+{
+ "round": 7,
+ "title": "산화 환원 평형",
+ "toc": "산화수 · 산화제와 환원제 · 갈바니 전지 · 전지 전위 · 네른스트 식 · 전기분해",
+ "headline": [
+  "전자를 잃고 얻는 일,",
+  "길을 내면 전기다."
+ ],
+ "intro": [
+  "7회차는 **산화 환원 평형**이다. 산화수로 전자의 드나듦을 읽고 식을 맞춘 다음, 전지로 전자의 길을 낸다. 전위를 자유 에너지와 평형 상수로 옮기고, 끝에는 전기분해로 거꾸로 간다.",
+  "줄기 하나만 잡아라. **전자는 산화되는 쪽에서 나와 환원되는 쪽으로 간다.** 갈바니 전지든 전기분해든 이 문장은 바뀌지 않는다. 그냥 끝까지 읽어라."
+ ],
+ "steps": [
+  {
+   "unit": "산화 환원 평형",
+   "tag": "산화 · 환원 · 산화수",
+   "title": "산화와 환원, 산화수 매기기",
+   "trap": {
+    "q": "화합물에서 산소는 보통 +2, 수소는 보통 −1의 산화수를 가진다.",
+    "a": "산소는 전자를 끌어오므로 **−2**, 수소는 대개 전자를 내주므로 **+1**이다. H₂O에서 2 × (+1) + (−2) = 0으로 맞는다.",
+    "fix": "산소는 보통 −2, 수소는 보통 +1이다."
+   },
+   "truths": [
+    "**산화는 전자를 잃는 것**이고 산화수가 늘어난다. **환원은 전자를 얻는 것**이고 산화수가 줄어든다.",
+    "산화와 환원은 **언제나 함께** 일어난다. 한쪽이 잃은 전자를 다른 쪽이 얻기 때문이다.",
+    "홑원소 물질의 산화수는 **0**이고, 산화수를 모두 더하면 화합물은 0, 이온은 **이온의 전하**가 된다."
+   ],
+   "fig": {
+    "title": "산화수의 오르내림",
+    "svg": "<svg viewBox='0 0 600 190' width='600' height='190'><text x='300' y='24' text-anchor='middle' font-size='18' fill='#222' font-weight='bold'>Fe₂O₃ + 3CO → 2Fe + 3CO₂</text><line x1='96' y1='160' x2='560' y2='160' stroke='#ddd' stroke-width='1'/><text x='82' y='165' text-anchor='end' font-size='13' fill='#222'>0</text><line x1='96' y1='135' x2='560' y2='135' stroke='#ddd' stroke-width='1'/><text x='82' y='140' text-anchor='end' font-size='13' fill='#222'>+1</text><line x1='96' y1='110' x2='560' y2='110' stroke='#ddd' stroke-width='1'/><text x='82' y='115' text-anchor='end' font-size='13' fill='#222'>+2</text><line x1='96' y1='85' x2='560' y2='85' stroke='#ddd' stroke-width='1'/><text x='82' y='90' text-anchor='end' font-size='13' fill='#222'>+3</text><line x1='96' y1='60' x2='560' y2='60' stroke='#ddd' stroke-width='1'/><text x='82' y='65' text-anchor='end' font-size='13' fill='#222'>+4</text><text x='40' y='114' text-anchor='middle' font-size='13' fill='#444'>산화수</text><circle cx='140' cy='85' r='14' fill='#fff' stroke='#222' stroke-width='1.8'/><text x='140' y='90' text-anchor='middle' font-size='12.5' fill='#222' font-weight='bold'>Fe</text><circle cx='230' cy='160' r='14' fill='#cfcfcf' stroke='#222' stroke-width='1.8'/><text x='230' y='165' text-anchor='middle' font-size='12.5' fill='#222' font-weight='bold'>Fe</text><line x1='153.1' y1='95.9' x2='210' y2='143.4' stroke='#222' stroke-width='2.4'/><polygon points='216.2,148.5 205.8,145.3 211.2,138.8' fill='#222' stroke='none' stroke-width='0'/><circle cx='390' cy='110' r='14' fill='#fff' stroke='#222' stroke-width='1.8'/><text x='390' y='115' text-anchor='middle' font-size='12.5' fill='#222' font-weight='bold'>C</text><circle cx='480' cy='60' r='14' fill='#cfcfcf' stroke='#222' stroke-width='1.8'/><text x='480' y='65' text-anchor='middle' font-size='12.5' fill='#222' font-weight='bold'>C</text><line x1='404.9' y1='101.7' x2='457.3' y2='72.6' stroke='#222' stroke-width='2.4'/><polygon points='464.3,68.7 457.6,77.3 453.5,69.9' fill='#222' stroke='none' stroke-width='0'/><text x='232' y='102.5' text-anchor='start' font-size='14' fill='#222' font-weight='bold'>줄어든다 — 환원</text><text x='420' y='121.2' text-anchor='start' font-size='14' fill='#222' font-weight='bold'>늘어난다 — 산화</text><text x='232' y='120.5' text-anchor='start' font-size='12.5' fill='#444'>전자를 얻는다</text><text x='420' y='139.2' text-anchor='start' font-size='12.5' fill='#444'>전자를 잃는다</text></svg>",
+    "cap": "Fe은 +3에서 0으로, C는 +2에서 +4로"
+   },
+   "deep": "예외는 규칙보다 센 원자가 있을 때 나온다. H₂O₂에서 산소는 **−1**, OF₂에서는 F가 전자를 더 끌어 산소가 **+2**, NaH에서는 수소가 **−1**이다.",
+   "next": "전자를 주고받는 두 쪽에 이름을 붙인다."
+  },
+  {
+   "unit": "산화 환원 평형",
+   "tag": "산화제 · 환원제",
+   "title": "산화제와 환원제, 식 맞추기",
+   "trap": {
+    "q": "환원제는 다른 물질을 환원시키고 자신도 환원된다.",
+    "a": "전자를 **건네주는** 쪽이 환원제다. 상대를 환원시키려면 자기 전자를 내놓아야 하므로 자신은 **산화된다**.",
+    "fix": "환원제 자신은 산화된다."
+   },
+   "truths": [
+    "**산화제는 전자를 얻어 자신은 환원**되고, **환원제는 전자를 잃어 자신은 산화**된다.",
+    "식을 맞출 때는 **잃은 전자 수 = 얻은 전자 수**로 놓는다. 반쪽 반응에 알맞은 수를 곱해 전자를 지운다.",
+    "산성 용액에서는 O를 **H₂O로**, H를 **H⁺로** 맞춘 다음 마지막에 전자로 전하를 맞춘다."
+   ],
+   "fig": {
+    "title": "전자 다섯 개를 맞춘다",
+    "svg": "<svg viewBox='0 0 600 190' width='600' height='190'><rect x='30' y='26' width='230' height='92' rx='8' fill='#f2f2f2' stroke='#222' stroke-width='1.6'/><rect x='340' y='26' width='230' height='92' rx='8' fill='#fff' stroke='#222' stroke-width='1.6'/><text x='145' y='52' text-anchor='middle' font-size='16' fill='#222' font-weight='bold'>5Fe²⁺ → 5Fe³⁺ + 5e⁻</text><text x='455' y='52' text-anchor='middle' font-size='16' fill='#222' font-weight='bold'>MnO₄⁻ + 8H⁺ + 5e⁻</text><text x='455' y='76' text-anchor='middle' font-size='16' fill='#222' font-weight='bold'>→ Mn²⁺ + 4H₂O</text><text x='145' y='78' text-anchor='middle' font-size='13.5' fill='#333'>Fe +2 → +3</text><text x='145' y='104' text-anchor='middle' font-size='14' fill='#222' font-weight='bold'>환원제 · 산화된다</text><text x='455' y='104' text-anchor='middle' font-size='13.5' fill='#222' font-weight='bold'>산화제 · 환원된다 (Mn +7 → +2)</text><line x1='264' y1='66' x2='325.6' y2='66' stroke='#222' stroke-width='3.4'/><polygon points='336,66 323,71.5 323,60.5' fill='#222' stroke='none' stroke-width='0'/><text x='300' y='52' text-anchor='middle' font-size='16' fill='#222' font-weight='bold'>5e⁻</text><text x='300' y='148' text-anchor='middle' font-size='16' fill='#222' font-weight='bold'>MnO₄⁻ + 5Fe²⁺ + 8H⁺ → Mn²⁺ + 5Fe³⁺ + 4H₂O</text><text x='300' y='176' text-anchor='middle' font-size='13' fill='#333'>전하의 합: 왼쪽 −1 + 10 + 8 = +17, 오른쪽 +2 + 15 = +17</text></svg>",
+    "cap": "원자 수와 전하의 합이 모두 같아야 끝난다"
+   },
+   "deep": "**같은 원소가 산화되면서 환원**되기도 한다. Cl₂ + H₂O ⇌ HCl + HClO에서 Cl은 0에서 −1과 +1로 갈라진다. H₂O₂는 상대에 따라 산화제도 환원제도 된다.",
+   "next": "두 쪽을 떼어 놓고 도선으로 잇는다."
+  },
+  {
+   "unit": "산화 환원 평형",
+   "tag": "갈바니 전지",
+   "title": "갈바니 전지와 전자의 길",
+   "trap": {
+    "q": "전자는 외부 도선을 따라 환원전극에서 산화전극으로 흐른다.",
+    "a": "전자는 **생기는 곳에서 쓰이는 곳으로** 간다. 산화전극에서 나온 전자가 도선을 타고 **환원전극**으로 흐른다.",
+    "fix": "산화전극에서 환원전극으로 흐른다."
+   },
+   "truths": [
+    "갈바니 전지는 **자발적인 산화 환원 반응으로 전기**를 만든다. 산화와 환원이 서로 다른 전극에서 일어난다.",
+    "**산화전극은 (−)극, 환원전극은 (+)극**이다. 전자는 산화전극에서 나온다.",
+    "**염다리**는 이온을 흘려보내 두 용액의 **전하 균형**을 맞춘다. 없으면 전류가 곧 멈춘다."
+   ],
+   "fig": {
+    "title": "아연-구리 전지",
+    "svg": "<svg viewBox='0 0 600 214' width='600' height='214'><rect x='84' y='107.2' width='150' height='76.8' fill='#ececec' stroke='none' stroke-width='0'/><line x1='84' y1='107.2' x2='234' y2='107.2' stroke='#777' stroke-width='1'/><path d='M84 88 L84 184 L234 184 L234 88' fill='none' stroke='#222' stroke-width='1.8'/><rect x='366' y='107.2' width='150' height='76.8' fill='#ececec' stroke='none' stroke-width='0'/><line x1='366' y1='107.2' x2='516' y2='107.2' stroke='#777' stroke-width='1'/><path d='M366 88 L366 184 L516 184 L516 88' fill='none' stroke='#222' stroke-width='1.8'/><rect x='122' y='62' width='22' height='104' fill='#8f8f8f' stroke='#222' stroke-width='1.6'/><rect x='456' y='62' width='22' height='104' fill='#d8d8d8' stroke='#222' stroke-width='1.6'/><text x='100' y='80' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>Zn</text><text x='500' y='80' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>Cu</text><path d='M133 62 L133 28 L270 28' fill='none' stroke='#222' stroke-width='1.8'/><path d='M330 28 L467 28 L467 62' fill='none' stroke='#222' stroke-width='1.8'/><circle cx='300' cy='28' r='24' fill='#fff' stroke='#222' stroke-width='1.8'/><text x='300' y='33' text-anchor='middle' font-size='12.5' fill='#222' font-weight='bold'>1.10 V</text><line x1='176' y1='18' x2='228.8' y2='18' stroke='#222' stroke-width='2'/><polygon points='236,18 227,21.8 227,14.2' fill='#222' stroke='none' stroke-width='0'/><text x='168' y='22' text-anchor='end' font-size='14' fill='#222' font-weight='bold'>e⁻</text><line x1='364' y1='18' x2='416.8' y2='18' stroke='#222' stroke-width='2'/><polygon points='424,18 415,21.8 415,14.2' fill='#222' stroke='none' stroke-width='0'/><text x='436' y='22' text-anchor='start' font-size='14' fill='#222' font-weight='bold'>e⁻</text><path d='M202 150 L202 72 Q202 62 212 62 L388 62 Q398 62 398 72 L398 150 L380 150 L380 80 L220 80 L220 150 Z' fill='#fff' stroke='#222' stroke-width='1.6'/><text x='300' y='76' text-anchor='middle' font-size='12.5' fill='#222' font-weight='bold'>염다리</text><text x='300' y='108' text-anchor='middle' font-size='12.5' fill='#222'>음이온은 왼쪽으로</text><text x='300' y='126' text-anchor='middle' font-size='12.5' fill='#222'>양이온은 오른쪽으로</text><text x='172' y='132' text-anchor='middle' font-size='13.5' fill='#222' font-weight='bold'>Zn²⁺</text><text x='428' y='132' text-anchor='middle' font-size='13.5' fill='#222' font-weight='bold'>Cu²⁺</text><text x='150' y='206' text-anchor='middle' font-size='13.5' fill='#222' font-weight='bold'>산화전극 (−)  Zn → Zn²⁺ + 2e⁻</text><text x='450' y='206' text-anchor='middle' font-size='13.5' fill='#222' font-weight='bold'>환원전극 (+)  Cu²⁺ + 2e⁻ → Cu</text></svg>",
+    "cap": "Zn | Zn²⁺ || Cu²⁺ | Cu · 표준 상태"
+   },
+   "deep": "전지를 오래 쓰면 Zn 전극은 **가벼워지고** Cu 전극은 **무거워진다**. 전자 2몰이 흐를 때마다 Zn 65.4 g이 녹고 Cu 63.5 g이 붙어, 두 전극의 질량 합은 조금 준다.",
+   "next": "1.10 V가 어디서 왔는지 본다."
+  },
+  {
+   "unit": "산화 환원 평형",
+   "tag": "표준 환원 전위",
+   "title": "표준 환원 전위와 전지 전위",
+   "trap": {
+    "q": "표준 전지 전위는 E°cell = E°(산화극) − E°(환원극)이다.",
+    "a": "뺄셈의 순서가 뒤집혔다. 두 값 모두 **환원 전위**로 두고 **환원극에서 산화극을 뺀다**. 0.34 − (−0.76) = **1.10 V**다.",
+    "fix": "E°cell = E°(환원극) − E°(산화극)이다."
+   },
+   "truths": [
+    "**표준 수소 전극(SHE)의 전위를 0 V**로 정하고, 다른 전극은 여기에 견주어 잰다.",
+    "표준 환원 전위가 **클수록 환원되기 쉽고 강한 산화제**, 작을수록 산화되기 쉽고 강한 환원제다.",
+    "**E°cell = E°(환원극) − E°(산화극)**이다. 이 값이 0보다 크면 표준 상태에서 **자발적**이다."
+   ],
+   "fig": {
+    "title": "환원 전위의 자",
+    "svg": "<svg viewBox='0 0 600 190' width='600' height='190'><line x1='30' y1='96' x2='573.6' y2='96' stroke='#222' stroke-width='1.6'/><polygon points='580,96 572,99.4 572,92.6' fill='#222' stroke='none' stroke-width='0'/><text x='560' y='118' text-anchor='middle' font-size='12.5' fill='#444'>E°(V)</text><circle cx='547.1' cy='96' r='5.5' fill='#222' stroke='#222' stroke-width='2'/><text x='547.1' y='82' text-anchor='middle' font-size='13' fill='#222'>+2.87</text><text x='547.1' y='64' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>F₂</text><circle cx='373.2' cy='96' r='5.5' fill='#222' stroke='#222' stroke-width='2'/><text x='373.2' y='118' text-anchor='middle' font-size='13' fill='#222'>+0.80</text><text x='373.2' y='137' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>Ag⁺</text><circle cx='334.6' cy='96' r='5.5' fill='#222' stroke='#222' stroke-width='2'/><text x='334.6' y='82' text-anchor='middle' font-size='13' fill='#222'>+0.34</text><text x='334.6' y='64' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>Cu²⁺</text><circle cx='306' cy='96' r='5.5' fill='#fff' stroke='#222' stroke-width='2'/><text x='306' y='118' text-anchor='middle' font-size='13' fill='#222'>0</text><text x='306' y='137' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>H⁺</text><circle cx='242.2' cy='96' r='5.5' fill='#222' stroke='#222' stroke-width='2'/><text x='242.2' y='82' text-anchor='middle' font-size='13' fill='#222'>−0.76</text><text x='242.2' y='64' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>Zn²⁺</text><circle cx='50.6' cy='96' r='5.5' fill='#222' stroke='#222' stroke-width='2'/><text x='50.6' y='82' text-anchor='middle' font-size='13' fill='#222'>−3.04</text><text x='50.6' y='64' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>Li⁺</text><line x1='248.6' y1='44' x2='328.2' y2='44' stroke='#222' stroke-width='1.8'/><polygon points='334.6,44 326.6,47.4 326.6,40.6' fill='#222' stroke='none' stroke-width='0'/><polygon points='242.2,44 250.2,40.6 250.2,47.4' fill='#222' stroke='none' stroke-width='0'/><text x='288.4' y='34' text-anchor='middle' font-size='14' fill='#222' font-weight='bold'>1.10 V</text><line x1='150' y1='162' x2='46.4' y2='162' stroke='#666' stroke-width='1.8'/><polygon points='40,162 48,158.6 48,165.4' fill='#666' stroke='none' stroke-width='0'/><text x='160' y='167' text-anchor='start' font-size='12.5' fill='#222'>환원되기 어렵다 = 강한 환원제(Li)</text><text x='545' y='167' text-anchor='end' font-size='12.5' fill='#222'>강한 산화제(F₂)</text><line x1='552' y1='162' x2='579.6' y2='162' stroke='#666' stroke-width='1.8'/><polygon points='586,162 578,165.4 578,158.6' fill='#666' stroke='none' stroke-width='0'/></svg>",
+    "cap": "산화형을 적었다 · 화살표 사이가 아연-구리 전지의 전위"
+   },
+   "deep": "반쪽 반응에 계수를 곱해도 **E°에는 곱하지 않는다**. 전위는 전자 하나당 에너지에 해당하는 세기 성질이기 때문이다. Ag⁺을 2배 해도 E°는 0.80 V다.",
+   "next": "이 전위를 자유 에너지로 옮긴다."
+  },
+  {
+   "unit": "산화 환원 평형",
+   "tag": "전위와 자유 에너지",
+   "title": "전위, 자유 에너지, 평형 상수",
+   "trap": {
+    "q": "자유 에너지와 전위의 관계는 ΔG° = +nFE°이다.",
+    "a": "자발적인 전지는 E° > 0이고 ΔG° < 0이다. 부호가 반대여야 하므로 **ΔG° = −nFE°**이다.",
+    "fix": "ΔG° = −nFE°이다."
+   },
+   "truths": [
+    "**ΔG° = −nFE°**다. n은 오가는 전자의 몰수, F는 전자 1몰의 전하량 **96485 C/mol**이다.",
+    "Zn + Cu²⁺ → Zn²⁺ + Cu는 −2 × 96485 × 1.10 ≈ −2.12 × 10⁵ J, 곧 약 **−212 kJ**이다.",
+    "**E° > 0이면 ΔG° < 0이고 K > 1**이다. 25 °C에서 log K = nE°/0.0592로 구한다."
+   ],
+   "fig": {
+    "title": "세 값은 서로 바꿔 쓴다",
+    "svg": "<svg viewBox='0 0 600 200' width='600' height='200'><line x1='300' y1='52' x2='120' y2='136' stroke='#666' stroke-width='1.4'/><line x1='300' y1='52' x2='480' y2='136' stroke='#666' stroke-width='1.4'/><line x1='195' y1='144' x2='405' y2='144' stroke='#666' stroke-width='1.4'/><rect x='225' y='12' width='150' height='52' rx='6' fill='#fff' stroke='#222' stroke-width='2'/><text x='300' y='35' text-anchor='middle' font-size='17' fill='#222' font-weight='bold'>ΔG°</text><text x='300' y='55' text-anchor='middle' font-size='13' fill='#222'>−212 kJ</text><rect x='45' y='120' width='150' height='52' rx='6' fill='#fff' stroke='#222' stroke-width='2'/><text x='120' y='143' text-anchor='middle' font-size='17' fill='#222' font-weight='bold'>E°<tspan dy='4.4' font-size='12.6'>cell</tspan></text><text x='120' y='163' text-anchor='middle' font-size='13' fill='#222'>1.10 V</text><rect x='405' y='120' width='150' height='52' rx='6' fill='#fff' stroke='#222' stroke-width='2'/><text x='480' y='143' text-anchor='middle' font-size='17' fill='#222' font-weight='bold'>K</text><text x='480' y='163' text-anchor='middle' font-size='13' fill='#222'>약 10³⁷</text><text x='140' y='84' text-anchor='middle' font-size='14.5' fill='#222' font-weight='bold'>ΔG° = −nFE°</text><text x='462' y='84' text-anchor='middle' font-size='14.5' fill='#222' font-weight='bold'>ΔG° = −RT ln K</text><text x='300' y='136' text-anchor='middle' font-size='14.5' fill='#222' font-weight='bold'>log K = nE°/0.0592</text><text x='300' y='190' text-anchor='middle' font-size='13.5' fill='#222'>ΔG° &lt; 0 · E° &gt; 0 · K &gt; 1은 같은 말이다</text></svg>",
+    "cap": "아연-구리 전지, 25 °C · 2 × 1.10 ÷ 0.0592 ≈ 37.2"
+   },
+   "deep": "전위는 작아 보여도 K는 크게 움직인다. n = 2일 때 E°가 **0.0296 V** 커질 때마다 K는 10배가 된다. 1.10 V이면 반응은 사실상 끝까지 간다.",
+   "next": "표준 상태가 아니면 네른스트 식으로 고친다."
+  },
+  {
+   "unit": "산화 환원 평형",
+   "tag": "네른스트 식",
+   "title": "농도가 바꾸는 전위 — 네른스트 식",
+   "trap": {
+    "q": "네른스트 식에서 평형에 도달하면 E는 최대가 된다.",
+    "a": "평형은 더 흐를 전자가 없는 상태다. **Q = K**가 되면 두 항이 상쇄되어 **E = 0**이 된다. 다 쓴 전지가 바로 이것이다.",
+    "fix": "평형에서는 E = 0이고 Q = K이다."
+   },
+   "truths": [
+    "**네른스트 식 E = E° − (RT/nF) ln Q**는 농도에 따라 달라지는 전위를 준다. 25 °C에서는 **E = E° − (0.0592/n) log Q**다.",
+    "표준 상태에서는 Q = 1이라 log 1 = 0이고 **E = E°**이다.",
+    "반응이 진행되면 Q가 커져 **E가 줄고**, 평형에서 **E = 0**이 된다."
+   ],
+   "fig": {
+    "title": "아연-구리 전지의 전위",
+    "svg": "<svg viewBox='0 0 600 204' width='600' height='204'><line x1='80' y1='164' x2='560.4' y2='164' stroke='#222' stroke-width='1.4'/><polygon points='566,164 559,166.9 559,161.1' fill='#222' stroke='none' stroke-width='0'/><line x1='80' y1='164' x2='80' y2='17.6' stroke='#222' stroke-width='1.4'/><polygon points='80,12 82.9,19 77.1,19' fill='#222' stroke='none' stroke-width='0'/><text x='86' y='18' text-anchor='start' font-size='12.5' fill='#222'>전지 전위 E(V)</text><text x='560' y='198' text-anchor='end' font-size='13' fill='#222'>log Q</text><line x1='122.4' y1='164' x2='122.4' y2='169' stroke='#222' stroke-width='1.2'/><text x='122.4' y='182' text-anchor='middle' font-size='12' fill='#222'>0</text><line x1='228.4' y1='164' x2='228.4' y2='169' stroke='#222' stroke-width='1.2'/><text x='228.4' y='182' text-anchor='middle' font-size='12' fill='#222'>10</text><line x1='334.4' y1='164' x2='334.4' y2='169' stroke='#222' stroke-width='1.2'/><text x='334.4' y='182' text-anchor='middle' font-size='12' fill='#222'>20</text><line x1='440.4' y1='164' x2='440.4' y2='169' stroke='#222' stroke-width='1.2'/><text x='440.4' y='182' text-anchor='middle' font-size='12' fill='#222'>30</text><line x1='546.4' y1='164' x2='546.4' y2='169' stroke='#222' stroke-width='1.2'/><text x='546.4' y='182' text-anchor='middle' font-size='12' fill='#222'>40</text><line x1='76' y1='109' x2='80' y2='109' stroke='#222' stroke-width='1.2'/><text x='72' y='113' text-anchor='end' font-size='12' fill='#222'>0.5</text><line x1='76' y1='54' x2='80' y2='54' stroke='#222' stroke-width='1.2'/><text x='72' y='58' text-anchor='end' font-size='12' fill='#222'>1.0</text><text x='72' y='168' text-anchor='end' font-size='12' fill='#222'>0</text><line x1='80' y1='30' x2='516.3' y2='164' stroke='#222' stroke-width='2.4'/><line x1='122.4' y1='43' x2='122.4' y2='164' stroke='#888' stroke-width='1' stroke-dasharray='4 3'/><circle cx='122.4' cy='43' r='5.5' fill='#222' stroke='#222' stroke-width='1.4'/><circle cx='516.3' cy='164' r='5.5' fill='#fff' stroke='#222' stroke-width='2.2'/><text x='136.4' y='41' text-anchor='start' font-size='13.5' fill='#222' font-weight='bold'>표준 상태  Q = 1, E = E° = 1.10 V</text><text x='512.3' y='134' text-anchor='middle' font-size='13.5' fill='#222' font-weight='bold'>평형  Q = K, E = 0</text><line x1='281.4' y1='78.2' x2='349.5' y2='99.1' stroke='#666' stroke-width='1.6'/><polygon points='355.6,101 347,101.9 348.9,95.4' fill='#666' stroke='none' stroke-width='0'/><text x='332.5' y='82.2' text-anchor='start' font-size='13' fill='#333'>쓸수록 Q가 커지고 E가 줄어든다</text></svg>",
+    "cap": "E = 1.10 − 0.0296 log Q (25 °C, n = 2)"
+   },
+   "deep": "전극이 같아도 농도만 다르면 전위가 생긴다. Ag⁺이 1 M인 쪽과 0.1 M인 쪽을 이은 **농도차 전지**는 E° = 0이지만 E = −0.0592 × log 0.1 = **0.0592 V**다.",
+   "next": "거꾸로 전기로 반응을 일으킬 수도 있다."
+  },
+  {
+   "unit": "산화 환원 평형",
+   "tag": "전기분해 · 패러데이",
+   "title": "전기분해와 패러데이 법칙",
+   "trap": {
+    "q": "전기분해에서 (−)극과 연결된 전극에서 산화가 일어난다.",
+    "a": "전원의 (−)극은 **전자를 밀어 넣는다**. 전자를 받는 전극이므로 그곳에서는 **환원**이 일어난다.",
+    "fix": "(−)극과 연결된 전극에서 환원이 일어난다."
+   },
+   "truths": [
+    "**전기분해**는 전기 에너지로 **비자발적인 반응**을 일으킨다. 갈바니 전지와 에너지의 방향이 반대다.",
+    "어느 전지든 **산화전극에서 산화, 환원전극에서 환원**이다. 달라지는 것은 (+), (−)의 부호뿐이다.",
+    "**패러데이 법칙** — 석출량은 흐른 **전하량(전류 × 시간)에 비례**한다. 전자 1몰은 약 96500 C이다."
+   ],
+   "fig": {
+    "title": "NaCl 용융액의 전기분해",
+    "svg": "<svg viewBox='0 0 600 210' width='600' height='210'><rect x='170' y='101.2' width='260' height='76.8' fill='#ececec' stroke='none' stroke-width='0'/><line x1='170' y1='101.2' x2='430' y2='101.2' stroke='#777' stroke-width='1'/><path d='M170 82 L170 178 L430 178 L430 82' fill='none' stroke='#222' stroke-width='1.8'/><rect x='212' y='52' width='20' height='108' fill='#8f8f8f' stroke='#222' stroke-width='1.6'/><rect x='368' y='52' width='20' height='108' fill='#8f8f8f' stroke='#222' stroke-width='1.6'/><path d='M222 52 L222 26 L276 26' fill='none' stroke='#222' stroke-width='1.8'/><path d='M324 26 L378 26 L378 52' fill='none' stroke='#222' stroke-width='1.8'/><rect x='276' y='12' width='48' height='28' rx='3' fill='#fff' stroke='#222' stroke-width='1.8'/><text x='288' y='31' text-anchor='middle' font-size='17' fill='#222' font-weight='bold'>−</text><text x='312' y='31' text-anchor='middle' font-size='16' fill='#222' font-weight='bold'>+</text><text x='300' y='58' text-anchor='middle' font-size='12.5' fill='#444'>전원</text><line x1='264' y1='16' x2='236.4' y2='16' stroke='#222' stroke-width='1.8'/><polygon points='230,16 238,12.6 238,19.4' fill='#222' stroke='none' stroke-width='0'/><text x='214' y='21' text-anchor='end' font-size='14' fill='#222' font-weight='bold'>e⁻</text><line x1='370' y1='16' x2='342.4' y2='16' stroke='#222' stroke-width='1.8'/><polygon points='336,16 344,12.6 344,19.4' fill='#222' stroke='none' stroke-width='0'/><text x='380' y='21' text-anchor='start' font-size='14' fill='#222' font-weight='bold'>e⁻</text><circle cx='286' cy='118' r='15' fill='#cfcfcf' stroke='#222' stroke-width='1.4'/><text x='286' y='123' text-anchor='middle' font-size='12' fill='#222' font-weight='bold'>Na⁺</text><line x1='269' y1='118' x2='244.4' y2='118' stroke='#222' stroke-width='1.8'/><polygon points='238,118 246,114.6 246,121.4' fill='#222' stroke='none' stroke-width='0'/><circle cx='318' cy='150' r='15' fill='#fff' stroke='#222' stroke-width='1.4'/><text x='318' y='155' text-anchor='middle' font-size='12' fill='#222' font-weight='bold'>Cl⁻</text><line x1='335' y1='150' x2='355.6' y2='150' stroke='#222' stroke-width='1.8'/><polygon points='362,150 354,153.4 354,146.6' fill='#222' stroke='none' stroke-width='0'/><text x='82' y='92' text-anchor='middle' font-size='13.5' fill='#222' font-weight='bold'>(−)극 연결</text><text x='82' y='114' text-anchor='middle' font-size='16' fill='#222' font-weight='bold'>환원</text><text x='82' y='138' text-anchor='middle' font-size='13.5' fill='#222'>Na⁺ + e⁻ → Na</text><text x='518' y='92' text-anchor='middle' font-size='13.5' fill='#222' font-weight='bold'>(+)극 연결</text><text x='518' y='114' text-anchor='middle' font-size='16' fill='#222' font-weight='bold'>산화</text><text x='518' y='138' text-anchor='middle' font-size='13.5' fill='#222'>2Cl⁻ → Cl₂ + 2e⁻</text><text x='300' y='200' text-anchor='middle' font-size='13.5' fill='#222' font-weight='bold'>NaCl 용융액</text></svg>",
+    "cap": "양이온은 전자를 받는 전극으로, 음이온은 전자를 내놓는 전극으로 간다"
+   },
+   "deep": "2 A를 9650초 흘리면 19300 C, 곧 **전자 0.2몰**이다. Cu²⁺ + 2e⁻ → Cu이므로 구리는 0.1몰, **6.35 g**이 석출된다. 이온의 전하수로 나누는 것을 잊지 않는다.",
+   "next": "8회차, 갈 수 있는 반응이 얼마나 빠른지 잰다."
+  }
+ ]
+}

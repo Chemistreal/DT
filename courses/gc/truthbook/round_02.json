@@ -1,0 +1,170 @@
+{
+ "round": 2,
+ "title": "분자의 결합과 구조",
+ "toc": "이온 결합 · 공유 결합 · 루이스 구조 · 형식 전하 · 극성 · VSEPR · 혼성 오비탈 · 분자 오비탈",
+ "headline": [
+  "전자쌍을 나눠 갖고,",
+  "서로 밀어 모양이 된다."
+ ],
+ "intro": [
+  "2회차는 **분자**다. 이온 결합과 공유 결합에서 출발해 루이스 구조로 전자를 배치하고, 전자쌍 반발로 모양을, 쌍극자로 극성을 정한다. 끝에는 혼성 오비탈과 분자 오비탈로 결합을 다시 설명한다.",
+  "줄기 하나만 잡아라. **전자쌍은 서로 밀어내고, 그 자리가 모양을, 모양이 극성을 정한다.** 결합이 극성인지와 분자가 극성인지는 다른 물음이다. 그냥 끝까지 읽어라."
+ ],
+ "steps": [
+  {
+   "unit": "분자",
+   "tag": "이온 결합 · 공유 결합",
+   "title": "결합의 종류와 길이 · 세기",
+   "trap": {
+    "q": "결합 길이는 단일 결합이 삼중 결합보다 짧다.",
+    "a": "함께 가진 전자쌍이 많을수록 두 핵이 더 세게 끌려 **가까워진다**. 삼중 결합이 가장 짧고 단일 결합이 가장 길다.",
+    "fix": "삼중 결합이 단일 결합보다 짧다."
+   },
+   "truths": [
+    "**이온 결합**은 금속과 비금속 사이에서 전자가 이동해 생긴 양이온과 음이온이 **정전기적 인력**으로 묶인 것이다.",
+    "**공유 결합**은 비금속 원자끼리 **전자쌍을 공유**해 생긴다. 공유한 전자쌍이 두 핵을 함께 붙잡는다.",
+    "같은 두 원자 사이라면 결합 세기는 **삼중 > 이중 > 단일**이고, 결합 길이는 **삼중 < 이중 < 단일**이다."
+   ],
+   "fig": {
+    "title": "탄소-탄소 결합 셋",
+    "svg": "<svg viewBox='0 0 600 184' width='600' height='184'><text x='44' y='45' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>C−C</text><line x1='95' y1='40' x2='241.3' y2='40' stroke='#222' stroke-width='1.8'/><circle cx='95' cy='40' r='11' fill='#d6d6d6' stroke='#222' stroke-width='1.4'/><circle cx='241.3' cy='40' r='11' fill='#d6d6d6' stroke='#222' stroke-width='1.4'/><text x='273' y='45' text-anchor='start' font-size='14' fill='#222' font-weight='bold'>154 pm</text><rect x='360' y='29' width='69.4' height='22' fill='#fff' stroke='#222' stroke-width='1.4'/><text x='437.4' y='45' text-anchor='start' font-size='14' fill='#222' font-weight='bold'>347</text><text x='44' y='93' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>C=C</text><line x1='95' y1='85' x2='222.3' y2='85' stroke='#222' stroke-width='1.8'/><line x1='95' y1='91' x2='222.3' y2='91' stroke='#222' stroke-width='1.8'/><circle cx='95' cy='88' r='11' fill='#d6d6d6' stroke='#222' stroke-width='1.4'/><circle cx='222.3' cy='88' r='11' fill='#d6d6d6' stroke='#222' stroke-width='1.4'/><text x='273' y='93' text-anchor='start' font-size='14' fill='#222' font-weight='bold'>134 pm</text><rect x='360' y='77' width='122.8' height='22' fill='#d6d6d6' stroke='#222' stroke-width='1.4'/><text x='490.8' y='93' text-anchor='start' font-size='14' fill='#222' font-weight='bold'>614</text><text x='44' y='141' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>C≡C</text><line x1='95' y1='130' x2='209' y2='130' stroke='#222' stroke-width='1.8'/><line x1='95' y1='136' x2='209' y2='136' stroke='#222' stroke-width='1.8'/><line x1='95' y1='142' x2='209' y2='142' stroke='#222' stroke-width='1.8'/><circle cx='95' cy='136' r='11' fill='#d6d6d6' stroke='#222' stroke-width='1.4'/><circle cx='209' cy='136' r='11' fill='#d6d6d6' stroke='#222' stroke-width='1.4'/><text x='273' y='141' text-anchor='start' font-size='14' fill='#222' font-weight='bold'>120 pm</text><rect x='360' y='125' width='167.8' height='22' fill='#8f8f8f' stroke='#222' stroke-width='1.4'/><text x='535.8' y='141' text-anchor='start' font-size='14' fill='#222' font-weight='bold'>839</text><text x='175' y='16' text-anchor='middle' font-size='12.5' fill='#444'>결합 길이</text><text x='445' y='16' text-anchor='middle' font-size='12.5' fill='#444'>결합 에너지(kJ/mol)</text><line x1='338' y1='8' x2='338' y2='160' stroke='#bbb' stroke-width='1' stroke-dasharray='4 3'/></svg>",
+    "cap": "결합 차수가 커지면 길이는 줄고 세기는 커진다"
+   },
+   "deep": "이중 결합의 세기 614 kJ/mol은 단일 결합 347 kJ/mol의 2배인 694 kJ/mol에 못 미친다. 두 번째로 더해진 **π 결합이 σ 결합보다 약하기** 때문이다.",
+   "next": "전자쌍을 점과 선으로 그려 자리를 찾는다."
+  },
+  {
+   "unit": "분자",
+   "tag": "루이스 구조 · 옥텟",
+   "title": "루이스 구조와 옥텟 규칙의 예외",
+   "trap": {
+    "q": "BF₃, BeCl₂는 옥텟을 초과하는(확장 옥텟) 예외이다.",
+    "a": "세어 보면 반대다. BF₃의 B 둘레는 결합 전자쌍 3개, 곧 전자 **6개**이고 BeCl₂의 Be 둘레는 **4개**라 옥텟에 못 미친다.",
+    "fix": "옥텟보다 전자가 부족한 예외이다."
+   },
+   "truths": [
+    "루이스 구조는 **원자가 전자**를 점으로 나타낸 것이다. 공유 전자쌍은 선으로, 비공유 전자쌍은 점 두 개로 그린다.",
+    "옥텟 규칙은 원자가 **원자가 전자 8개**를 가지려 한다는 것이다. 비활성 기체의 안정한 배치를 닮으려는 경향이다.",
+    "예외는 셋이다. **전자 부족**(BF₃, BeCl₂), **확장 옥텟**(SF₆, PCl₅), 그리고 NO처럼 전자 수가 홀수인 **홀전자 분자**다."
+   ],
+   "fig": {
+    "title": "중심 원자 둘레의 전자 수",
+    "svg": "<svg viewBox='0 0 600 196' width='600' height='196'><line x1='63' y1='72' x2='43' y2='72' stroke='#222' stroke-width='1.9'/><line x1='87' y1='72' x2='107' y2='72' stroke='#222' stroke-width='1.9'/><text x='75' y='77' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>Be</text><text x='29' y='77' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>Cl</text><text x='121' y='77' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>Cl</text><line x1='225' y1='66' x2='225' y2='46' stroke='#222' stroke-width='1.9'/><text x='225' y='41' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>F</text><line x1='216.3' y1='81' x2='199' y2='91' stroke='#222' stroke-width='1.9'/><text x='190.4' y='101' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>F</text><line x1='233.7' y1='81' x2='251' y2='91' stroke='#222' stroke-width='1.9'/><text x='259.6' y='101' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>F</text><text x='225' y='81' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>B</text><line x1='375' y1='62' x2='375' y2='42' stroke='#222' stroke-width='1.9'/><text x='375' y='37' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>H</text><line x1='365' y1='72' x2='345' y2='72' stroke='#222' stroke-width='1.9'/><text x='335' y='77' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>H</text><line x1='375' y1='82' x2='375' y2='102' stroke='#222' stroke-width='1.9'/><text x='375' y='117' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>H</text><line x1='385' y1='72' x2='405' y2='72' stroke='#222' stroke-width='1.9'/><text x='415' y='77' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>H</text><text x='375' y='77' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>C</text><line x1='525' y1='62' x2='525' y2='40' stroke='#222' stroke-width='1.9'/><text x='525' y='35' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>F</text><line x1='516.3' y1='67' x2='497.3' y2='56' stroke='#222' stroke-width='1.9'/><text x='488.6' y='56' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>F</text><line x1='516.3' y1='77' x2='497.3' y2='88' stroke='#222' stroke-width='1.9'/><text x='488.6' y='98' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>F</text><line x1='525' y1='82' x2='525' y2='104' stroke='#222' stroke-width='1.9'/><text x='525' y='119' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>F</text><line x1='533.7' y1='77' x2='552.7' y2='88' stroke='#222' stroke-width='1.9'/><text x='561.4' y='98' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>F</text><line x1='533.7' y1='67' x2='552.7' y2='56' stroke='#222' stroke-width='1.9'/><text x='561.4' y='56' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>F</text><text x='525' y='77' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>S</text><text x='75' y='146' text-anchor='middle' font-size='14' fill='#222' font-weight='bold'>BeCl₂ · 4개</text><rect x='39' y='158' width='72' height='22' rx='3' fill='#fff' stroke='#222' stroke-width='1.2'/><text x='75' y='174' text-anchor='middle' font-size='12.5' fill='#222' font-weight='bold'>부족</text><text x='225' y='146' text-anchor='middle' font-size='14' fill='#222' font-weight='bold'>BF₃ · 6개</text><rect x='189' y='158' width='72' height='22' rx='3' fill='#fff' stroke='#222' stroke-width='1.2'/><text x='225' y='174' text-anchor='middle' font-size='12.5' fill='#222' font-weight='bold'>부족</text><text x='375' y='146' text-anchor='middle' font-size='14' fill='#222' font-weight='bold'>CH₄ · 8개</text><rect x='339' y='158' width='72' height='22' rx='3' fill='#222' stroke='#222' stroke-width='1.2'/><text x='375' y='174' text-anchor='middle' font-size='12.5' fill='#fff' font-weight='bold'>옥텟</text><text x='525' y='146' text-anchor='middle' font-size='14' fill='#222' font-weight='bold'>SF₆ · 12개</text><rect x='489' y='158' width='72' height='22' rx='3' fill='#fff' stroke='#222' stroke-width='1.2'/><text x='525' y='174' text-anchor='middle' font-size='12.5' fill='#222' font-weight='bold'>확장 옥텟</text></svg>",
+    "cap": "선 하나 = 전자 2개 · 바깥 원자의 비공유 전자쌍은 생략"
+   },
+   "deep": "확장 옥텟은 **3주기 이상**의 원소에서만 나타난다. 같은 15족이라도 3주기 P는 PCl₃와 PCl₅를 모두 만들지만, 2주기 N은 NCl₃만 만들고 NCl₅는 없다.",
+   "next": "구조가 여럿 그려지면 형식 전하로 고른다."
+  },
+  {
+   "unit": "분자",
+   "tag": "형식 전하 · 공명",
+   "title": "형식 전하와 공명",
+   "trap": {
+    "q": "형식 전하는 공유 전자를 모두 전기음성도가 큰 원자에 주고 센다.",
+    "a": "그렇게 세는 것은 산화수다. 형식 전하는 공유 전자를 두 원자가 **똑같이 반씩** 나눈다고 보고 센다.",
+    "fix": "공유 전자를 반씩 나누어 센다."
+   },
+   "truths": [
+    "**형식 전하 = 원자가 전자 − 비공유 전자 − (결합 전자/2)**이다. NH₄⁺의 N은 5 − 0 − 8/2 = **+1**이다.",
+    "형식 전하를 모두 더하면 분자는 0, 이온은 그 **이온의 전하**가 된다. CO₂의 O는 6 − 4 − 4/2 = 0이다.",
+    "**공명 구조**는 한 분자를 여러 개의 루이스 구조로 나타낸 것이다. 실제 분자는 그 사이를 오가지 않고 **평균(혼성체)** 하나로 있다."
+   ],
+   "fig": {
+    "title": "O₃의 공명",
+    "svg": "<svg viewBox='0 0 600 184' width='600' height='184'><line x1='84.7' y1='62' x2='55.1' y2='86.6' stroke='#222' stroke-width='1.9'/><line x1='80.9' y1='57.4' x2='51.3' y2='82' stroke='#222' stroke-width='1.9'/><line x1='101.2' y1='59.7' x2='130.8' y2='84.3' stroke='#222' stroke-width='1.9'/><text x='92' y='57' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>O</text><text x='44' y='97' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>O</text><text x='140' y='97' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>O</text><circle cx='88.8' cy='37' r='1.7' fill='#222' stroke='none' stroke-width='0'/><circle cx='95.2' cy='37' r='1.7' fill='#222' stroke='none' stroke-width='0'/><circle cx='31' cy='100.1' r='1.7' fill='#222' stroke='none' stroke-width='0'/><circle cx='28.8' cy='94.1' r='1.7' fill='#222' stroke='none' stroke-width='0'/><circle cx='51' cy='105.7' r='1.7' fill='#222' stroke='none' stroke-width='0'/><circle cx='44.8' cy='107.3' r='1.7' fill='#222' stroke='none' stroke-width='0'/><circle cx='149.4' cy='79.9' r='1.7' fill='#222' stroke='none' stroke-width='0'/><circle cx='153.5' cy='84.8' r='1.7' fill='#222' stroke='none' stroke-width='0'/><circle cx='154.1' cy='98' r='1.7' fill='#222' stroke='none' stroke-width='0'/><circle cx='150.5' cy='103.2' r='1.7' fill='#222' stroke='none' stroke-width='0'/><circle cx='137.9' cy='107.2' r='1.7' fill='#222' stroke='none' stroke-width='0'/><circle cx='131.9' cy='105' r='1.7' fill='#222' stroke='none' stroke-width='0'/><text x='114' y='44' text-anchor='middle' font-size='13' fill='#222' font-weight='bold'>+1</text><text x='170' y='88' text-anchor='middle' font-size='13' fill='#222' font-weight='bold'>−1</text><line x1='208.4' y1='76' x2='235.6' y2='76' stroke='#222' stroke-width='1.8'/><polygon points='242,76 234,79.4 234,72.6' fill='#222' stroke='none' stroke-width='0'/><polygon points='202,76 210,72.6 210,79.4' fill='#222' stroke='none' stroke-width='0'/><line x1='342.8' y1='59.7' x2='313.2' y2='84.3' stroke='#222' stroke-width='1.9'/><line x1='363.1' y1='57.4' x2='392.7' y2='82' stroke='#222' stroke-width='1.9'/><line x1='359.3' y1='62' x2='388.9' y2='86.6' stroke='#222' stroke-width='1.9'/><text x='352' y='57' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>O</text><text x='304' y='97' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>O</text><text x='400' y='97' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>O</text><circle cx='348.8' cy='37' r='1.7' fill='#222' stroke='none' stroke-width='0'/><circle cx='355.2' cy='37' r='1.7' fill='#222' stroke='none' stroke-width='0'/><circle cx='290.5' cy='84.8' r='1.7' fill='#222' stroke='none' stroke-width='0'/><circle cx='294.6' cy='79.9' r='1.7' fill='#222' stroke='none' stroke-width='0'/><circle cx='293.5' cy='103.2' r='1.7' fill='#222' stroke='none' stroke-width='0'/><circle cx='289.9' cy='98' r='1.7' fill='#222' stroke='none' stroke-width='0'/><circle cx='312.1' cy='105' r='1.7' fill='#222' stroke='none' stroke-width='0'/><circle cx='306.1' cy='107.2' r='1.7' fill='#222' stroke='none' stroke-width='0'/><circle cx='415.2' cy='94.1' r='1.7' fill='#222' stroke='none' stroke-width='0'/><circle cx='413' cy='100.1' r='1.7' fill='#222' stroke='none' stroke-width='0'/><circle cx='399.2' cy='107.3' r='1.7' fill='#222' stroke='none' stroke-width='0'/><circle cx='393' cy='105.7' r='1.7' fill='#222' stroke='none' stroke-width='0'/><text x='374' y='44' text-anchor='middle' font-size='13' fill='#222' font-weight='bold'>+1</text><text x='274' y='88' text-anchor='middle' font-size='13' fill='#222' font-weight='bold'>−1</text><line x1='430' y1='14' x2='430' y2='150' stroke='#bbb' stroke-width='1' stroke-dasharray='4 3'/><line x1='508.8' y1='59.7' x2='479.2' y2='84.3' stroke='#222' stroke-width='1.9'/><line x1='504.9' y1='55.1' x2='475.4' y2='79.7' stroke='#222' stroke-width='1.6' stroke-dasharray='4 3'/><line x1='527.2' y1='59.7' x2='556.8' y2='84.3' stroke='#222' stroke-width='1.9'/><line x1='531.1' y1='55.1' x2='560.6' y2='79.7' stroke='#222' stroke-width='1.6' stroke-dasharray='4 3'/><text x='518' y='57' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>O</text><text x='470' y='97' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>O</text><text x='566' y='97' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>O</text><text x='92' y='146' text-anchor='middle' font-size='13' fill='#444'>구조 (가)</text><text x='352' y='146' text-anchor='middle' font-size='13' fill='#444'>구조 (나)</text><text x='518' y='146' text-anchor='middle' font-size='13' fill='#222' font-weight='bold'>실제 O₃ — 두 결합이 같다</text><text x='222' y='172' text-anchor='middle' font-size='13' fill='#222'>가운데 O: 6 − 2 − 6/2 = +1 · 홑결합 쪽 O: 6 − 6 − 2/2 = −1</text></svg>",
+    "cap": "↔는 평형이 아니라 «함께 그려야 하나가 된다» 는 표시다",
+    "cap2": "두 O−O 결합은 단일과 이중의 중간인 1.5중 결합이라 길이가 서로 같다."
+   },
+   "deep": "여러 구조를 그릴 수 있으면 **형식 전하가 0에 가깝고, 음의 형식 전하가 전기음성도가 큰 원자에** 놓인 구조가 실제에 더 많이 기여한다.",
+   "next": "전자를 끄는 힘이 다르면 결합에 극이 생긴다."
+  },
+  {
+   "unit": "분자",
+   "tag": "결합 극성 · 분자 극성",
+   "title": "결합의 극성과 분자의 극성",
+   "trap": {
+    "q": "결합이 모두 극성이면 분자도 반드시 극성이다.",
+    "a": "분자의 극성은 결합 쌍극자를 **벡터로 더한 값**이다. CO₂ · BF₃ · CCl₄는 결합이 모두 극성이지만 대칭이라 합이 **0**이다.",
+    "fix": "대칭이면 상쇄되어 무극성일 수 있다."
+   },
+   "truths": [
+    "결합의 극성은 질량이 아니라 **두 원자의 전기음성도 차이**로 정해진다. 차이가 클수록 극성이 크다.",
+    "분자의 극성은 **결합의 극성**과 **분자의 기하 구조** 두 가지에 함께 달려 있다.",
+    "CO₂는 결합은 극성이지만 **직선형**이라 분자 전체는 **무극성**이고, H₂O는 **굽은형**이라 **극성**이다."
+   ],
+   "fig": {
+    "title": "쌍극자를 더해 본다",
+    "svg": "<svg viewBox='0 0 600 184' width='600' height='184'><line x1='93' y1='77' x2='63' y2='77' stroke='#222' stroke-width='1.9'/><line x1='93' y1='71' x2='63' y2='71' stroke='#222' stroke-width='1.9'/><text x='51' y='79' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>O</text><line x1='117' y1='71' x2='147' y2='71' stroke='#222' stroke-width='1.9'/><line x1='117' y1='77' x2='147' y2='77' stroke='#222' stroke-width='1.9'/><text x='159' y='79' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>O</text><text x='105' y='79' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>C</text><text x='105' y='150' text-anchor='middle' font-size='14' fill='#222' font-weight='bold'>CO₂ · 무극성</text><text x='105' y='171' text-anchor='middle' font-size='12' fill='#555'>정반대 방향이라 상쇄</text><line x1='93' y1='52' x2='60.6' y2='52' stroke='#666' stroke-width='1.7'/><polygon points='55,52 62,49.1 62,54.9' fill='#666' stroke='none' stroke-width='0'/><line x1='87' y1='48' x2='87' y2='56' stroke='#666' stroke-width='1.7'/><line x1='117' y1='52' x2='149.4' y2='52' stroke='#666' stroke-width='1.7'/><polygon points='155,52 148,54.9 148,49.1' fill='#666' stroke='none' stroke-width='0'/><line x1='123' y1='56' x2='123' y2='48' stroke='#666' stroke-width='1.7'/><line x1='305' y1='68' x2='305' y2='42' stroke='#222' stroke-width='1.9'/><text x='305' y='35' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>F</text><line x1='294.6' y1='86' x2='272.4' y2='99' stroke='#222' stroke-width='1.9'/><text x='262' y='110' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>F</text><line x1='315.4' y1='86' x2='337.6' y2='99' stroke='#222' stroke-width='1.9'/><text x='348' y='110' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>F</text><text x='305' y='85' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>B</text><text x='305' y='150' text-anchor='middle' font-size='14' fill='#222' font-weight='bold'>BF₃ · 무극성</text><text x='305' y='171' text-anchor='middle' font-size='12' fill='#555'>120°로 셋이 상쇄</text><line x1='319' y1='66' x2='319' y2='37.6' stroke='#666' stroke-width='1.7'/><polygon points='319,32 321.9,39 316.1,39' fill='#666' stroke='none' stroke-width='0'/><line x1='323' y1='60' x2='315' y2='60' stroke='#666' stroke-width='1.7'/><line x1='288' y1='107' x2='263.8' y2='121.2' stroke='#666' stroke-width='1.7'/><polygon points='259,124 263.6,117.9 266.5,123' fill='#666' stroke='none' stroke-width='0'/><line x1='280.8' y1='106.6' x2='284.8' y2='113.5' stroke='#666' stroke-width='1.7'/><line x1='322' y1='107' x2='346.2' y2='121.2' stroke='#666' stroke-width='1.7'/><polygon points='351,124 343.5,123 346.4,117.9' fill='#666' stroke='none' stroke-width='0'/><line x1='325.2' y1='113.5' x2='329.2' y2='106.6' stroke='#666' stroke-width='1.7'/><line x1='490.5' y1='57.3' x2='466.8' y2='75.7' stroke='#222' stroke-width='1.9'/><text x='457.3' y='88.1' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>H</text><line x1='509.5' y1='57.3' x2='533.2' y2='75.7' stroke='#222' stroke-width='1.9'/><text x='542.7' y='88.1' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>H</text><text x='500' y='55' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>O</text><text x='500' y='150' text-anchor='middle' font-size='14' fill='#222' font-weight='bold'>H₂O · 극성</text><text x='500' y='171' text-anchor='middle' font-size='12' fill='#555'>굽은형이라 합이 남는다</text><line x1='500' y1='112' x2='500' y2='78.8' stroke='#222' stroke-width='3'/><polygon points='500,70 504.6,81 495.4,81' fill='#222' stroke='none' stroke-width='0'/><text x='508' y='124' text-anchor='middle' font-size='13' fill='#222' font-weight='bold'>합</text></svg>",
+    "cap": "회색 화살표 = 결합 쌍극자(전기음성도가 큰 쪽으로) · 굵은 화살표 = 합"
+   },
+   "deep": "CCl₄는 무극성이지만 Cl 하나를 H로 바꾼 CHCl₃는 극성이다. 정사면체라는 모양은 같아도 **네 자리가 같지 않으면** 쌍극자가 상쇄되지 않는다.",
+   "next": "그 모양을 정하는 것은 전자쌍의 반발이다."
+  },
+  {
+   "unit": "분자",
+   "tag": "VSEPR",
+   "title": "전자쌍 반발과 분자의 모양",
+   "trap": {
+    "q": "비공유 전자쌍은 결합 전자쌍보다 반발이 작아 결합각을 늘린다.",
+    "a": "비공유 전자쌍은 한 원자핵에만 붙들려 **더 넓게 퍼지므로** 반발이 크다. 옆의 결합을 밀어 결합각을 **줄인다**.",
+    "fix": "반발이 더 커서 결합각을 줄인다."
+   },
+   "truths": [
+    "VSEPR 이론은 중심 원자 둘레의 **전자쌍이 반발이 최소**가 되도록 서로 멀리 놓인다는 것이다.",
+    "전자 영역(입체수)이 **2 직선형 · 3 평면 삼각형 · 4 정사면체 · 5 삼각쌍뿔 · 6 정팔면체**로 배치된다.",
+    "전자 영역이 모두 4라도 비공유 전자쌍 때문에 **CH₄는 정사면체, NH₃는 삼각뿔, H₂O는 굽은형**이 된다."
+   ],
+   "fig": {
+    "title": "전자 영역 4의 세 분자",
+    "svg": "<svg viewBox='0 0 600 190' width='600' height='190'><line x1='100' y1='63' x2='100' y2='34' stroke='#222' stroke-width='1.9'/><text x='100' y='29' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>H</text><line x1='90.1' y1='78.7' x2='63' y2='91.7' stroke='#222' stroke-width='1.9'/><text x='54' y='101' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>H</text><polygon points='104,84.2 110.6,112.1 118.1,109.2' fill='#222' stroke='none' stroke-width='0'/><text x='118' y='125' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>H</text><line x1='115.9' y1='79.5' x2='116.4' y2='77.9' stroke='#222' stroke-width='1.5'/><line x1='121.2' y1='81.9' x2='122.1' y2='78.8' stroke='#222' stroke-width='1.5'/><line x1='126.6' y1='84.3' x2='127.9' y2='79.6' stroke='#222' stroke-width='1.5'/><line x1='131.9' y1='86.6' x2='133.7' y2='80.5' stroke='#222' stroke-width='1.5'/><line x1='137.3' y1='89' x2='139.5' y2='81.4' stroke='#222' stroke-width='1.5'/><text x='148' y='93' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>H</text><circle cx='100' cy='74' r='10.5' fill='#fff' stroke='none' stroke-width='0'/><text x='100' y='79' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>C</text><ellipse cx='300' cy='43.3' rx='18.7' ry='11' transform='rotate(-90 300 43.3)' fill='#d9d9d9' stroke='#666' stroke-width='1'/><circle cx='296.8' cy='39.3' r='1.6' fill='#222' stroke='none' stroke-width='0'/><circle cx='303.2' cy='39.3' r='1.6' fill='#222' stroke='none' stroke-width='0'/><line x1='290.4' y1='67.4' x2='262.7' y2='83.1' stroke='#222' stroke-width='1.9'/><text x='254' y='93' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>H</text><polygon points='303.1,72.6 307.4,101.5 315,99.3' fill='#222' stroke='none' stroke-width='0'/><text x='314' y='115' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>H</text><line x1='315.7' y1='68.7' x2='316.2' y2='67.2' stroke='#222' stroke-width='1.5'/><line x1='321.1' y1='71.6' x2='322.2' y2='68.6' stroke='#222' stroke-width='1.5'/><line x1='326.5' y1='74.5' x2='328.1' y2='70' stroke='#222' stroke-width='1.5'/><line x1='331.8' y1='77.4' x2='334.1' y2='71.4' stroke='#222' stroke-width='1.5'/><line x1='337.2' y1='80.2' x2='340' y2='72.7' stroke='#222' stroke-width='1.5'/><text x='348' y='85' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>H</text><circle cx='300' cy='62' r='10.5' fill='#fff' stroke='none' stroke-width='0'/><text x='300' y='67' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>N</text><ellipse cx='510.7' cy='46.7' rx='18.7' ry='11' transform='rotate(-55 510.7 46.7)' fill='#d9d9d9' stroke='#666' stroke-width='1'/><circle cx='510.4' cy='41.6' r='1.6' fill='#222' stroke='none' stroke-width='0'/><circle cx='515.6' cy='45.2' r='1.6' fill='#222' stroke='none' stroke-width='0'/><ellipse cx='489.3' cy='46.7' rx='18.7' ry='11' transform='rotate(-125 489.3 46.7)' fill='#d9d9d9' stroke='#666' stroke-width='1'/><circle cx='484.4' cy='45.2' r='1.6' fill='#222' stroke='none' stroke-width='0'/><circle cx='489.6' cy='41.6' r='1.6' fill='#222' stroke='none' stroke-width='0'/><line x1='491.3' y1='68.7' x2='464.9' y2='88.9' stroke='#222' stroke-width='1.9'/><text x='457' y='100' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>H</text><line x1='508.7' y1='68.7' x2='535.1' y2='88.9' stroke='#222' stroke-width='1.9'/><text x='543' y='100' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>H</text><circle cx='500' cy='62' r='10.5' fill='#fff' stroke='none' stroke-width='0'/><text x='500' y='67' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>O</text><text x='100' y='150' text-anchor='middle' font-size='14' fill='#222' font-weight='bold'>CH₄ · 정사면체</text><text x='100' y='173' text-anchor='middle' font-size='12.5' fill='#444'>비공유 0 · 결합각 109.5°</text><text x='300' y='150' text-anchor='middle' font-size='14' fill='#222' font-weight='bold'>NH₃ · 삼각뿔</text><text x='300' y='173' text-anchor='middle' font-size='12.5' fill='#444'>비공유 1 · 결합각 약 107°</text><text x='500' y='150' text-anchor='middle' font-size='14' fill='#222' font-weight='bold'>H₂O · 굽은형</text><text x='500' y='173' text-anchor='middle' font-size='12.5' fill='#444'>비공유 2 · 결합각 104.5°</text><line x1='168' y1='78' x2='212.4' y2='78' stroke='#888' stroke-width='1.2'/><polygon points='218,78 211,80.9 211,75.1' fill='#888' stroke='none' stroke-width='0'/><line x1='368' y1='78' x2='412.4' y2='78' stroke='#888' stroke-width='1.2'/><polygon points='418,78 411,80.9 411,75.1' fill='#888' stroke='none' stroke-width='0'/><text x='193' y='68' text-anchor='middle' font-size='11' fill='#666'>각 감소</text><text x='393' y='68' text-anchor='middle' font-size='11' fill='#666'>각 감소</text></svg>",
+    "cap": "회색 방울 = 비공유 전자쌍 · 쐐기는 앞쪽, 빗금은 뒤쪽"
+   },
+   "deep": "입체수를 셀 때 다중 결합은 **한 영역**으로 센다. 그래서 이중 결합이 둘인 CO₂의 C는 입체수가 4가 아니라 2이고, 분자는 직선형이다.",
+   "next": "배치가 정해지면 혼성 오비탈로 결합을 설명한다."
+  },
+  {
+   "unit": "분자",
+   "tag": "혼성 오비탈 · σ와 π",
+   "title": "혼성 오비탈과 시그마 · 파이 결합",
+   "trap": {
+    "q": "삼중 결합은 시그마 결합 3개로 이루어진다.",
+    "a": "두 원자 사이에 정면으로 겹치는 자리는 **하나뿐**이다. 나머지 두 결합은 p 오비탈이 옆으로 겹친 **파이 결합**이다.",
+    "fix": "시그마 1개와 파이 2개로 이루어진다."
+   },
+   "truths": [
+    "혼성 오비탈 **sp는 직선(180°), sp²는 평면 삼각(120°), sp³는 정사면체(109.5°)** 배치에 대응한다.",
+    "시그마 결합은 오비탈이 **머리를 맞대어**, 파이 결합은 나란한 p 오비탈이 **옆으로** 겹쳐 생긴다.",
+    "**단일 = σ 1, 이중 = σ 1 + π 1, 삼중 = σ 1 + π 2**다. 아세틸렌의 C≡C는 σ 1개와 π 2개다."
+   ],
+   "fig": {
+    "title": "정면 겹침과 옆 겹침",
+    "svg": "<svg viewBox='0 0 600 190' width='600' height='190'><line x1='24' y1='84' x2='276' y2='84' stroke='#999' stroke-width='1' stroke-dasharray='5 3'/><line x1='324' y1='84' x2='576' y2='84' stroke='#999' stroke-width='1' stroke-dasharray='5 3'/><ellipse cx='118' cy='84' rx='42' ry='15' fill='#d6d6d6' stroke='#555' stroke-width='1.2'/><ellipse cx='182' cy='84' rx='42' ry='15' fill='#d6d6d6' stroke='#555' stroke-width='1.2'/><path d='M140 84 a10 12 0 0 1 20 0 a10 12 0 0 1 -20 0' fill='#8a8a8a' stroke='none' stroke-width='0'/><circle cx='82' cy='84' r='4' fill='#222' stroke='#222' stroke-width='1.4'/><circle cx='218' cy='84' r='4' fill='#222' stroke='#222' stroke-width='1.4'/><text x='150' y='24' text-anchor='middle' font-size='14.5' fill='#222' font-weight='bold'>시그마(σ) 결합</text><text x='150' y='142' text-anchor='middle' font-size='12.5' fill='#444'>결합축 위에서 정면으로 겹친다</text><text x='450' y='24' text-anchor='middle' font-size='14.5' fill='#222' font-weight='bold'>파이(π) 결합</text><text x='450' y='164' text-anchor='middle' font-size='12.5' fill='#444'>축의 위아래에서 옆으로 겹친다</text><ellipse cx='450' cy='58' rx='50' ry='9' fill='#8a8a8a' stroke='none' stroke-width='0'/><ellipse cx='450' cy='110' rx='50' ry='9' fill='#8a8a8a' stroke='none' stroke-width='0'/><ellipse cx='412' cy='61' rx='12' ry='21' fill='#d6d6d6' stroke='#555' stroke-width='1.2'/><ellipse cx='412' cy='107' rx='12' ry='21' fill='#d6d6d6' stroke='#555' stroke-width='1.2'/><circle cx='412' cy='84' r='4' fill='#222' stroke='#222' stroke-width='1.4'/><ellipse cx='488' cy='61' rx='12' ry='21' fill='#d6d6d6' stroke='#555' stroke-width='1.2'/><ellipse cx='488' cy='107' rx='12' ry='21' fill='#d6d6d6' stroke='#555' stroke-width='1.2'/><circle cx='488' cy='84' r='4' fill='#222' stroke='#222' stroke-width='1.4'/><line x1='300' y1='14' x2='300' y2='176' stroke='#bbb' stroke-width='1'/><text x='150' y='164' text-anchor='middle' font-size='12.5' fill='#444'>겹침이 커서 강하다</text><text x='450' y='183' text-anchor='middle' font-size='12.5' fill='#444'>겹침이 작아 σ보다 약하다</text></svg>",
+    "cap": "검은 점 = 원자핵 · 점선 = 결합축 · 짙은 곳 = 겹친 자리"
+   },
+   "deep": "이중 결합은 축을 따라 돌릴 수 없다. 돌리는 순간 나란하던 p 오비탈이 어긋나 **π 결합이 끊어지기** 때문이다. C=C에 cis · trans가 생기는 까닭이다.",
+   "next": "오비탈을 분자 전체로 넓히면 분자 오비탈이다."
+  },
+  {
+   "unit": "분자",
+   "tag": "분자 오비탈 · 결합 차수",
+   "title": "분자 오비탈과 결합 차수",
+   "trap": {
+    "q": "결합 차수 = (결합성 전자 수 + 반결합성 전자 수)/2이다.",
+    "a": "반결합성 전자는 결합을 **깎아 먹는다**. 더하는 것이 아니라 **빼야** 한다. 더하면 있지도 않은 He₂가 이중 결합이 된다.",
+    "fix": "(결합성 전자 수 − 반결합성 전자 수)/2이다."
+   },
+   "truths": [
+    "원자 오비탈 둘이 합쳐지면 에너지가 낮은 **결합성 오비탈**과 높은 **반결합성 오비탈**이 하나씩 생긴다.",
+    "**결합 차수 = (결합성 전자 수 − 반결합성 전자 수)/2**이다. 0이면 그 분자는 안정하게 존재하지 못한다.",
+    "**홀전자가 있는 분자는 상자기성**을 띠어 자기장에 끌린다. 액체 산소가 자석에 붙는 것이 그 예다."
+   ],
+   "fig": {
+    "title": "H₂는 있고 He₂는 없다",
+    "svg": "<svg viewBox='0 0 600 200' width='600' height='200'><line x1='56' y1='92' x2='96' y2='92' stroke='#222' stroke-width='2.4'/><line x1='224' y1='92' x2='264' y2='92' stroke='#222' stroke-width='2.4'/><line x1='136' y1='40' x2='184' y2='40' stroke='#222' stroke-width='2.4'/><line x1='136' y1='134' x2='184' y2='134' stroke='#222' stroke-width='2.4'/><line x1='96' y1='92' x2='136' y2='40' stroke='#999' stroke-width='1' stroke-dasharray='4 3'/><line x1='96' y1='92' x2='136' y2='134' stroke='#999' stroke-width='1' stroke-dasharray='4 3'/><line x1='224' y1='92' x2='184' y2='40' stroke='#999' stroke-width='1' stroke-dasharray='4 3'/><line x1='224' y1='92' x2='184' y2='134' stroke='#999' stroke-width='1' stroke-dasharray='4 3'/><text x='76' y='114' text-anchor='middle' font-size='12.5' fill='#222'>1s</text><text x='244' y='114' text-anchor='middle' font-size='12.5' fill='#222'>1s</text><text x='194' y='36' text-anchor='start' font-size='13' fill='#222'>σ*<tspan dy='3.4' font-size='9.6'>1s</tspan></text><text x='194' y='146' text-anchor='start' font-size='13' fill='#222'>σ<tspan dy='3.4' font-size='9.6'>1s</tspan></text><line x1='76' y1='89' x2='76' y2='73.8' stroke='#222' stroke-width='1.6'/><polygon points='76,69 78.5,75 73.5,75' fill='#222' stroke='none' stroke-width='0'/><line x1='244' y1='89' x2='244' y2='73.8' stroke='#222' stroke-width='1.6'/><polygon points='244,69 246.5,75 241.5,75' fill='#222' stroke='none' stroke-width='0'/><line x1='154' y1='131' x2='154' y2='115.8' stroke='#222' stroke-width='1.6'/><polygon points='154,111 156.5,117 151.5,117' fill='#222' stroke='none' stroke-width='0'/><line x1='166' y1='111' x2='166' y2='126.2' stroke='#222' stroke-width='1.6'/><polygon points='166,131 163.5,125 168.5,125' fill='#222' stroke='none' stroke-width='0'/><text x='160' y='174' text-anchor='middle' font-size='14' fill='#222' font-weight='bold'>H₂ : (2 − 0)/2 = 1</text><text x='160' y='194' text-anchor='middle' font-size='12.5' fill='#444'>안정한 분자</text><line x1='336' y1='92' x2='376' y2='92' stroke='#222' stroke-width='2.4'/><line x1='504' y1='92' x2='544' y2='92' stroke='#222' stroke-width='2.4'/><line x1='416' y1='40' x2='464' y2='40' stroke='#222' stroke-width='2.4'/><line x1='416' y1='134' x2='464' y2='134' stroke='#222' stroke-width='2.4'/><line x1='376' y1='92' x2='416' y2='40' stroke='#999' stroke-width='1' stroke-dasharray='4 3'/><line x1='376' y1='92' x2='416' y2='134' stroke='#999' stroke-width='1' stroke-dasharray='4 3'/><line x1='504' y1='92' x2='464' y2='40' stroke='#999' stroke-width='1' stroke-dasharray='4 3'/><line x1='504' y1='92' x2='464' y2='134' stroke='#999' stroke-width='1' stroke-dasharray='4 3'/><text x='356' y='114' text-anchor='middle' font-size='12.5' fill='#222'>1s</text><text x='524' y='114' text-anchor='middle' font-size='12.5' fill='#222'>1s</text><text x='474' y='36' text-anchor='start' font-size='13' fill='#222'>σ*<tspan dy='3.4' font-size='9.6'>1s</tspan></text><text x='474' y='146' text-anchor='start' font-size='13' fill='#222'>σ<tspan dy='3.4' font-size='9.6'>1s</tspan></text><line x1='350' y1='89' x2='350' y2='73.8' stroke='#222' stroke-width='1.6'/><polygon points='350,69 352.5,75 347.5,75' fill='#222' stroke='none' stroke-width='0'/><line x1='362' y1='69' x2='362' y2='84.2' stroke='#222' stroke-width='1.6'/><polygon points='362,89 359.5,83 364.5,83' fill='#222' stroke='none' stroke-width='0'/><line x1='518' y1='89' x2='518' y2='73.8' stroke='#222' stroke-width='1.6'/><polygon points='518,69 520.5,75 515.5,75' fill='#222' stroke='none' stroke-width='0'/><line x1='530' y1='69' x2='530' y2='84.2' stroke='#222' stroke-width='1.6'/><polygon points='530,89 527.5,83 532.5,83' fill='#222' stroke='none' stroke-width='0'/><line x1='434' y1='131' x2='434' y2='115.8' stroke='#222' stroke-width='1.6'/><polygon points='434,111 436.5,117 431.5,117' fill='#222' stroke='none' stroke-width='0'/><line x1='446' y1='111' x2='446' y2='126.2' stroke='#222' stroke-width='1.6'/><polygon points='446,131 443.5,125 448.5,125' fill='#222' stroke='none' stroke-width='0'/><line x1='434' y1='37' x2='434' y2='21.8' stroke='#222' stroke-width='1.6'/><polygon points='434,17 436.5,23 431.5,23' fill='#222' stroke='none' stroke-width='0'/><line x1='446' y1='17' x2='446' y2='32.2' stroke='#222' stroke-width='1.6'/><polygon points='446,37 443.5,31 448.5,31' fill='#222' stroke='none' stroke-width='0'/><text x='440' y='174' text-anchor='middle' font-size='14' fill='#222' font-weight='bold'>He₂ : (2 − 2)/2 = 0</text><text x='440' y='194' text-anchor='middle' font-size='12.5' fill='#444'>존재하지 못한다</text><line x1='300' y1='14' x2='300' y2='190' stroke='#bbb' stroke-width='1'/><line x1='22' y1='150' x2='22' y2='31.6' stroke='#777' stroke-width='1.3'/><polygon points='22,26 24.9,33 19.1,33' fill='#777' stroke='none' stroke-width='0'/><text x='26' y='16' text-anchor='middle' font-size='12' fill='#555'>에너지</text></svg>",
+    "cap": "별표(*) = 반결합성 오비탈 · 화살표 = 전자"
+   },
+   "deep": "O₂는 결합성 8개, 반결합성 4개(2p 기준 6개와 2개)로 결합 차수가 **2**이고, 반결합성 π*에 **홀전자가 2개** 있다. 루이스 구조로는 보이지 않던 상자기성이 여기서 드러난다.",
+   "next": "3회차, 분자들이 모여 기체 · 액체 · 고체를 이룬다."
+  }
+ ]
+}
