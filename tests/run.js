@@ -58,10 +58,13 @@ async function controlNetwork(context) {
 
 const results = [];
 let BROWSER, BASE;
+const SHARD = /^\d+\/\d+$/.test(process.env.SHARD || '') ? process.env.SHARD.split('/').map(Number) : null;
+let seen = 0;
 
 async function test(name, fn, opts) {
   opts = opts || {};
   if (process.env.ONLY && name.indexOf(process.env.ONLY) < 0) return;   // ONLY=survey 처럼 이름 조각으로 골라 돌린다
+  if (SHARD && (seen++ % SHARD[1]) !== SHARD[0] - 1) return;            // SHARD=1/3 · 2/3 · 3/3 을 동시에 돌리면 전체와 같다
   const ctx = await BROWSER.newContext({
     viewport: opts.viewport || { width: 390, height: 844 },
     permissions: opts.clipboard ? ['clipboard-read', 'clipboard-write'] : [],

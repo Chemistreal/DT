@@ -18,6 +18,8 @@ node run.js
 NODE_PATH=/opt/node22/lib/node_modules CHROMIUM_PATH=/opt/pw-browsers/chromium-1194/chrome-linux/chrome node tests/run.js
 ```
 
+나눠 돌리기: `SHARD=1/3` · `2/3` · `3/3` 을 동시에 돌리면 전체와 같다. 하나만 볼 때는 `ONLY=이름조각`.
+
 ## 검사 항목
 
 | # | 테스트 | 확인 내용 |
