@@ -2090,6 +2090,43 @@ print(json.dumps(r))
     await assertNoOverflow(page, 'report-folds');
   });
 
+  /* dt-data-4 — 「다시 볼 개념」 은 개념 이름으로만 이었다. 뒤 회차에 글자 그대로 다시 나온 문장을 또 틀렸으면 «N회와 M회에
+     같은 문장을 틀렸습니다» 로 문장까지 잇는다. 틀릴 문장·맞힐 문장을 정해 놓고 잰다. 학생 본인용 · 구간 보고서에도 선다. */
+  await test('report · 같은 문장을 또 틀린 곳 — 회차를 건너 문장을 잇고, 뒤에 맞힌 문장은 뺀다', async page => {
+    const CE = require(path.join(ROOT, 'chemengine.js'));
+    const RF = n => JSON.parse(fs.readFileSync(path.join(ROOT, 'appdata', 'round_ch2_' + String(n).padStart(2, '0') + '.json'), 'utf8')).jeongsi.items;
+    const flip = a => a === 'O' ? 'X' : 'O', at = {}, its = [1, 2, 3, 4, 5, 6].map(RF);
+    its.forEach((L, r) => L.forEach((x, i) => { const k = CE.norm(x.s); (at[k] = at[k] || []).push([r + 1, i, x]); }));
+    const X2 = Object.keys(at).filter(k => at[k].length === 2 && at[k][0][2].a === 'X' && at[k][0][2].f), X3 = Object.keys(at).filter(k => at[k].length === 3);
+    assert(X2.length >= 2 && X3.length >= 1, '되풀이되는 문장이 모자란다: ' + X2.length + ' · ' + X3.length);
+    const S1 = X2[0], ONCE = X2[1], REC = X3[0];      // 두 번 다 틀림 · 한 번만 틀림 · 두 번 틀리고 세 번째에 맞힘
+    const rows = its.map((L, r) => { const w = [], units = {};
+      L.forEach((x, i) => { const k = CE.norm(x.s), n = at[k].findIndex(p => p[0] === r + 1); if (k === S1 || (k === ONCE && n === 0) || (k === REC && n < 2)) w.push(i); });
+      L.forEach((x, i) => { const u = units[x.u] || (units[x.u] = { u: x.u, t: 0, w: 0 }); u.t++; if (w.indexOf(i) >= 0) u.w++; });
+      const score = Math.round(1000 * (L.length - w.length) / L.length) / 10;
+      return { studentKey: '가상중-가나중', name: '가나중', school: '가상중', year: '2', course: 'ch2', round: r + 1, attempt: '첫 응시', score, pass: score >= 80,
+        date: new Date(Date.UTC(2026, 8, (r + 1) * 4, 1)).toISOString(), answers: L.map((x, i) => w.indexOf(i) >= 0 ? flip(x.a) : x.a).join(''),
+        wrongMis: w.map(i => L[i].mis), wrongAxes: {}, units: Object.keys(units).map(k => units[k]), axes: [], isTest: false }; });
+    await page.route('**/macros/s/**', route => { const cum = CE.cumulative(rows, '');
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, student: 'x', rows, excluded: [], cumulative: cum[Object.keys(cum)[0]], rank: null, ranks: [], cohort: null, challenges: [] }) }); });
+    const both = at[S1].map(p => p[0]), want = both[0] + '회와 ' + both[1] + '회에 같은 문장을 틀렸';
+    for (const q of ['', '&v=me']) {
+      await page.goto(BASE + 'report.html?student=x' + q); await page.waitForSelector('#again-slot .rxqi', { timeout: 30000 });
+      const r = await page.evaluate(() => ({ rows: [].slice.call(document.querySelectorAll('#again-slot .rxqi')).map(e => e.textContent), t: document.getElementById('again-slot').textContent }));
+      assert(r.rows.length === 1 && r.rows[0].indexOf(want) === 0 && r.rows[0].indexOf(at[S1][0][2].s) > 0, (q || '학부모용') + ': 두 번 틀린 문장 하나만 서야 한다: ' + JSON.stringify(r.rows).slice(0, 300));
+      assert(r.rows[0].indexOf('바르게 고치면 ' + at[S1][0][2].f) > 0, (q || '학부모용') + ': 옳은 문장이 없다: ' + r.rows[0]);
+      assert(/뒤 회차에서 맞힌 문장도 1개 있/.test(r.t) && !/%/.test(r.t), (q || '학부모용') + ': 뒤에 맞힌 문장을 갈라 세지 않았거나 비율을 적었다: ' + r.t.slice(-80));
+      assert(q ? /틀렸어요/.test(r.t) && !/아이가/.test(r.t) : /틀렸습니다/.test(r.t), (q || '학부모용') + ': 말투가 그 화면의 것이 아니다');
+      await assertNoOverflow(page, 'report-again' + (q ? '-me' : ''));
+    }
+    /* 답 길이가 문항 수와 다르면 그 회차는 통째로 건너뛴다 · 비운 문항은 틀림이 아니다 */
+    const pure = await page.evaluate(() => { const it = [{ s: '가 나', a: 'O' }, { s: '다', a: 'X', f: '라' }], g = (a, b) => samePairs([{ round: 2, items: it, ans: b }, { round: 1, items: it, ans: a }]).still.map(x => x.s + x.rounds.join(''));
+      return [g('XX', 'XX'), g('XXX', 'XX'), g('--', 'XX'), g('XO', 'OO')]; });
+    assert(JSON.stringify(pure) === JSON.stringify([['가 나12'], [], [], ['다12']]), '문장 짝 셈이 다르다: ' + JSON.stringify(pure));
+    await page.goto(BASE + 'report.html?student=x&c=ch2&seg=1-6'); await page.waitForSelector('#seg-same', { timeout: 30000 });
+    assert((await page.$eval('#seg-same', e => e.textContent)).indexOf(want) > 0, '구간 보고서에 문장 짝이 없다');
+  });
+
   /* 2026-12-10 점검 dt-report-12 — 회차 카드가 div+onclick 이라 키보드·읽기 도구로 안 열렸고, 금빛 바탕 위 금색 작은 글씨가
      4.44:1 로 본문 기준(4.5)에 조금 모자랐고, 이름표 없는 그림이 있었다. 화면에 그린 것을 그대로 잰다(데모 학생). */
   await test('report · 접근성 — 회차 카드는 단추로 열린다 · 작은 안내 글씨 대비 4.5 · 그림마다 이름표', async page => {
@@ -2411,6 +2448,43 @@ print(json.dumps(r))
     await page.evaluate(() => { adminRound = { course: 'ch1', round: 1 }; toggleExclude('x', false); });
     await page.waitForTimeout(600);
     assert(posted === 0, '막아 뒀는데 저장이 나갔다 (' + posted + '건)');
+  }, { adminGate: true });
+
+  /* dt-data-4 — 누적 시험은 앞 회차 문장을 글자 그대로 다시 낸다. 반마다 «두 번 틀린 문장» 을 사람 수로 센다.
+     같은 문장이 두 회차에 나오는 자리를 회차 파일에서 직접 찾아, 누가 몇 회에 틀렸는지 정해 놓고 잰다. */
+  await test('admin · 두 번 틀린 문장 상위 10 — 문장별 사람 수 · 고른 반만 · 비율을 말하지 않는다', async page => {
+    const RF = n => JSON.parse(fs.readFileSync(path.join(ROOT, 'appdata', 'round_ch1_' + String(n).padStart(2, '0') + '.json'), 'utf8')).jeongsi.items;
+    const flip = a => a === 'O' ? 'X' : 'O', norm = t => t.replace(/\s+/g, ''), its = [1, 2, 3, 4].map(RF), at = {};
+    its.forEach((L, r) => L.forEach((x, i) => { (at[norm(x.s)] = at[norm(x.s)] || []).push([r + 1, i]); }));
+    const rep = Object.keys(at).filter(k => at[k].length >= 2);
+    assert(rep.length >= 3, '1~4회에 되풀이되는 문장이 셋이 안 된다: ' + rep.length);
+    /* 문장 A: 갑·을·병이 두 번 틀림 · 문장 B: 갑만 두 번 · 문장 C: 을이 한 번만(안 나와야 한다) */
+    const [A, B, C] = rep, wrongs = { 가상갑: [A, B], 가상을: [A], 가상병: [A] }, once = { 가상을: C };
+    const rows = [];
+    ['가상갑', '가상을', '가상병', '가나중'].forEach(nm => its.forEach((L, r) => {
+      const w = L.map((x, i) => i).filter(i => { const k = norm(L[i].s), n = at[k].findIndex(p => p[0] === r + 1);
+        return ((wrongs[nm] || []).indexOf(k) >= 0 && n < 2) || (once[nm] === k && n === 0); });
+      rows.push({ studentKey: '가상고-' + nm, name: nm, school: '가상고', course: 'ch1', round: r + 1, attempt: '첫 응시', score: 95, pass: true,
+        date: '2026-09-0' + (r + 1) + 'T01:00:00Z', answers: L.map((x, i) => w.indexOf(i) >= 0 ? flip(x.a) : x.a).join(''), isTest: false });
+      if (r === 0) rows.push(Object.assign({}, rows[rows.length - 1], { attempt: '재시', answers: 'X'.repeat(30) }));   // 재시는 안 센다
+    }));
+    await page.route('**/macros/s/**', route => route.fulfill({ status: 200, contentType: 'application/json',
+      body: JSON.stringify({ ok: true, rows, excluded: [], classes: [{ label: '가상반', course: 'ch1', students: ['가상을', '가나중'] }] }) }));
+    await page.goto(BASE + 'admin.html'); await page.waitForFunction(() => adminRows !== null, null, { timeout: 10000 });
+    await page.evaluate(() => adminPickRound('round_ch1_04.json'));
+    await page.waitForSelector('#twiceSlot .qitem', { timeout: 10000 });
+    const read = () => page.evaluate(() => [].slice.call(document.querySelectorAll('#twiceSlot .qitem')).map(e => e.textContent));
+    const all = await read(), txt = await page.$eval('#twiceSlot', e => e.textContent);
+    assert(all.length === 2, '두 번 틀린 문장은 둘인데 ' + all.length + '개다: ' + all.join(' | ').slice(0, 200));
+    assert(/^4명 중 3명/.test(all[0]) && norm(all[0]).indexOf(A) >= 0 && /가상갑\(\d·\d회\), 가상을/.test(all[0]), '많은 순이 아니거나 이름·회차가 없다: ' + all[0]);
+    assert(/^4명 중 1명/.test(all[1]) && norm(all[1]).indexOf(B) >= 0, '둘째 문장이 다르다: ' + all[1]);
+    assert(!/%/.test(txt), '비율(%)을 적었다 — 또 틀린 데에는 문항 난도가 섞여 있다: ' + txt.slice(0, 120));
+    await page.evaluate(() => { adminClass = '가상반'; render(); }); await page.waitForTimeout(400);
+    const cls = await read();
+    assert(cls.length === 1 && /^2명 중 1명/.test(cls[0]) && !/가상갑/.test(cls[0]), '고른 반만 세지 않는다: ' + cls.join(' | ').slice(0, 200));
+    await page.evaluate(() => adminPickRound('round_ch1_01.json')); await page.waitForTimeout(400);
+    assert((await page.$eval('#twiceSlot', e => e.innerHTML)) === '', '첫 회차에는 견줄 앞 회차가 없는데 칸이 섰다');
+    await assertNoOverflow(page, 'admin-twice');
   }, { adminGate: true });
 
   await test('home · 타일 링크 무결성', async page => {

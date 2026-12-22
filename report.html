@@ -3501,6 +3501,47 @@ async function fillChronicDenom(){
     A.chronicMis.forEach(function(m){ if(m.mis===mis) mm=m; });
     if(mm) els[k].textContent=chronicFreqText(mm); }
 }
+/* ══ 같은 문장을 또 틀린 곳 (dt-data-4 · 2026-12-22) ═══════════════════════════════════════
+   「반복해서 막히는 곳」 은 개념 이름으로만 잇는다. 누적 시험은 앞 회차 문장을 글자 그대로 다시 내므로, 첫 응시
+   답(answers)과 회차 파일의 문항 차례를 맞대면 «3회와 9회에 같은 문장을 틀렸습니다» 까지 말할 수 있다.
+   samePairs 는 순수 함수다 — rounds: [{round, items, ans}] (첫 응시만). 답 길이와 문항 수가 다른 회차는 통째로
+   건너뛴다(엉뚱한 문항에 정오를 붙이지 않는다). 비운 문항은 «틀렸다» 로 세지 않는다. 뒤 회차에서 맞힌 문장은
+   recovered 로 갈라 세기만 한다 — 이미 고친 것을 다시 보라고 하지 않는다. */
+function samePairs(rounds){
+  var M={}, L=(rounds||[]).slice().sort(function(a,b){ return Number(a.round)-Number(b.round); });
+  L.forEach(function(R){ var it=R.items||[], an=String(R.ans||''); if(!it.length||an.length!==it.length) return;
+    it.forEach(function(x,k){ var g=an.charAt(k); if((g!=='O'&&g!=='X')||!x||!x.s||(x.a!=='O'&&x.a!=='X')) return;
+      var key=ChemEngine.norm(x.s)+'|'+x.a, m=M[key]||(M[key]={wrong:[],last:null}); m.x=x; m.last=(g===x.a);
+      if(g!==x.a&&m.wrong.indexOf(Number(R.round))<0) m.wrong.push(Number(R.round)); }); });
+  var still=[], recovered=[];
+  Object.keys(M).forEach(function(k){ var m=M[k]; if(m.wrong.length<2) return;
+    (m.last?recovered:still).push({s:m.x.s,a:m.x.a,f:m.x.f,w:m.x.w,mis:m.x.mis,u:m.x.u,rounds:m.wrong}); });
+  still.sort(function(a,b){ return (b.rounds.length-a.rounds.length)||(b.rounds[b.rounds.length-1]-a.rounds[a.rounds.length-1]); });
+  return {still:still, recovered:recovered};
+}
+function sameRoundsText(L){ return L.length===2?(L[0]+'회와 '+L[1]+'회에'):(L.map(function(r){ return r+'회'; }).join(' · ')+'에'); }
+function sameRowHTML(x, me){
+  return '<div class="rxqi"><b>'+sameRoundsText(x.rounds)+' 같은 문장을 틀렸'+(me?'어요':'습니다')+'</b><br><span class="rxqa">정답 '+x.a+'</span>'+_esc(x.s)
+    +((x.a==='X'&&x.f&&x.f!==x.s)?'<div class="segqf"><b>바르게 고치면</b> '+_esc(x.f)+'</div>':'')
+    +((x.a==='O'&&x.w)?'<div class="segqf"><b>까닭</b> '+md(x.w)+'</div>':'')+'</div>';
+}
+/* 그린 뒤에 채운다 — 응시한 회차 파일을 전부 받아야 하고(대개 fillChronicDenom 이 이미 받아 둔 것을 쓴다),
+   하나라도 못 받으면 아무 말도 안 한다(일부 회차만 보고 «없다» 고 하지 않는다). */
+async function fillSameWrong(){
+  var slot=document.getElementById('again-slot'); if(!slot||!latest||!A||!A.trend) return;
+  var C=latest.course, sig=trendSig(), tr=A.trend.filter(function(t){ return t.course===C; }); if(tr.length<2) return;
+  var got=await Promise.all(tr.map(function(t){ return loadRoundItems(C,t.round).catch(function(){ return null; }); }));
+  if(got.some(function(it){ return !it||!it.length; })||sig!==trendSig()) return;
+  slot=document.getElementById('again-slot'); if(!slot) return;
+  var P=samePairs(tr.map(function(t,i){ var f=roundAtts(C,t.round)[0]; return {round:t.round, items:got[i], ans:(f&&String(f.attempt||'').indexOf('재')<0)?f.answers:''}; }));
+  if(!P.still.length) return;
+  var me=slot.hasAttribute('data-me'), top=P.still.slice(0,4), more=P.still.slice(4), row=function(x){ return sameRowHTML(x,me); };
+  slot.innerHTML=(me?'<div class="card"><h2>같은 문장을 또 틀린 곳</h2>':'<div class="subhead" style="margin-top:16px">같은 문장을 또 틀린 곳 · '+P.still.length+'문장</div>')
+    +'<p class="note" style="margin:2px 0 6px">'+(me?'뒤 회차에 글자 그대로 다시 나온 문장이에요. 왜 그 답인지 소리 내어 설명해 보세요.'
+      :'뒤 회차에 <b>글자 그대로 다시 나온 문장</b>을 첫 응시에서 또 틀린 것입니다. 아이가 왜 그 답인지 말로 설명해 보게 해 주세요.')+'</p>'
+    +top.map(row).join('')+(more.length?'<details class="morefold"><summary>나머지 '+more.length+'문장 보기</summary>'+more.map(row).join('')+'</details>':'')
+    +(P.recovered.length?'<p class="note" style="margin:8px 0 0">두 번 이상 틀렸다가 뒤 회차에서 맞힌 문장도 '+P.recovered.length+'개 있'+(me?'어요.':'습니다.')+'</p>':'')+(me?'</div>':'');
+}
 /* ══ 첫 화면 머리 (2026-12-10 점검 dt-report-4) ═══════════════════════════════════════════
    화학Ⅰ·Ⅱ·일반화학(학생 104명 중 89명)의 첫 화면(390×844)에 누구 것인지 · 무슨 과목 몇 회인지 · 통과했는지 ·
    이번 주에 뭘 하면 되는지가 없었다 — 이름(.hero .who)은 석차 카드·처방 코멘트 뒤 943~1,426px 에 있었다.
@@ -3608,6 +3649,7 @@ function renderMeHTML(){
   h+='<div id="main-sols"></div>';
   var ch=(A.chronicMis||[]).slice(0,4);
   if(ch.length) h+='<div class="card"><h2>되풀이해서 막히는 개념</h2>'+ch.map(function(m){ return '<div class="rx"><div class="top"><span class="nm">'+_esc(misLabel(m.mis, C))+'</span><span class="freq">'+_esc(chronicFreqText(m))+'</span></div>'+lecLinkHTML(m.mis, C, '', L.round)+'</div>'; }).join('')+'</div>';
+  h+='<div id="again-slot" data-me="1"></div>';
   h+=essayOn()?essayCardHTML():'<div id="essay-slot"></div>';
   h+='<p class="vback"><a href="'+_esc(meHref(false)).replace(/"/g,'&quot;')+'">학부모용 전체 성적표 보기 →</a></p>';
   return h;
@@ -3902,6 +3944,7 @@ function render(commit){
     ${_chHasB?misLegendHTML():''}
     ${(A.chronicMis.length||_c1chr.length)?A.chronicMis.map(m=>`<div class="rx"><div class="top"><span class="nm">${misLabel(m.mis, latest&&latest.course)}</span>${_chB[m.mis]}<span class="freq" data-mis="${_esc(m.mis).replace(/"/g,'&quot;')}">${chronicFreqText(m)}</span></div>${lecLinkHTML(m.mis, latest&&latest.course, '', latest&&latest.round)}${carryAlsoHTML(m.mis)}${oneOf(m.mis, latest&&latest.course)?`<div class="ol"><b>핵심:</b> ${md(oneOf(m.mis, latest&&latest.course))}</div>`:''}${chronicQs(m.mis)}</div>`).reduce(chronicFold,'')+_c1chr.map(carryChronicRx).join('')
       :'<p class="muted">'+chronicNoneText()+'</p>'}
+    <div id="again-slot"></div>
     ${V2?'':carrySecHTML()}
     ${review.length?`<div class="subhead" style="margin-top:16px">한 번씩 놓친 곳, 복습 시점</div>
     <p class="note" style="margin:2px 0 10px">이전 회차에 놓쳤던 개념 중 <b>지금이 다시 볼 때</b>인 것만 골랐습니다(1 → 3 → 7회차 간격). 지금 가볍게 점검하면 오래 갑니다.</p>
@@ -4836,6 +4879,11 @@ async function renderSegment(){
         + '</ul>'+(ledger.stuck.length>12?'<div class="segmore">외 '+(ledger.stuck.length-12)+'개</div>':'')
         +'<p class="segnote" style="margin:8px 0 0">여기 있는 개념부터 다시 보는 것이 다음 회차에 가장 크게 남습니다.</p></div>';
     }
+    /* 개념이 아니라 글자까지 같은 문장을 또 틀린 곳 — 회차를 건너 문장을 잇는다(samePairs) */
+    var _same=samePairs(J.rounds).still;
+    if(_same.length) h+='<div class="segbox no" id="seg-same"><div class="segboxh">같은 문장을 또 틀렸습니다 · '+_same.length+'문장</div>'
+      +_same.slice(0,8).map(function(x){ return sameRowHTML(x,false); }).join('')
+      +(_same.length>8?'<div class="segmore">외 '+(_same.length-8)+'문장</div>':'')+'</div>';
     h+='</div>';
   }
 
@@ -4972,6 +5020,7 @@ async function boot(){
   render();
   try{ await fillMainSolutions(); }catch(e){}
   try{ await fillChronicDenom(); }catch(e){}
+  try{ await fillSameWrong(); }catch(e){}
   try{ await loadEssay(); }catch(e){ ESSAY=null; }
   essayFill();
 }

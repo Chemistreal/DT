@@ -341,6 +341,55 @@ function itemQuality(x, disc, im){
   if(disc!=null && disc < 0.1) return {k:'low', label:'변별력 낮음', why:'상·하위를 못 가름. 문항 개선 후보.'};
   return null;
 }
+/* ===== 두 번 틀린 문장 · 상위 10 (점검 dt-data-4 · 2026-12-22) =====
+   누적 시험은 앞 회차 문장을 글자 그대로 다시 낸다. 고른 회차까지의 첫 응시 답과 회차 파일을 맞대어, 한 학생이 같은
+   문장을 두 회차 이상에서 틀린 것을 문장별로 센다 — 수업 첫머리에 다시 설명할 목록이다. 위에서 고른 반만 센다.
+   ⚠ 어려운 문장일수록 위로 온다(또 틀린 데에는 문항 난도가 섞여 있다). 그래서 비율을 «고집» 처럼 말하지 않고,
+     «(그 문장을 두 번 이상 만난) M명 중 N명» 으로 사람 수만 적는다. 단일응답·제외한 응시·답 길이가 문항 수와 다른 회차는 뺀다. */
+var _TWICE_ITEMS={};
+function twiceKey_(s){ return String(s||'').replace(/\s+/g,'').replace(/（/g,'(').replace(/）/g,')');   /* chemengine.js 의 norm 과 같은 규칙 */ }
+function twiceWrong(rows, itemsBy, course, rounds){
+  var S={};                                             // 문장 → {x, who:{학생:{n,name,wrong:[회차]}}}
+  rounds.forEach(function(rd){
+    var items=itemsBy[course+'#'+rd]; if(!items||!items.length) return;
+    var got={};
+    cleanCohort(firstRowsFor(rows,course,rd).filter(function(r){ return inClass(r)&&adminExcluded.indexOf(r.studentKey+'#'+course+'#'+rd)<0; })).clean.forEach(function(r){
+      var a=String(r.answers||''); if(got[r.studentKey]||a.length!==items.length) return; got[r.studentKey]=1;
+      items.forEach(function(it,i){ var c=a.charAt(i); if((c!=='O'&&c!=='X')||!it.s) return;
+        var k=twiceKey_(it.s)+'|'+it.a, e=S[k]||(S[k]={x:it,who:{}}), w=e.who[r.studentKey]||(e.who[r.studentKey]={n:0,name:r.name||r.studentKey,wrong:[]});
+        w.n++; if(c!==it.a) w.wrong.push(rd); });
+    });
+  });
+  return Object.keys(S).map(function(k){ var e=S[k], W=Object.keys(e.who).map(function(u){ return e.who[u]; });
+    return {s:e.x.s,a:e.x.a,f:e.x.f,u:e.x.u,met:W.filter(function(w){return w.n>=2;}).length,who:W.filter(function(w){return w.wrong.length>=2;})}; })
+    .filter(function(o){ return o.who.length>0; })
+    .sort(function(p,q){ return (q.who.length-p.who.length)||(p.met-q.met)||(p.s<q.s?-1:1); });
+}
+function twiceHTML(L, lost){
+  var h='<h2>두 번 틀린 문장 <span class="muted" style="font-weight:500">· '+adminRound.round+'회까지 · 많은 순 10개</span></h2>'
+    +'<p class="note">뒤 회차에 글자 그대로 다시 나온 문장을 첫 응시에서 두 번 이상 틀린 학생 수입니다(그 문장을 두 번 이상 만난 학생 가운데). 어려운 문장일수록 위로 옵니다. 수업 첫머리에 다시 설명할 목록으로 쓰세요.'
+    +(lost.length?' (문항을 못 받아 뺀 회차: '+lost.join(' · ')+'회)':'')+'</p>';
+  if(!L.length) return h+'<div class="qclean">같은 문장을 두 번 이상 틀린 학생이 없습니다</div>';
+  return h+'<div class="qrev">'+L.slice(0,10).map(function(o){
+    return '<div class="qitem q-low"><div class="qtop"><span class="qbadge">'+o.met+'명 중 '+o.who.length+'명</span><span class="qmeta mono">'+escH(o.u||'')+'</span></div>'
+      +'<div class="qstmt"><b>정답 '+escH(o.a)+'</b> · '+escH(o.s)+'</div>'
+      +((o.a==='X'&&o.f&&o.f!==o.s)?'<div class="qwhy">바르게 고치면 · '+escH(o.f)+'</div>':'')
+      +'<div class="qwhy muted">'+o.who.map(function(w){ return escH(w.name)+'('+w.wrong.join('·')+'회)'; }).join(', ')+'</div></div>';
+  }).join('')+'</div>';
+}
+/* 그린 뒤에 채운다 — 그 과목의 앞 회차 파일을 받아야 한다(한 번 받은 것은 다시 안 받는다). */
+async function fillTwice(){
+  if(!document.getElementById('twiceSlot')||!adminRound||!adminRows) return;
+  var C=adminRound.course, at=Number(adminRound.round), sig=[C,at,adminClass].join('#'), rows=adminRows;
+  var rs=((MANIFEST&&MANIFEST.rounds)||[]).filter(function(r){ return r.course===C&&Number(r.round)<=at&&firstRowsFor(rows,C,r.round).length; });
+  await Promise.all(rs.map(async function(r){ var k=C+'#'+Number(r.round); if(_TWICE_ITEMS[k]) return;
+    var j=await loadRound(r.data), it=j&&j.jeongsi&&j.jeongsi.items; if(it&&it.length) _TWICE_ITEMS[k]=it; }));
+  var slot=document.getElementById('twiceSlot');
+  if(!slot||!adminRound||sig!==[adminRound.course,Number(adminRound.round),adminClass].join('#')||rows!==adminRows) return;   // 받는 사이 화면이 바뀌었다
+  var nums=rs.map(function(r){ return Number(r.round); }).sort(function(a,b){ return a-b; });
+  var lost=nums.filter(function(n){ return !_TWICE_ITEMS[C+'#'+n]; });
+  slot.innerHTML=nums.length<2?'':twiceHTML(twiceWrong(rows,_TWICE_ITEMS,C,nums),lost);
+}
 function adminRankRows(active,excl,autoEx,pass){
   var scores=active.map(function(r){return r.score;}).filter(function(v){return v!=null;});
   var rows=active.slice().sort(function(a,b){return (b.score||0)-(a.score||0);}).map(function(r){
@@ -553,6 +602,7 @@ function render(){
           if(easyN) h+='<p class="note">거의 전원이 맞힌 문항 '+easyN+'개는 접어 두었습니다(통과형 시험에서는 정상입니다).</p>';
         }
       } else { h+='<p class="note">답안이 저장된 응시가 없어 문항분석은 생략됩니다.</p>'; }
+      h+='<div id="twiceSlot"></div>';
       h+='<h2>학생 석차</h2><div class="rkwrap">'+adminRankRows(fr,excl,autoEx,pass)+'</div>';
     }
     h+='</div>';
@@ -563,6 +613,7 @@ function render(){
       +'<button onclick="adminFetch()">다시 불러오기</button></div>'
     : '';
   document.getElementById('app').innerHTML=warn+h;
+  fillTwice().catch(function(){});      // 못 채우면 자리만 비어 있다 — 나머지 통계는 그대로 쓴다
 }
 
 (async function(){ await loadManifest(); await loadSeeds(); render(); adminFetch(); loadRosterA(); })();
