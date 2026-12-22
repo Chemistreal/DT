@@ -14,7 +14,9 @@
    · 내보내기(deliver — Word 도 같은 길): 휴대폰이면 공유 창(파일 저장·카톡 보내기), 아니면 내려받기.
      앱 안 브라우저면 저장이 막힐 수 있어 «파일 열기» · «다른 브라우저로 열기» 를 함께 띄운다.
 
-   전역: window.DTRPTPDF = { save({root, name, title, hide, button}), deliver(blob, filename, title, kind), inApp(), openExternalHref() }
+   · onclone — 찍기 직전 사본에서 부르는 자리(요약 2쪽이 실제로 찍힐 글꼴·폭에서 문장을 채운다 · 2026-12-22).
+
+   전역: window.DTRPTPDF = { save({root, name, title, hide, button, onclone}), deliver(blob, filename, title, kind), inApp(), openExternalHref() }
    ============================================================ */
 (function () {
   'use strict';
@@ -164,6 +166,7 @@
           Array.prototype.forEach.call(doc.querySelectorAll('details'), function (d) { d.setAttribute('open', ''); });
           try { if (doc.fonts && doc.fonts.ready) await doc.fonts.ready; } catch (e) {}
           await new Promise(function (r) { setTimeout(r, 60); });
+          if (opts.onclone) opts.onclone(doc, el);
           var r0 = el.getBoundingClientRect();
           Array.prototype.forEach.call(el.querySelectorAll(BREAK_SEL), function (n) {
             var r = n.getBoundingClientRect(); if (!(r.height > 0 && r.width > 0)) return;

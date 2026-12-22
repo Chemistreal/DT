@@ -2051,6 +2051,52 @@ print(json.dumps(r))
     assert(/DTRPTPDF\.deliver/.test(fs.readFileSync(path.join(ROOT, 'report_docx.js'), 'utf8')), 'Word 저장이 앱 안 길(deliver)을 안 쓴다');
   });
 
+  /* 2026-12-22 dt-report-5 의 남은 몫 — PDF 를 «요약 2쪽» 과 «전체» 로 나눴다. 요약은 첫 문단 · 점수 타일 · 이번 주 할 일 ·
+     틀린 문장과 옳은 문장이고, 60문항을 다 틀려도 2쪽을 안 넘는다(넘치면 «나머지 N개는 전체본에 있습니다»).
+     가짜 html2canvas 는 진짜처럼 onclone 을 부르고, 찍는 자리의 실제 높이로 쪽을 나눈다. */
+  await test('report · PDF 요약 2쪽 — 다 틀려도 2쪽 · 나머지 N개 · 옳은 문장을 «틀린 문장» 이라 안 적는다 · 지난 회차를 펼쳐도 이번 회차 것', async page => {
+    const CE = require(path.join(ROOT, 'chemengine.js')), flip = a => a === 'O' ? 'X' : 'O';
+    const RF = (c, n) => JSON.parse(fs.readFileSync(path.join(ROOT, 'appdata', 'round_' + c + '_' + String(n).padStart(2, '0') + '.json'), 'utf8')).jeongsi.items;
+    const row = (c, r, w) => { const items = RF(c, r), units = {}; items.forEach((it, i) => { const u = units[it.u] || (units[it.u] = { u: it.u, t: 0, w: 0 }); u.t++; if (w.indexOf(i) >= 0) u.w++; });
+      const score = Math.round(1000 * (items.length - w.length) / items.length) / 10;
+      return { studentKey: '가상중-가나중', name: '가나중', school: '가상중', year: '2', course: c, round: r, attempt: '첫 응시', score, pass: score >= 80, date: new Date(Date.UTC(2026, 8, r * 7, 1)).toISOString(),
+        answers: items.map((it, i) => w.indexOf(i) >= 0 ? flip(it.a) : it.a).join(''), wrongMis: w.map(i => items[i].mis), wrongAxes: {}, units: Object.keys(units).map(k => units[k]), axes: [], isTest: false }; };
+    let rows = [];
+    await page.route('**/macros/s/**', route => { const cum = CE.cumulative(rows, '');
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, student: 'x', rows, excluded: [], cumulative: cum[Object.keys(cum)[0]], rank: null, ranks: [], cohort: null, challenges: [] }) }); });
+    await page.route('**/cdnjs.cloudflare.com/**', route => route.fulfill({ status: 200, contentType: 'text/javascript', body: /html2canvas/.test(route.request().url())
+      ? 'window.html2canvas=async function(el,o){ if(el.classList.contains("sumdoc")){ await o.onclone(document,el); document.documentElement.classList.remove("dtpdf"); window.__sum={t:el.innerText, h:[].map.call(el.querySelectorAll(".sd-page"),function(p){return [p.offsetHeight,p.scrollHeight];}), w:[].map.call(el.querySelectorAll(".sd-item"),function(p){return p.scrollWidth-p.clientWidth;})}; } var c=document.createElement("canvas"); c.width=Math.round(820*o.scale); c.height=Math.round(el.offsetHeight*o.scale); return c; };'
+      : 'window.jspdf={jsPDF:function(){ var n=1; return {addPage:function(){n++;},addImage:function(){},setFontSize:function(){},setTextColor:function(){},text:function(){},setProperties:function(){},output:function(){ return new Blob(["%PDF-1.4 "+n],{type:"application/pdf"}); }}; }};' }));
+    const all = c => RF(c, 5).map((x, i) => i), few = [0, 7, 14];
+    for (const [c, w, q] of [['ch1', all('ch1'), ''], ['ch1s', all('ch1s'), ''], ['gc', all('gc'), '&v=me'], ['ch2', few, ''], ['ch2n', [], '']]) {
+      rows = [row(c, 4, few), row(c, 5, w)];
+      const items = RF(c, 5), at = c + (q ? '(본인용)' : '') + ' ' + w.length + '개 틀림: ';
+      await page.goto(BASE + 'report.html?student=x' + q); await page.waitForSelector('#main-sols .sols', { timeout: 30000 });
+      await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.click('#pdfSumBtn')]);
+      const r = await page.evaluate(() => ({ last: window.__dtpdfLast, s: window.__sum, n: window.__sumLast, left: document.querySelectorAll('.sumdoc').length,
+        lede: (document.querySelector('#app .v2lede') || document.querySelector('#app .hero .line')).innerText, wb: window.__wrongbook.items.map(x => x.n) }));
+      assert(/^DT_성적표_.+_5회_요약\.pdf$/.test(r.last.name || '') && r.last.pages === (w.length > 40 ? 2 : 1) && r.n.pages === r.last.pages, at + '쪽 수나 이름이 다르다 ' + JSON.stringify([r.last, r.n]));
+      assert(r.s.h.every(p => p[0] <= 1161 && p[1] <= p[0]) && r.s.w.every(x => x <= 0), at + '쪽 상자 밖으로 글이 넘친다 ' + JSON.stringify(r.s.h));
+      assert(r.left === 0, at + '찍은 뒤 요약 상자가 화면에 남았다');
+      const flat = r.s.t.replace(/\s+/g, ' ');
+      assert(flat.indexOf(r.lede.replace(/\s+/g, ' ').trim()) >= 0, at + '첫 문단이 화면과 다르다');
+      assert(/통과한 회차/.test(flat) && /이번 주 할 일/.test(flat) && !/교재/.test(flat), at + '타일이나 이번 주 할 일이 없다');
+      assert(r.n.shown + r.n.rest === w.length && (r.n.rest ? r.n.shown >= 15 && flat.indexOf('나머지 ' + r.n.rest + '개는 전체본에 있습니다') >= 0 : !/전체본에 있습니다/.test(flat)), at + '나머지 줄이 틀렸다 ' + JSON.stringify(r.n));
+      r.wb.slice(0, r.n.shown).forEach(n => { const it = items[n - 1], sq = x => x.replace(/\s+/g, '');
+        assert(sq(flat).indexOf(sq((it.a === 'X' ? '틀린 문장' : '옳은 문장') + it.s)) >= 0 && (it.a !== 'X' || sq(flat).indexOf(sq('옳은 문장' + it.f)) >= 0), at + n + '번 문장이 없거나 옳고 그름이 뒤바뀌었다'); });
+      if (q) assert(!/아이에게/.test(flat), at + '학생 본인용 요약이 부모에게 말한다');
+      await assertNoOverflow(page, 'report-sum-' + c);
+    }
+    /* 지난 회차 상세를 펼쳐도 오답 목록은 이번 회차 것 — 예전에는 덮어써서 Word «이번 회차에서 틀린 문항» 이 지난 회차 것이 됐다 */
+    rows = [row('ch1', 4, [1, 2, 3, 4, 5]), row('ch1', 5, few)];
+    await page.goto(BASE + 'report.html?student=x'); await page.waitForSelector('#main-sols .sols', { timeout: 30000 });
+    const kept = await page.evaluate(async () => { await showRoundDetail('ch1', 4); return [__wrongbook.round, __wrongbook.items.length, /틀림 5/.test(document.getElementById('rc-exp-ch1-4').innerText)]; });
+    assert(JSON.stringify(kept) === '[5,3,true]', '지난 회차 상세가 이번 회차 오답 목록을 덮었다: ' + JSON.stringify(kept));
+    /* 구간 보고서는 한 회차 문서가 아니다 — 요약 단추를 안 세운다 */
+    await page.goto(BASE + 'report.html?student=x&c=ch1&seg=4-5'); await page.waitForSelector('.segsec', { timeout: 30000 });
+    assert(!(await page.isVisible('#pdfSumBtn')) && await page.isVisible('#pdfBtn'), '구간 보고서의 PDF 단추가 틀렸다');
+  });
+
   /* 2026-12-10 점검 dt-report-9 — 같은 것이 여러 카드에 되풀이돼 회차가 쌓일수록 끝없이 길어졌다(18회차 학생은 «회차별 기록»
      만 6.4화면). 회차별 기록은 최근 3회차만 · 다시 볼 개념은 고질 3개까지만 · 여정의 회차별 마무리는 최근 3회차만 펴고 접는다.
      접은 것은 인쇄할 때 편다. 강의 문·접는 줄은 손가락 높이(44px). */
