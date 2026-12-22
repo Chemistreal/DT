@@ -2178,6 +2178,91 @@ print(json.dumps(r))
     assert(/틀린 개념 «/.test(r.t) && r.mis.some(m => r.t.indexOf(m) >= 0), '강의 문이 이 학생이 틀린 개념이 아니다: ' + r.t.slice(0, 140));
   });
 
+  /* pedagogy-7 — «먼저 다질 단원» 에 «기초 10문항» 단추. 이 학생에게 내도 되는 lvl 1 문장이 10개가 될 때만 선다.
+     고르기(basic.js)는 성적표와 challenge.html 이 같이 쓴다. 먼저 그 규칙을 Node 에서 잰다: 안 배운 개념 · 안 본 회차의
+     시험 문장 · 통과 전 회차에서 틀린 개념의 새 문장은 안 나온다. 그다음 단추와 화면, 그리고 저장 요청이 0건인지. */
+  await test('기초 10문항 · 고르는 규칙 — 다섯 과목 · 안 배운 것과 안 본 시험 문장을 안 낸다 · 같은 사실을 두 번 안 묻는다', async page => {
+    const B = require(path.join(ROOT, 'basic.js')), last = { ch1: 18, ch1s: 10, ch2: 18, ch2n: 18, gc: 10 };
+    const src = fs.readFileSync(path.join(ROOT, 'report.html'), 'utf8'), P = JSON.parse(/\nconst PREREQ=(\{.*?\});\n/.exec(src)[1]);
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (const c of Object.keys(last)) {
+      const d = JSON.parse(fs.readFileSync(path.join(ROOT, 'appdata', 'basic_' + c + '.json'), 'utf8')), bank = JSON.parse(fs.readFileSync(path.join(ROOT, 'appdata', 'forms_' + c + '.json'), 'utf8'));
+      const lost = Object.keys(P[c]).filter(u => B.count(d, u, { round: last[c] }) < 10);
+      assert(!lost.length, c + ': 다 배우고도 10문항이 안 되는 단원 ' + lost.join(', '));
+      const where = {}, first = {};
+      for (let r = 1; r <= last[c]; r++) JSON.parse(fs.readFileSync(path.join(ROOT, 'appdata', 'round_' + c + '_' + String(r).padStart(2, '0') + '.json'), 'utf8')).jeongsi.items
+        .forEach(x => { (where[B.norm(x.s)] = where[B.norm(x.s)] || []).push(r); if (first[x.c] == null) first[x.c] = r; });
+      const R = Math.ceil(last[c] / 2), miss = [R - 1];
+      for (const u of Object.keys(P[c])) {
+        const all = B.pool(d, u, { round: R }), hold = [...new Set(all.map(x => x.c))].slice(0, 3), o = { round: R, miss, hold };
+        const L = B.pick(d, u, o, rnd);
+        assert(L.length === (B.count(d, u, o) >= 10 ? 10 : 0), c + '/' + u + ': 10개가 되는데 못 골랐거나 모자란데 냈다 ' + L.length);
+        B.pool(d, u, o).forEach(x => {
+          assert(first[x.c] <= R, c + '/' + u + ': 아직 안 배운 개념이 나온다 ' + x.c);
+          const w = where[B.norm(x.s)];
+          if (w) assert(w.some(r => r <= R && miss.indexOf(r) < 0), c + '/' + u + ': 안 본 회차의 시험 문장이 나온다: ' + x.s);
+          else assert(hold.indexOf(x.c) < 0, c + '/' + u + ': 재시가 다시 물을 개념의 새 문장이 나온다: ' + x.s);
+          const f = bank[x.c].forms.find(y => y.s === x.s);
+          assert(f && f.lvl === 1 && f.a === x.a, c + '/' + u + ': 은행의 lvl 1 문장·정답이 아니다: ' + x.s);
+        });
+        if (L.length) { assert(new Set(L.map(x => B.norm(x.f))).size === 10, c + '/' + u + ': 같은 사실을 두 번 묻는다');
+          const nO = L.filter(x => x.a === 'O').length; assert(nO >= 2 && nO <= 8, c + '/' + u + ': O/X 가 한쪽으로 쏠렸다 ' + nO); }
+      }
+    }
+  });
+  await test('기초 10문항 · 성적표 단추(10개가 될 때만) → 풀기 → 결과 · 서버로 아무것도 안 보낸다 · 심화 도전과 안 섞인다', async page => {
+    const CE = require(path.join(ROOT, 'chemengine.js'));
+    const RF = n => JSON.parse(fs.readFileSync(path.join(ROOT, 'appdata', 'round_ch2_' + String(n).padStart(2, '0') + '.json'), 'utf8')).jeongsi.items;
+    const flip = a => a === 'O' ? 'X' : 'O', rows = []; let holds = [];
+    for (const r of [1, 2, 4]) { const items = RF(r), w = items.map((x, i) => i).filter(i => items[i].u === '분자간힘' || (r === 4 && i % 4 === 0)), units = {};   // 3회는 안 봤다 · 4회는 통과 전
+      items.forEach((it, i) => { const u = units[it.u] || (units[it.u] = { u: it.u, t: 0, w: 0 }); u.t++; if (w.indexOf(i) >= 0) u.w++; });
+      const score = r === 4 ? 70 : Math.round(1000 * (60 - w.length) / 60) / 10; if (r === 4) holds = [...new Set(w.map(i => items[i].c))];
+      const row = { studentKey: '가상중-가나중', name: '가나중', school: '가상중', year: '2', course: 'ch2', round: r, attempt: '첫 응시', score, pass: r !== 4 && score >= 80,
+        date: new Date(Date.UTC(2026, 8, r * 7, 1)).toISOString(), answers: items.map((it, i) => w.indexOf(i) >= 0 ? flip(it.a) : it.a).join(''),
+        wrongMis: w.map(i => items[i].mis), wrongAxes: {}, units: Object.keys(units).map(k => units[k]), axes: [], isTest: false };
+      rows.push(row); if (!row.pass && r !== 4) rows.push(Object.assign({}, row, { attempt: '재시', score: 95, pass: true, wrongMis: [], answers: 'O'.repeat(20) })); }
+    let posts = 0;
+    await page.route('**/macros/s/**', route => { if (route.request().method() === 'POST') posts++; const cum = CE.cumulative(rows, '');
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, student: 'x', rows, excluded: [], cumulative: cum[Object.keys(cum)[0]], rank: null, ranks: [], cohort: null, challenges: [] }) }); });
+    for (const q of ['', '&v=me']) {
+      await page.goto(BASE + 'report.html?student=x' + q); await page.waitForSelector('.pqlead .basebtn', { timeout: 30000 });
+      const b = await page.evaluate(() => { const a = document.querySelector('.basebtn'), r = a.getBoundingClientRect(); return { href: a.getAttribute('href'), t: a.closest('.pqlead').textContent, h: r.height, lec: !!a.closest('.pqlead').querySelector('a.leclink') }; });
+      const sp = new URLSearchParams(b.href.split('?')[1]);
+      assert(/^challenge\.html\?mode=base&course=ch2&round=4&/.test(b.href) && sp.get('unit') === '분자간힘' && sp.get('stu') === 'x', '단추 주소가 다르다: ' + b.href);
+      assert(sp.get('miss') === '3', '안 본 회차를 안 넘긴다: ' + sp.get('miss'));
+      assert(JSON.stringify((sp.get('hold') || '').split(',').sort()) === JSON.stringify(holds.slice().sort()), '통과 전 회차에서 틀린 개념을 안 넘긴다: ' + sp.get('hold'));
+      assert(b.lec && b.h >= 44 && /석차에는 들어가지 않/.test(b.t), '강의 문·손가락 높이·«점수·석차에 안 들어간다» 가 없다: ' + JSON.stringify(b));
+      await assertNoOverflow(page, 'report-base' + (q ? '-me' : ''));
+    }
+    await page.click('.basebtn'); await page.waitForSelector('.btn', { timeout: 10000 });
+    const intro = await page.evaluate(() => document.body.innerText);
+    assert(/분자간힘 · 기초부터 다지기/.test(intro) && /4회까지 배운 범위/.test(intro) && /기록되지 않아요/.test(intro) && !/A밴드/.test(intro) && !/교재/.test(intro), '기초 첫 화면 글: ' + intro.slice(0, 200));
+    await page.click('.btn'); await page.waitForSelector('.q');
+    const quiz = await page.evaluate(() => ({ n: S.qs.length, ok: S.qs.every(q => DTBasic.pool(BASE.data, '분자간힘', baseOpt()).some(p => p.s === q.s && p.a === q.a)), key: _keepKey(), dis: document.querySelector('.card .btn').disabled }));
+    assert(quiz.n === 10 && quiz.ok && quiz.dis && /^base:분자간힘:/.test(quiz.key), '10문항이 아니거나 규칙 밖 문장·심화와 같은 보관 열쇠다: ' + JSON.stringify(quiz));
+    await page.evaluate(() => S.qs.forEach((q, i) => answer(i, i < 3 ? (q.a === 'O' ? 'X' : 'O') : q.a)));
+    await page.click('.card .btn'); await page.waitForSelector('.score');
+    const res = await page.evaluate(() => ({ t: document.body.innerText, copy: resultText(), save: S.save, pay: S.payload, fix: S.qs.filter((q, i) => q.a === 'X').every(q => document.body.innerText.indexOf('옳은 문장: ' + q.f.replace(/\*\*/g, '')) >= 0), back: (document.querySelector('.backrep') || {}).href || '' }));
+    assert(/7 \/ 10/.test(res.t) && /어디에도 기록되지 않습니다/.test(res.t) && res.fix, '결과·옳은 문장이 없다: ' + res.t.slice(0, 200));
+    assert(/^기초 10문항 · 화학Ⅱ 분자간힘 · 10문항 중 7 맞음/.test(res.copy) && !/심화/.test(res.copy), '결과 복사 글: ' + res.copy);
+    assert(res.save === null && res.pay === null && /report\.html\?student=x&c=ch2/.test(res.back), '저장 상태가 생겼거나 돌아갈 길이 없다: ' + JSON.stringify([res.save, res.pay, res.back]));
+    await assertNoOverflow(page, 'challenge-base');
+    await page.click('.btn'); await page.waitForTimeout(100);
+    assert(await page.evaluate(() => S.qs.length === 3 && S.view === 'quiz'), '틀린 문항만 다시 풀기가 안 된다');
+    await page.waitForTimeout(500);
+    assert(posts === 0, '기초 10문항이 서버로 ' + posts + '건을 보냈다 — 결과 탭·심화 집계에 섞인다');
+    /* 심화 도전은 그대로다 — 같은 탭에서 열어도 기초 판이 이어지지 않는다 */
+    await page.goto(BASE + 'challenge.html?course=ch2&round=4&stu=x'); await page.waitForTimeout(300);
+    assert(await page.evaluate(() => S.view === 'intro' && /A밴드/.test(document.body.innerText)), '심화 도전에 기초 판이 섞였다');
+    /* 낼 문장이 9개뿐이면 단추가 없다 · 자료를 못 받아도 없다 */
+    for (const body of [JSON.stringify({ units: { 분자간힘: [{ c: 'CH2-001', m: '가', r: 1, x: Array.from({ length: 9 }, (_, i) => ({ a: 'O', s: '문장 ' + i, n: [1] })) }] } }), null]) {
+      await page.route('**/appdata/basic_ch2.json', route => body ? route.fulfill({ status: 200, contentType: 'application/json', body }) : route.fulfill({ status: 404, body: '' }));
+      await page.goto(BASE + 'report.html?student=x'); await page.waitForSelector('.pqlead', { timeout: 30000 }); await page.waitForLoadState('networkidle'); await page.waitForTimeout(300);
+      assert(!(await page.$('.basebtn')), body ? '문장이 9개뿐인데 단추가 섰다' : '자료를 못 받았는데 단추가 섰다');
+      await page.unroute('**/appdata/basic_ch2.json');
+    }
+  });
+
   /* 2026-12-10 — 점수는 저장할 때 이미 소수 한 자리로 반올림된다(37/60 = 61.67 → 61.7). 둘째 자리(«61.70»)는
      없는 자릿수였다. 한 자리, «.0» 이면 정수. 점수 옆에는 맞은 문항 수, «통과선까지 3.3점» 은 «통과까지 2문항». */
   await test('report · 점수는 소수 한 자리(.0 이면 정수) · 맞은 문항 수 · 통과까지 N문항', async page => {
@@ -4481,7 +4566,8 @@ print(json.dumps(r))
           hessNote: lecLinkHTML('헤스 법칙', 'ch2n', 'Ⅲ-1', 6),
           sys: lecFor('계의 종류', 'ch2n', ''), sysHtml: lecLinkHTML('계의 종류', 'ch2n', 'Ⅲ-2', 6),
           none: lecFor('표에 없는 개념 이름', 'ch2n', ''), noneHtml: lecLinkHTML('표에 없는 개념 이름', 'ch2n', 'Ⅲ-2', 6),
-          chal: [].slice.call(document.querySelectorAll('a')).filter(a => /challenge\.html/.test(a.getAttribute('href') || '')).length,
+          /* «먼저 다질 단원» 의 기초 10문항(mode=base)도 같은 화면이지만 심화 도전이 아니다 — 심화 링크만 센다(2026-12-22) */
+          chal: [].slice.call(document.querySelectorAll('a')).filter(a => /challenge\.html/.test(a.getAttribute('href') || '') && !/mode=base/.test(a.getAttribute('href'))).length,
           chalHref: ([].slice.call(document.querySelectorAll('a')).filter(a => /challenge\.html/.test(a.getAttribute('href') || ''))[0] || { getAttribute: () => '' }).getAttribute('href'),
           rx: card ? [].slice.call(card.querySelectorAll('.rx')).map(x => ({ nm: x.querySelector('.nm').textContent, ol: (x.querySelector('.ol') || {}).textContent || '' })) : null,
           prereq: !!(typeof PREREQ !== 'undefined' && PREREQ.ch2n), eng: typeof ENGINE !== 'undefined' && !!ENGINE['CH2N-001'] };

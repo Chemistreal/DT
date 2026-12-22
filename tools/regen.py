@@ -33,6 +33,7 @@ WRITERS = [
     ('과목별 문장 은행', ['tools/split_banks.py', '--write']),
     ('성적표 계획표(심화)', ['tools/plan_ch1s.py', '--write']),
     ('성적표 계획표(나머지 과목)', ['tools/plan_course.py', '--write']),
+    ('기초 10문항 자료', ['tools/base_drill.py', '--write']),
     ('오개념 글 · 성적표 노트', ['tools/deep_notes.py', '--write']),
     ('심화 도전 범위 표', ['tools/challenge_scope.py']),
     ('심화 도전 은행', ['tools/challenge_bank.py', '--write']),
