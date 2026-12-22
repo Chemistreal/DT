@@ -18,7 +18,7 @@ node run.js
 NODE_PATH=/opt/node22/lib/node_modules CHROMIUM_PATH=/opt/pw-browsers/chromium-1194/chrome-linux/chrome node tests/run.js
 ```
 
-나눠 돌리기: `SHARD=1/3` · `2/3` · `3/3` 을 동시에 돌리면 전체와 같다. 하나만 볼 때는 `ONLY=이름조각`.
+나눠 돌리기: `SHARD=1/3` · `2/3` · `3/3` 을 동시에 돌리면 전체와 같다. CI 도 이렇게 셋으로 나눠 돈다(`.github/workflows/tests.yml` 의 suite 작업 · 2026-12-22). 하나만 볼 때는 `ONLY=이름조각`.
 
 ## 검사 항목
 
