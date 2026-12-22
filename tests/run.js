@@ -712,9 +712,14 @@ async function assertNoOverflow(page, label) {
     const LECMAP = constOf('LECMAP'), LECUNIT = constOf('LECUNIT'), LECNOTE = constOf('LECNOTE');
     const fnSrc = name => { const at = src.indexOf('function ' + name + '('); assert(at > 0, name + ' 를 못 찾았다');
       return src.slice(at, src.indexOf('\n}\n', at) + 3); };
+    /* 2026-12-22 에 강의를 보강해 «일부만 맞는 자리» 가 하나도 없게 됐다. 한 줄을 다는 길은 그대로 있어야 하므로
+       자리마다 시험용 한 줄을 얹어 본다(표에 다시 생겨도 이 검사는 그대로 선다). */
+    const first = (o, re, bar) => Object.keys(o).find(k => (k.indexOf('|') > 0) === bar && re.test(o[k] || ''));
+    const bodyK = first(LECMAP, /#s\d\d$/, false), qK = first(LECMAP, /#q$/, false), uK = first(LECUNIT, /#s\d\d$/, true);
+    const NOTE = Object.assign({}, LECNOTE); [bodyK, qK, uK].forEach(k => { NOTE[k] = '<시험용> 한 줄'; });
     const api = new Function('LECMAP', 'LECUNIT', 'LECNOTE', 'rEsc',
       ['lecFor', 'lecScopedKey', 'lecNoteFor', 'lecDtHref', 'lecLinkHTML'].map(fnSrc).join('\n')
-      + '\nreturn { lecFor: lecFor, lecLinkHTML: lecLinkHTML, lecDtHref: lecDtHref };')(LECMAP, LECUNIT, LECNOTE,
+      + '\nreturn { lecFor: lecFor, lecLinkHTML: lecLinkHTML, lecDtHref: lecDtHref };')(LECMAP, LECUNIT, NOTE,
       t => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'));
     /* 표와 같다 — 키는 map·byUnit 안, 글은 40자 이하 */
     assert(JSON.stringify(LECNOTE) === JSON.stringify(lec.note), 'LECNOTE 가 표의 note 와 다르다 — lec_link.py --emit');
@@ -730,22 +735,19 @@ async function assertNoOverflow(page, label) {
     assert(api.lecDtHref('https://x/lec-1.html#s01', 'ch1', null) === 'https://x/lec-1.html?from=dt#s01', '회차를 모르는데 r 을 지어냈다');
     assert(api.lecDtHref('https://x/lec-1.html', 'xx', 3) === 'https://x/lec-1.html?from=dt', '모르는 과목 이름을 그대로 실었다');
     /* (2) note 있는 map 자리 — 본문 절이면 「§NN 참고 · 」 */
-    const bodyK = Object.keys(LECNOTE).find(k => k.indexOf('|') < 0 && /#s\d\d$/.test(LECMAP[k] || ''));
-    assert(bodyK, '본문 절 + note 인 자리가 없다');
+    assert(bodyK && qK && uK, '본문 절 · 확인 문제 · 단원별 자리 가운데 없는 것이 있다');
     const h1 = api.lecLinkHTML(bodyK, 'ch1', '', 9), s1 = LECMAP[bodyK].slice(-2);
     assert(h1.indexOf('href="' + LECMAP[bodyK].replace('#', '?from=dt&amp;c=ch1&amp;r=9#') + '"') > 0, '강의 문 주소가 틀리다: ' + h1);
-    assert(h1.indexOf('<div class="muted lecnote">§' + s1 + ' 참고 · ') > 0, '부분 적합 한 줄이 없다: ' + h1);
+    assert(h1.indexOf('<div class="muted lecnote">§' + s1 + ' 참고 · &lt;시험용&gt; 한 줄') > 0, '부분 적합 한 줄이 없다(또는 글을 날로 넣었다): ' + h1);
     /* (3) note 있는 확인 문제 자리 — 「확인 문제 참고 · 」 */
-    const qK = Object.keys(LECNOTE).find(k => k.indexOf('|') < 0 && /#q$/.test(LECMAP[k] || ''));
-    if (qK) assert(api.lecLinkHTML(qK, 'gc', '', 4).indexOf('>확인 문제 참고 · ') > 0, qK + ' 의 한 줄이 확인 문제를 안 가리킨다');
+    assert(api.lecLinkHTML(qK, 'gc', '', 4).indexOf('>확인 문제 참고 · ') > 0, qK + ' 의 한 줄이 확인 문제를 안 가리킨다');
     /* (4) byUnit 자리의 note 는 그 단원으로 찾는다 */
-    const uK = Object.keys(LECNOTE).find(k => k.indexOf('|') > 0);
-    if (uK) {
+    {
       const cu = uK.split('|')[0], mis = uK.split('|')[1], c = cu.split('/')[0], u = cu.slice(c.length + 1);
       assert(api.lecLinkHTML(mis, c, u, 3).indexOf('lecnote') > 0, uK + ' 의 한 줄이 안 뜬다');
     }
     /* (5) note 없는 자리엔 줄이 없다 */
-    const plain = Object.keys(LECMAP).find(k => !LECNOTE[k]);
+    const plain = Object.keys(LECMAP).find(k => !NOTE[k]);
     assert(api.lecLinkHTML(plain, 'ch1', '', 2).indexOf('lecnote') < 0, '표시할 것이 없는데 한 줄을 만들었다: ' + plain);
   });
 
@@ -767,7 +769,7 @@ async function assertNoOverflow(page, label) {
     r.one.forEach(([c, m, h, html]) => assert(h && /leclink/.test(html), c + ' «' + m + '» 강의 문이 없다(단원 없이)'));
     assert(/lec-054/.test(r.one[1][2]) && /lec-050/.test(r.one[2][2]), '과목 안의 강의가 아니다: ' + r.one[1][2] + ' · ' + r.one[2][2]);
     assert(r.noHint.every(h => h === ''), '단원마다 갈리는 이름인데 단원을 모르면서 강의를 걸었다: ' + r.noHint.join(' · '));
-    assert(/lec-078/.test(r.hint[0]) && /lec-027/.test(r.hint[1]), '마지막으로 틀린 단원의 강의가 아니다: ' + r.hint.join(' · '));
+    assert(/lec-078/.test(r.hint[0]) && /lec-006/.test(r.hint[1]), '마지막으로 틀린 단원의 강의가 아니다: ' + r.hint.join(' · '));
     assert(/lec-011/.test(r.withUnit), '단원을 넘기면 그 단원 강의여야 한다: ' + r.withUnit);
   });
 
@@ -806,8 +808,9 @@ def run(d=None, seal=None, drop=None):
     return [rc, out.getvalue()]
 cp = lambda: json.loads(json.dumps(doc))
 q = sorted(k for k, x in doc['sec'].items() if x == 'q')
-solo = '핵에너지'
-r = {'n': len(q), 'ok': run(), 'gone': run(drop=solo)}
+where = lambda k: doc['byUnit'].get(k) or doc['map'].get(k)
+solo = next(k for k in q if '|' not in k and not any(j != k and where(j) == where(k) for j in q))
+r = {'n': len(q), 'solo': solo + ' → ' + where(solo) + '#q', 'ok': run(), 'gone': run(drop=solo)}
 d = cp(); d['qref'].pop(q[0]); r['none'] = run(d)
 d = cp(); d['qref'][q[0]] = '차'; r['short'] = run(d)
 hi = os.path.join(T, 'hi.json'); was = L.load(L.SEAL)['바닥']
@@ -819,7 +822,7 @@ print(json.dumps(r))
     /* 2026-12-22 에 70 → 36 — 강의가 보강되어 본문 절로 옮긴 만큼 줄었다(더 줄어도 좋은 일이다). 여기서는 «하나도 못 세는데 통과» 만 막는다. */
     assert(r.n >= 10, '확인 문제로 잇는 자리가 너무 적다: ' + r.n);
     assert(r.ok[0] === 0, '멀쩡한 표인데 빨간불이다: ' + r.ok[1].slice(-300));
-    assert(r.gone[0] === 1 && /사라졌다\*\* 1: 핵에너지 → 019#q/.test(r.gone[1]), '근거 글자가 확인 문제에서 빠졌는데 못 잡았다(숙제 칸에만 남은 글자를 확인 문제로 읽나): ' + r.gone[1].slice(-300));
+    assert(r.gone[0] === 1 && r.gone[1].indexOf('사라졌다** 1: ' + r.solo) > 0, '근거 글자가 확인 문제에서 빠졌는데 못 잡았다(숙제 칸에만 남은 글자를 확인 문제로 읽나): ' + r.gone[1].slice(-300));
     assert(r.none[0] === 1 && /근거 글자\(qref\)가 없다 1/.test(r.none[1]), 'qref 가 빈 자리를 못 잡았다');
     assert(r.short[0] === 1 && /너무 짧거나/.test(r.short[1]), '한 글자짜리 근거를 받았다');
     assert(r.less[0] === 1 && /줄었다\*\* — 이어진 문항/.test(r.less[1]), '이어진 문항이 줄었는데 초록이다');
@@ -5094,9 +5097,9 @@ print(json.dumps(r))
           .map(x => ({ nm: x.querySelector('.nm').textContent, href: x.querySelector('a.leclink').getAttribute('href') })),
         shared: lecFor('분자량·화학식량', 'ch1s', ''), sharedCh1: lecFor('분자량·화학식량', 'ch1', ''),
         code: lecFor('CH1S-025', 'ch1s', ''), canon: lecFor(ChemEngine.misCanon('동위원소 정의'), 'ch1s', ''),
-        unit: lecFor('격자 에너지', 'ch1s', 'Ⅲ-1'), none: lecFor('배수 비례 비교', 'ch1s', ''),
-        noneHtml: lecLinkHTML('배수 비례 비교', 'ch1s', 'Ⅰ-2', 5),
-        note: lecLinkHTML('시성식은 없음', 'ch1s', '', 5) + '|' + lecLinkHTML('화학식 네 가지', 'ch1s', '', 5)
+        unit: lecFor('격자 에너지', 'ch1s', 'Ⅲ-1'), none: lecFor('표에 없는 개념', 'ch1s', ''),
+        noneHtml: lecLinkHTML('표에 없는 개념', 'ch1s', 'Ⅰ-2', 5),
+        note: lecLinkHTML('시성식은 없음', 'ch1s', '', 5) + '|' + (LECNOTE['ch1s/Ⅰ-2|화학식 네 가지'] = '시험용 한 줄', lecLinkHTML('화학식 네 가지', 'ch1s', '', 5))
       }));
       assert(r.links.length >= 1, '심화반 성적표에 강의 문이 붙은 개념이 없다');
       r.links.forEach(x => {
@@ -5113,9 +5116,8 @@ print(json.dumps(r))
       assert(r.canon === url(kI) + tail(kI), '대표 이름으로 심화반 강의를 못 찾는다: ' + r.canon);
       const kL = keyOf('격자 에너지');
       assert(kL.indexOf('ch1s/Ⅲ-1|') === 0 && r.unit === url(kL) + tail(kL), '단원을 준 심화반 키가 틀리다: ' + r.unit);
-      assert(lec.unmapped['ch1s/Ⅰ-2|배수 비례 비교'] && r.none === '' && r.noneHtml === '', '강의가 없는 심화 개념에 문이 섰다: ' + r.none);
-      const kF = keyOf('화학식 네 가지');
-      assert(r.note.split('|')[0] === '' && r.note.indexOf('§04 참고 · ' + lec.note[kF]) > 0, '부분 적합 한 줄이 심화반 키로 안 뜬다: ' + r.note);
+      assert(r.none === '' && r.noneHtml === '', '강의가 없는 심화 개념에 문이 섰다: ' + r.none);
+      assert(keyOf('화학식 네 가지') === 'ch1s/Ⅰ-2|화학식 네 가지' && r.note.split('|')[0] === '' && r.note.indexOf('§04 참고 · 시험용 한 줄') > 0, '부분 적합 한 줄이 심화반 키로 안 뜬다: ' + r.note);
     });
 
     await test('ch1s · 성적표: 화학Ⅰ 행과 함께 있어도 깨지지 않는다', async page => {
@@ -5239,7 +5241,7 @@ print(json.dumps(r))
       /* 4) 복습 칩의 강의 — 심화반 과목 키(화학Ⅰ 과 이름이 같아도) */
       const lec = JSON.parse(fs.readFileSync(path.join(ROOT, 'concept-lecture-dt.json'), 'utf8'));
       await page.waitForFunction(() => LEC != null, null, { timeout: 5000 });
-      const lf = await page.evaluate(() => ({ s: lecFor('분자량·화학식량'), none: lecFor('배수 비례 비교') }));
+      const lf = await page.evaluate(() => ({ s: lecFor('분자량·화학식량'), none: lecFor('표에 없는 개념') }));
       const kS = Object.keys(lec.byUnit).filter(k => /^ch1s\//.test(k) && k.slice(k.indexOf('|') + 1) === '분자량·화학식량')[0];
       assert(kS && lf.s === lec.base + lec.lectures[lec.byUnit[kS]].file + '#s' + lec.sec[kS] && /#s03$/.test(lf.s), '심화 「분자량·화학식량」 강의가 심화반 절이 아니다: ' + lf.s);
       assert(lf.none === '', '강의가 없는 심화 개념에 강의가 붙었다: ' + lf.none);

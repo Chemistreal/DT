@@ -37,6 +37,12 @@ SRC = os.path.join(ROOT, 'concept-lecture-dt.json')
 OUT = os.path.join(ROOT, 'lecture-gap.html')
 
 
+FOOT = ('<footer>이 화면은 <code>tools/gen_lecture_gap.py</code> 가 '
+        '<code>concept-lecture-dt.json</code> 의 unmapped 와 '
+        '<code>appdata/round_*.json</code> 에서 만든다. 손으로 고치지 마라.'
+        '</footer></body></html>')
+
+
 def esc(s):
     return html.escape(str(s), quote=True)
 
@@ -145,6 +151,13 @@ def build(rows):
                  % (esc(hit[0]['topic']), hit[0]['n']))
     p.append('</div>')
 
+    if not rows:
+        # 2026-12-22 에 처음으로 0 이 됐다. 빈 표만 남으면 고장으로 읽힌다.
+        p.append('<div class="lead"><b>지금은 없다.</b> DT 에 나오는 개념이 모두 강의 한 편에 '
+                 '이어져 있다. 새 회차에 강의 없는 개념이 들어오면 여기에 다시 줄이 선다.</div></div>')
+        p.append(FOOT)
+        return '\n'.join(p) + '\n'
+
     p.append('<div class="lead">'
              '<b>이건 「못 이었다」가 아니라 「가르치는 데가 없다」다.</b> '
              '주제마다 강의 본문을 실제로 훑고 확인한 것이고, 아래 「까닭」이 '
@@ -164,10 +177,7 @@ def build(rows):
                  % (r['n'] or '·', esc(r['topic']),
                     esc(', '.join(r['rounds'])) or '·', esc(r['why'])))
     p.append('</table></div></div>')
-    p.append('<footer>이 화면은 <code>tools/gen_lecture_gap.py</code> 가 '
-             '<code>concept-lecture-dt.json</code> 의 unmapped 와 '
-             '<code>appdata/round_*.json</code> 에서 만든다. 손으로 고치지 마라.'
-             '</footer></body></html>')
+    p.append(FOOT)
     return '\n'.join(p) + '\n'
 
 
