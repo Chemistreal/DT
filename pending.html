@@ -106,6 +106,16 @@ body{font-family:'Noto Sans CJK KR','Noto Sans KR',system-ui,sans-serif;margin:0
 .abx-sname{font-weight:700;font-size:14px;color:#374151;min-width:66px}
 .abx-btns{flex-direction:row;gap:6px;margin-left:auto;margin-top:0}
 .abx-btns .copybtn{width:auto;margin-top:0;border-left-width:3px}
+/* 재시 미시작 — 이름 · 무엇을 · 며칠째 · 단추 하나만 있는 짧은 줄. 자세한 줄은 아래 «재시 필요» 에 그대로 있다. */
+.nscard{background:#fff;border:1px solid var(--line);border-left:4px solid var(--red);border-radius:11px;padding:4px 13px 10px;margin-bottom:8px}
+.nsrow{display:flex;align-items:center;gap:4px 8px;flex-wrap:wrap;padding:8px 0 2px;border-top:1px dashed var(--line);margin-top:6px}
+.nsrow:first-child{border-top:0;margin-top:0}
+.nsrow.sent{opacity:.78}
+.nsname{font-weight:700;font-size:14px;color:#374151;min-width:66px}
+.nswhat{font-size:13px;color:var(--muted)}
+.nswhat b{color:var(--char)} .nswhat .nd{color:var(--red);font-weight:700}
+.nsrow .sentmark{margin-top:0}
+.copybtn.ns1{border-left-color:#3b82f6}
 .copybtn.a1{border-left-color:#3b82f6}
 .copybtn.a2{border-left-color:#8b5cf6}
 /* 최종 안내는 재시 쪽 3단계(.s3)와 **같은 붉은 띠**다. 두 흐름에서 같은
@@ -982,6 +992,42 @@ function passRowHTML(p){
 var _LASTP=null,_LASTABS=null,_LASTFAIL=false,_LASTPASS=null;
 /* undefined = 아직 못 물어봤다. null/객체 = 물어봤다. 둘은 다른 말이다. */
 var _LASTMERGE=undefined;
+/* ── 재시 미시작 (점검 dt-data-5 (나)) ─────────────────────────────────────────
+   첫 응시에서 미달한 뒤 NS_DAYS 일이 지났는데 재시를 한 번도 안 본 학생. 재시는 시작하면 대부분 통과한다(백업
+   2026-12-22: 재시를 본 67건 가운데 60건 통과 · 첫 응시 미달 120건 가운데 53건은 재시 0번) — 막히는 곳이 «시작» 이라
+   맨 위에 따로 세운다. 2주가 지나도 명단에 있으면 그대로 남는다.
+   같은 이름이 다른 학생키로 통과해 있는 줄은 넣지 않는다 — 이미 통과한 학생일 수 있어 «재시 필요» 의 까닭을 먼저 봐야 한다.
+   한 학생이 같은 과목에서 여러 회차를 안 시작했으면 한 줄 · 한 통으로 모은다. */
+var NS_DAYS=3;
+function notStarted(P){
+  var by={}, out=[];
+  (P.active||[]).concat((P.stale||[]).filter(function(p){ return p.inRoster; })).forEach(function(p){
+    if(String(p.lastAttempt||'').indexOf('재')>=0 || !(Number(p.days)>=NS_DAYS) || (p.alsoPassed&&p.alsoPassed.length)) return;
+    var k=(p.studentKey||justName(p.name)+'|'+(p.school||''))+'#'+p.course;
+    if(!by[k]){ by[k]=[]; out.push(by[k]); }
+    by[k].push(p);
+  });
+  out.forEach(function(ps){ ps.sort(function(x,y){ return Number(x.round)-Number(y.round); }); });
+  var far=function(ps){ return Math.max.apply(null, ps.map(function(p){ return Number(p.days); })); };
+  var sent=function(ps){ return SENT[pkey(ps[0])]?1:0; };
+  return out.sort(function(a,b){ return sent(a)-sent(b) || far(b)-far(a); });      // 안 보낸 사람 먼저 · 오래된 순
+}
+function notStartedHTML(P){
+  var g=notStarted(P); if(!g.length) return '';
+  return '<div class="sec-h">재시 미시작 <span class="tag" style="background:var(--red)">'+g.length+'</span><span style="font-weight:600;color:var(--muted);font-size:13px">· 미달 뒤 '+NS_DAYS+'일 지남 · 재시 0번</span></div>'
+    +'<div class="muted-note">첫 응시에서 통과하지 못한 뒤 재시를 한 번도 시작하지 않은 학생입니다. 지난 기록을 보면 재시는 시작하면 대부분 통과했습니다. 먼저 챙길 수 있게 따로 모았고, 아래 목록에도 그대로 있습니다.</div>'
+    +'<div class="nscard">'+g.map(function(ps){
+      var p=ps[0], many=ps.length>1, days=Math.max.apply(null, ps.map(function(x){ return Number(x.days); }));
+      return '<div class="nsrow'+(SENT[pkey(p)]?' sent':'')+'"><span class="nsname">'+esc(justName(p.name))+'</span>'
+        +'<span class="nswhat">'+(p.school?esc(p.school)+' · ':'')+'<b>'+(COURSE[p.course]||esc(p.course))+' '+esc(many?roundsPhrase(ps.map(function(x){ return Number(x.round); })):p.round+'회')+'</b>'
+        +(many?'':' '+esc(pt(p.score))+'점')+' · <span class="nd">'+esc(days)+'일째</span></span>'
+        +sentHTML('pend', p.name, p.course, p.round)
+        +(p.reportLink?'<div class="copygrp abx-btns"'+(many?' data-kind="rtback" data-rounds="'+escAttr(ps.map(function(x){ return x.round; }).join(','))+'"':'')
+          +' data-link="'+escAttr(p.reportLink)+'" data-name="'+escAttr(p.name)+'" data-course="'+escAttr(p.course)+'" data-round="'+escAttr(p.round)+'" data-att="'+escAttr(p.lastAttempt)+'" data-score="'+escAttr(pt(p.score))+'" data-next="'+escAttr(p.nextNeeded)+'">'
+          +'<button class="copybtn ns1" data-stage="1" data-orig="'+(many?'밀린 재시 안내':'재시 안내')+' 복사" onclick="copyShare(this)">'+(many?'밀린 재시 안내':'재시 안내')+' 복사</button></div>':'')
+        +'</div>';
+    }).join('')+'</div>';
+}
 function render(P, ABS, absFail, PASS, MERGE){
   _LASTP=P; _LASTABS=ABS; _LASTFAIL=absFail;
   if(PASS!==undefined) _LASTPASS=PASS;
@@ -1012,6 +1058,7 @@ function render(P, ABS, absFail, PASS, MERGE){
     +'<div class="stat pss"><div class="n">'+pass.length+'</div><div class="l">통과 (2주 내)</div></div>'
     +'<div class="stat"><div class="n">'+(P.activeDays||14)+'</div><div class="l">기준 일수</div></div></div>';
   h+='<div class="tools"><button class="btn p" onclick="load()">새로고침</button></div>'+srcLineHTML();
+  h+=notStartedHTML(P);                                    // 맨 위 — 시작만 하면 되는 학생부터
 
   // 시험 미응시 (roster 미응시자 기준) · 온라인 응시 안내
   h+='<div class="sec-h">시험 미응시 <span class="tag" style="background:var(--red)">'+absN+'</span><span style="font-weight:600;color:var(--muted);font-size:13px">· 온라인 응시 필요</span></div>';

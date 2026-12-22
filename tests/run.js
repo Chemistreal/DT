@@ -279,6 +279,53 @@ async function assertNoOverflow(page, label) {
     assert(posts.some(p => p.action === 'marksent' && p.off === true), '보냄 취소가 off 로 안 간다');
   }, { clipboard: true });
 
+  /* ── 5-1b. 재시 미시작 묶음 (점검 dt-data-5 (나)) ──
+     첫 응시 미달 뒤 3일이 지났는데 재시가 0번인 학생을 맨 위에 세운다. 들어갈 줄과 빠질 줄을 하나씩 두고 가른다. */
+  await test('pending · «재시 미시작» 묶음이 맨 위에 · 들어갈 줄만 · 여러 회차는 한 통', async page => {
+    const mk = (name, course, round, att, days, more) => Object.assign({ studentKey: '가나중-' + name, name, school: '가나중', year: '2', course, round, lastAttempt: att,
+      score: 71, nextNeeded: att === '정시' ? '재시' : '재재시', days, lastDate: '12/1', reportLink: 'https://chemistreal.github.io/DT/report.html?student=' + round, inRoster: true }, more || {});
+    let P = { activeDays: 14, generatedAt: 'T', active: [
+      mk('가상병', 'ch1', 9, '정시', 9), mk('가상을', 'ch1', 8, '재시', 6),                                   // 재시를 본 학생은 빠진다
+      mk('가상을', 'gc', 3, '정시', 5, { alsoPassed: [{ studentKey: '다라중-가상을', attempt: '재시', score: 90 }] }),   // 다른 열쇠로 통과 — 까닭부터 볼 줄
+      mk('테스트갑', 'ch1', 6, '정시', 3), mk('가상갑', 'ch2', 4, '정시', 2)                                      // 3일은 들고 2일은 빠진다
+    ], stale: [ mk('가상병', 'ch1', 5, '정시', 30), mk('가상병', 'ch1', 7, '정시', 20), mk('가상갑', 'ch1', 2, '정시', 40, { inRoster: false }) ] };
+    const posts = [];
+    await page.route('**/macros/s/**', route => {
+      const r = route.request(), u = new URL(r.url()), cb = u.searchParams.get('callback') || '', act = u.searchParams.get('action');
+      let body = { ok: true };
+      if (r.method() === 'POST') { try { posts.push(JSON.parse(r.postData() || '{}')); } catch (e) {} }
+      else if (act === 'pending') body.pending = P;
+      else if (act === 'absentees') body.absentees = { classes: [], generatedAt: 'T' };
+      else if (act === 'passed') body.passed = { passed: [], generatedAt: 'T' };
+      const j = JSON.stringify(body);
+      return route.fulfill({ status: 200, contentType: cb ? 'application/javascript' : 'application/json', body: cb ? cb + '(' + j + ');' : j });
+    });
+    await page.goto(BASE + 'pending.html'); await page.waitForSelector('.nscard', { timeout: 15000 });
+    assert(/^재시 미시작/.test(await page.$eval('.sec-h', e => e.textContent)), '맨 위 묶음이 «재시 미시작» 이 아니다');
+    const lines = () => page.$$eval('.nsrow', es => es.map(e => e.querySelector('.nsname').textContent + ' ' + e.querySelector('.nswhat').textContent));
+    const got = await lines();
+    assert(got.length === 2, '두 줄(가상병 · 테스트갑)이어야 한다: ' + got.join(' | '));
+    assert(/^가상병 .*5·7·9회 · 30일째/.test(got[0]) && /^테스트갑 .*6회 71\.00점 · 3일째/.test(got[1]), '오래된 순 · 회차 모음이 다르다: ' + got.join(' | '));
+    /* 한 회차면 아래 «재시 필요» 줄의 1단계와 같은 글 · 보낸 표시는 두 자리에 함께 */
+    const clip = async sel => { await page.click(sel); await page.waitForTimeout(400); return page.evaluate(() => navigator.clipboard.readText()); };
+    const top = await clip('.nsrow:nth-child(2) .copybtn');
+    const m1 = posts.filter(p => p.action === 'marksent')[0];
+    assert(m1 && m1.kind === 'pend' && m1.name === '테스트갑' && Number(m1.round) === 6 && m1.stage === '1단계', '보낸 표시가 다르다: ' + JSON.stringify(m1));
+    const below = await page.evaluate(() => { const r = [].slice.call(document.querySelectorAll('.row')).filter(e => /테스트갑/.test(e.textContent))[0]; r.querySelector('.copybtn.s1').click(); return r.querySelector('.sentslot').textContent; });
+    await page.waitForTimeout(300);
+    assert(/보냄/.test(below), '아래 줄에는 보낸 표시가 안 붙었다');
+    assert(top.length > 80 && top === await page.evaluate(() => navigator.clipboard.readText()), '맨 위에서 복사한 글이 아래 1단계와 다르다');
+    /* 여러 회차는 한 통 */
+    const many = await clip('.nsrow:nth-child(1) .copybtn');
+    assert(/5·7·9회 재시가 아직 남아/.test(many) && /가장 오래된 5회부터/.test(many) && /student=5/.test(many), '여러 회차 글이 다르다: ' + many);
+    assert(posts.some(p => p.action === 'marksent' && p.name === '가상병' && Number(p.round) === 5), '가상병 보낸 표시가 없다');
+    await assertNoOverflow(page, 'pending-notstarted');
+    /* 해당 학생이 없으면 묶음도 없다 */
+    P = { activeDays: 14, generatedAt: 'T', active: [mk('가상을', 'ch1', 8, '재시', 6)], stale: [] };
+    await page.reload(); await page.waitForSelector('.row', { timeout: 15000 });
+    assert(!(await page.$('.nscard')) && !(await page.$$eval('.sec-h', es => es.map(e => e.textContent).join('|'))).includes('재시 미시작'), '해당 학생이 없는데 묶음이 섰다');
+  }, { clipboard: true, adminGate: true });
+
   /* ── 5-2. 「같은 사람으로 처리해 줘」 ────────────────────────────────
      합치는 함수는 오래전부터 있었지만 **스크립트 편집기에서만** 부를 수 있었다.
      걸지 않은 자는 없는 자와 같다 — 화면에 문이 났는지, 그 문이 무엇을 합칠지
