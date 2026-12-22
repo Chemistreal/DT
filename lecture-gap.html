@@ -37,6 +37,23 @@ td.r{width:150px;font-size:11.5px;color:var(--muted)}
 .scroll{overflow-x:auto}
 footer{max-width:940px;margin:0 auto;padding:10px 16px 34px;
        font-size:11.5px;color:var(--muted)}
+.lo{margin-top:26px;padding-top:18px;border-top:1px solid var(--line)}
+.lo h2{margin:0 0 4px;font-size:18px;color:var(--navy)}
+.lo h2 span{font-size:12px;color:var(--muted);font-weight:600;margin-left:6px}
+.lo .why{font-size:12.5px;color:var(--ink-2);margin:0 0 12px}
+.lo .msg{background:#fff;border:1px solid var(--line);border-radius:9px;padding:11px 14px;
+         font-size:12.5px;color:var(--ink-2);margin-bottom:12px}
+.lo .msg.bad{border-left:3px solid var(--rust)}
+.lo button{font:inherit;font-size:12.5px;min-height:44px;padding:8px 14px;border-radius:9px;
+           border:1px solid var(--navy);background:#fff;color:var(--navy);cursor:pointer;margin:0 8px 8px 0}
+.lo td.l{color:var(--ink);font-weight:700}
+.lo td.l small,.lo td.m small{display:block;font-weight:400;color:var(--muted);font-size:11.5px}
+.lo .d{width:92px;font-size:11.5px;color:var(--muted);white-space:nowrap}
+.lo details{background:#fff;border:1px solid var(--line);border-radius:10px;padding:4px 14px;margin-top:14px}
+.lo summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--ink);padding:9px 0;min-height:44px}
+.lo ul{margin:0 0 12px;padding-left:18px;font-size:12.5px;color:var(--ink-2);columns:2;column-gap:28px}
+.lo li small{color:var(--muted)}
+@media(max-width:700px){.lo ul{columns:1}.lo .d{display:none}}
 @media(max-width:700px){td.t{width:auto}td.r{display:none}}
 </style><style id="ct-theme" data-v="4" data-fam="tool" data-seal="1">/* 이 조각은 tools/theme.py 가 넣습니다. 손으로 고치지 마세요 —
    다음 실행에서 덮어써집니다. 색을 바꾸려면 그 파일을 고치세요. */
@@ -60,5 +77,63 @@ html{color-scheme:light;-webkit-text-size-adjust:100%}
 <div class="c">주제<b>0개</b></div>
 <div class="c">걸린 문항<b>0개</b></div>
 </div>
-<div class="lead"><b>지금은 없다.</b> DT 에 나오는 개념이 모두 강의 한 편에 이어져 있다. 새 회차에 강의 없는 개념이 들어오면 여기에 다시 줄이 선다.</div></div>
-<footer>이 화면은 <code>tools/gen_lecture_gap.py</code> 가 <code>concept-lecture-dt.json</code> 의 unmapped 와 <code>appdata/round_*.json</code> 에서 만든다. 손으로 고치지 마라.</footer></body></html>
+<div class="lead"><b>지금은 없다.</b> DT 에 나오는 개념이 모두 강의 한 편에 이어져 있다. 새 회차에 강의 없는 개념이 들어오면 여기에 다시 줄이 선다.</div>
+<section class="lo" id="lecopen" aria-labelledby="lo-h"><h2 id="lo-h">강의 문이 열렸나<span>최근 30일</span></h2><p class="why">성적표의 «▶ 개념 강의 보기» 를 누른 횟수다. <b>누가 눌렀는지는 남기지 않는다</b> — 문마다 횟수만 센다. 선생님 화면 · 미리보기 · 시험용 기록에서 누른 것은 세지 않는다.</p><div class="sum" id="lo-sum" hidden></div><div class="msg" id="lo-msg" role="status" aria-live="polite">불러오는 중입니다…</div><div class="scroll"><table id="lo-tbl" hidden><thead><tr><th scope="col">횟수</th><th scope="col">강의</th><th scope="col">개념</th><th scope="col" class="d">마지막 날</th></tr></thead><tbody id="lo-body"></tbody></table></div><details id="lo-never" hidden><summary>한 번도 안 열린 강의 <span id="lo-never-n">0</span>편 — 문이 달린 133편 가운데</summary><ul id="lo-never-l"></ul></details></section>
+<script>
+(function(){
+var EXEC="https://script.google.com/macros/s/AKfycbzvFaPXgEgCBQ8HowtP8tPTtdiIVFtmZSUf0KFXUOVOh3ektrFMkz4KSR4I52LDBzB8rw/exec", LEC={"001":["원자의 구조와 동위원소",42],"002":["빛의 이중성과 전자기파",1],"003":["수소 선스펙트럼과 리드베리",8],"004":["보어 모형과 에너지 양자화",8],"005":["양자수와 오비탈",15],"006":["전자 배치 규칙",17],"007":["가림과 유효핵전하",3],"009":["원소의 기원과 핵합성",4],"010":["방사성 붕괴와 반감기",20],"011":["주기율표의 구조",10],"012":["원자·이온 반지름",8],"013":["이온화에너지",8],"014":["전자친화도",3],"015":["전기음성도",9],"017":["금속·비금속·준금속",8],"018":["옥텟 규칙과 루이스 구조",15],"019":["화학 결합 3종",13],"020":["결합 차수·길이·에너지",7],"021":["형식전하와 공명",5],"022":["VSEPR 기본",10],"023":["분자의 모양",7],"024":["결합각과 고립전자쌍 효과",3],"025":["분자의 극성",15],"026":["혼성 오비탈",6],"027":["시그마·파이 결합",5],"028":["분자 간 힘 개요",10],"029":["분산력",13],"030":["쌍극자-쌍극자 힘",6],"031":["수소 결합",20],"032":["분자 간 힘과 끓는점",13],"033":["용해도: 비슷한 것끼리 녹는다",6],"034":["몰과 아보가드로 수",7],"035":["몰질량",9],"036":["화학식량",22],"037":["화학 반응식과 계수 맞추기",10],"038":["양적 관계",14],"039":["기체 반응 법칙·아보가드로 법칙",13],"040":["몰농도",25],"041":["한계 반응물",3],"042":["수득률",2],"044":["기체 압력과 기본 성질",7],"045":["보일·샤를 법칙",7],"046":["이상기체 방정식",16],"047":["부분압력",18],"048":["기체 분자 운동론·확산",22],"049":["실제 기체",23],"050":["증발과 증기압",26],"051":["끓는점과 상평형",20],"052":["용해 과정과 용해도",14],"053":["기체의 용해도",9],"054":["농도 표현: 몰랄·몰분율",23],"055":["총괄성 개요",16],"056":["끓는점 오름·어는점 내림",13],"057":["삼투압",24],"058":["고체의 분류",2],"059":["결정 격자와 단위 세포",2],"060":["금속 결정 구조",4],"061":["이온 결정 구조",10],"062":["공유 결정·분자 결정",11],"063":["고체 성질 종합",3],"064":["발열·흡열 반응",13],"065":["엔탈피와 반응 엔탈피",27],"066":["결합 에너지",11],"067":["헤스 법칙",8],"068":["표준 생성 엔탈피",11],"069":["비열과 열량 측정",13],"070":["상태 변화의 엔탈피",9],"071":["엔트로피와 경우의 수",26],"072":["깁스 자유 에너지와 자발성",21],"073":["가역 반응과 동적 평형",11],"074":["평형 상수 K",7],"075":["평형 상수 계산과 의미",4],"076":["반응 지수 Q와 평형 예측",4],"077":["르샤틀리에 원리: 농도",7],"078":["르샤틀리에: 압력",4],"079":["르샤틀리에: 온도·촉매",4],"080":["평형 이동 종합",2],"081":["산과 염기의 정의",11],"082":["짝산-짝염기",6],"083":["물의 자동 이온화와 Kw",16],"084":["pH와 pOH",25],"085":["산과 염기의 세기",16],"086":["약산의 이온화 상수 Ka",9],"087":["약염기 Kb와 Ka·Kb 관계",5],"088":["다양성자산",1],"089":["염의 액성",11],"090":["완충 용액",14],"091":["지시약과 pH 측정",4],"093":["중화 반응",21],"094":["중화의 양적 관계",15],"095":["중화 적정",14],"096":["적정 곡선·중화점",20],"097":["중화 반응 종합",2],"098":["산화수",13],"099":["산화·환원의 정의",5],"100":["산화수와 산화·환원",4],"101":["산화제·환원제",12],"102":["산화 환원 반응식의 균형",9],"103":["금속의 반응성",6],"104":["화학 전지",21],"105":["전기 분해",6],"106":["산화 환원 종합",9],"107":["반응 속도의 정의",8],"108":["충돌 이론",3],"109":["활성화 에너지",3],"110":["농도와 반응 속도",10],"111":["온도와 반응 속도",14],"112":["촉매",12],"113":["반응 속도 종합",2],"114":["탄소 화합물의 특징",5],"115":["탄화수소",4],"116":["작용기 개론",6],"117":["알코올·에터",10],"118":["카보닐·카복실산·에스터",14],"119":["이성질체",6],"120":["방향족",1],"121":["탄소 화합물 종합",2],"122":["착이온과 배위 결합",11],"123":["리간드와 배위수",4],"124":["착물의 구조와 성질",10],"126":["오비탈의 마디",3],"127":["물질의 분류와 기본 정의",11],"128":["화학과 인류",7],"129":["볼타 전지와 건전지",8],"130":["이차 전지와 연료 전지",6],"131":["표준 전극 전위와 농도",10],"132":["전해질과 전기 전도도",8],"133":["원자 모형의 역사",10],"134":["화학의 기본 법칙",8],"135":["측정과 유효숫자",13],"136":["질량 결손과 핵에너지",5],"137":["내부 에너지와 열역학 제1법칙",4],"138":["분자 오비탈",2]}, CN={"ch1":"화학Ⅰ","ch1s":"화학Ⅰ 심화","ch2":"화학Ⅱ","ch2n":"화학Ⅱ 2022","gc":"일반화학"}, DAYS=30;
+var $=function(id){ return document.getElementById(id); };
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+/* 관리 열쇠 — 다른 선생님 화면과 같은 자리(dt_admtok). 서버에 열쇠를 안 정했으면 없이도 읽힌다. */
+function tok(){ try{ return (localStorage.getItem('dt_admtok')||'').trim(); }catch(e){ return ''; } }
+function msg(t, bad, btn){ var m=$('lo-msg'); m.className='msg'+(bad?' bad':''); m.innerHTML=esc(t)+(btn||''); m.hidden=false; }
+function secName(s){ return s==='q' ? '확인 문제' : (/^s\d\d$/.test(s) ? '§'+s.slice(1) : ''); }
+function lecName(no){ return (LEC[no]&&LEC[no][0]) || '(지금 표에 없는 강의)'; }
+function show(j){
+  if(j && j.needToken){
+    msg('이 표는 관리 열쇠가 있어야 보입니다.', true, ' <button type="button" id="lo-key">관리 열쇠 넣기</button>');
+    $('lo-key').addEventListener('click', function(){
+      var v=prompt('관리 열쇠를 넣어 주세요.\n(Apps Script › 프로젝트 설정 › 스크립트 속성 DT_ADMIN_KEY 의 값 · 이 기기에 기억합니다)');
+      if(v==null || !String(v).trim()) return;
+      try{ localStorage.setItem('dt_admtok', String(v).trim()); }catch(e){}
+      load();
+    });
+    return;
+  }
+  if(!j || j.ok!==true || !Array.isArray(j.rows) || !Array.isArray(j.opened)){
+    msg('서버가 아직 이 표를 주지 않습니다. 서버가 새 판으로 바뀌기 전이거나 잠시 답이 없는 것입니다.', true,
+        ' <button type="button" id="lo-again">다시 불러오기</button>');
+    $('lo-again').addEventListener('click', load); return;
+  }
+  var all=Object.keys(LEC).sort(), seen={}; j.opened.forEach(function(o){ if(o && o.n>0) seen[o.lec]=1; });
+  var never=all.filter(function(no){ return !seen[no]; });
+  var lec30={}; j.rows.forEach(function(r){ lec30[r.lec]=1; });
+  $('lo-sum').innerHTML='<div class="c">최근 '+DAYS+'일 열린 횟수<b>'+j.total+'번</b></div>'
+    +'<div class="c">그동안 열린 강의<b>'+Object.keys(lec30).length+'편</b></div>'
+    +'<div class="c">한 번도 안 열린 강의<b>'+never.length+'편</b>문이 달린 '+all.length+'편 가운데</div>';
+  $('lo-sum').hidden=false;
+  if(!j.from){ msg('아직 한 번도 세지 않았습니다. 성적표에서 «▶ 개념 강의 보기» 를 누르면 그때부터 여기에 줄이 섭니다.'); }
+  else if(!j.rows.length){ msg('최근 '+DAYS+'일에는 열린 강의 문이 없습니다. (세기 시작한 날 '+esc(j.from)+' · 그 뒤 모두 '+j.all+'번)'); }
+  else { msg('세기 시작한 날 '+esc(j.from)+' · 그 뒤 모두 '+j.all+'번. 많이 열린 문이 위에 있습니다.'); }
+  var tb=$('lo-body'); tb.innerHTML=j.rows.map(function(r){
+    var sec=secName(r.sec);
+    return '<tr><td class="n">'+r.n+'</td><td class="l">'+esc(r.lec)+'강 '+esc(lecName(r.lec))+(sec?'<small>'+esc(sec)+'</small>':'')+'</td>'
+      +'<td class="m">'+esc(r.mis)+'<small>'+esc(CN[r.course]||r.course)+'</small></td><td class="d">'+esc(r.last||'')+'</td></tr>';
+  }).join('');
+  $('lo-tbl').hidden=!j.rows.length;
+  $('lo-never-n').textContent=never.length;
+  $('lo-never-l').innerHTML=never.map(function(no){ return '<li>'+esc(no)+'강 '+esc(lecName(no))+' <small>· 이 강의로 가는 개념 '+LEC[no][1]+'개</small></li>'; }).join('');
+  $('lo-never').hidden=!never.length;
+}
+function load(){
+  msg('불러오는 중입니다…');
+  var t=tok();
+  fetch(EXEC+'?action=lecopens&days='+DAYS+(t?'&token='+encodeURIComponent(t):'')+'&t='+Date.now(), {cache:'no-store'})
+    .then(function(r){ return r.json(); }).then(show)
+    .catch(function(){ msg('지금 서버에서 받지 못했습니다. 주소나 자료에는 문제가 없습니다.', true, ' <button type="button" id="lo-again">다시 불러오기</button>');
+      $('lo-again').addEventListener('click', load); });
+}
+load();
+})();
+</script></div>
+<footer>이 화면은 <code>tools/gen_lecture_gap.py</code> 가 <code>concept-lecture-dt.json</code> 의 unmapped 와 <code>appdata/round_*.json</code> 에서 만든다. 손으로 고치지 마라. «강의 문이 열렸나» 의 횟수만 열 때마다 서버에서 받는다.</footer></body></html>

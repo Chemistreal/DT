@@ -1267,6 +1267,9 @@ function readOne_(action, e, token) {
   if (action === 'surveyOne') { return surveyOne_(e.parameter.student, e.parameter.survey); }
   if (action === 'views') { if (!adminOk_(token)) return deny;
     return { ok: true, views: viewsList_() }; }
+  /* 강의 문이 열린 횟수(이름 · 코드 없음). 선생님이 보는 표라 수업 문자와 같은 잠금을 따른다. */
+  if (action === 'lecopens') { if (!lockOk_(token)) return denied_();
+    return lecStats_(e.parameter.days); }
   /* 수입은 명단·점수와 다른 종류다. 이 창구만은 **진짜 토큰**을 받는다
      (adminOk_ 는 지금 전체 공개라 아무나 통과한다). 속성이 비어 있으면 아예 닫는다. */
   /* 서버가 지금 어느 판인지 · 저장이 살아 있는지(개인정보 없음). 배포 워크플로와 매일 점검이 읽는다. */
@@ -1338,6 +1341,9 @@ function doGet_(e) {
   _CB_ = String((e.parameter && e.parameter.callback) || '').trim();
   /* 선생님 화면이 부르는 창구에서만 트리거를 살핀다. 학부모 성적표 경로
      (?student=)는 action 이 없으므로 여기 안 걸린다. */
+  /* 강의 문 세기(이름 · 코드 없음 · lecOpen_). 학생 화면이 부르므로 트리거 점검보다 앞에서 받고 끝낸다.
+     묶음 창구(bundle)에는 넣지 않는다 — 읽기만 묶는 자리다. */
+  if (action === 'lecopen') return json_(lecOpen_(e.parameter));
   if (action) ensureTriggers_();
   /* 읽기 창구는 한자리(readOne_)에 모아 두고, 묶음 창구가 그것을 여러 번 부른다.
      여기서 갈라 적으면 언젠가 한쪽만 고쳐진다. */
@@ -3128,7 +3134,7 @@ function sendNeeded_() {
      닿으면 비운 뒤 쓰기가 예외로 죽어 **빈 탭**이 남았을 것이다(2026-10-26 사고와 같은 종류). 이제
      ① 쓰기 전에 행을 늘리고(ensureRows_) ② 새 내용을 먼저 쓴 뒤 ③ 남는 아랫줄만 지운다 — 중간에 죽어도 옛 문자가 남는다. */
 /* ── 기록용 탭은 숨긴다 (2026-12-12 선생님: «알아서 숨겨») ─────────────────────
-   이름이 «_» 로 시작하는 탭(_오류 · _병합기록 · _링크별칭 · _옛링크 · _정리기록 · _roster · _이름코드 · _열람 ·
+   이름이 «_» 로 시작하는 탭(_오류 · _병합기록 · _링크별칭 · _옛링크 · _정리기록 · _roster · _이름코드 · _열람 · _강의열람 ·
    _안내기록 · _미룸 · _수입 · _meta …)은 서버가 쓰는 기록이다. 선생님이 보실 탭은 결과 · 문자발송 · 심화기록이다.
    탭마다 **한 번만** 숨긴다 — 선생님이 일부러 다시 펼친 탭을 10분마다 도로 숨기면 안 된다(HID_TABS 에 이름을 적어 둔다).
    새로 생긴 기록 탭은 다음 문자발송 갱신(저장 직후 또는 10분 트리거) 때 숨겨진다. 실패해도 본래 일은 막지 않는다. */
@@ -3623,6 +3629,89 @@ function viewsList_() {
                at: v[k].at, ts: v[k].ts, n: v[k].n });
   }
   out.sort(function (a, b) { return b.ts - a.ts; });
+  return out;
+}
+
+/* ── 강의 문이 실제로 열리나 「_강의열람」 (2026-12-22 · 개선 분석 8) ─────────────────
+   성적표의 «▶ 개념 강의 보기» 는 DT 개념을 모두 강의에 이어 두었다(4440/4440). 그런데 그 문을 실제로 누르는지는
+   아무도 몰랐다 — 「_열람」 은 성적표를 열었나만 센다. 여기서는 **어느 문이 몇 번 눌렸나**만 센다.
+     적는 열   날짜 · 과목 · 개념 · 강의 · 절 · 화면 · 횟수   (하루 · 같은 문마다 한 줄 — 다시 누르면 횟수만 오른다)
+     쓰기      ?action=lecopen&c=과목&m=개념&l=강의 번호&s=절&v=화면   (report.html 이 문을 누를 때 기다리지 않고 부른다)
+     읽기      ?action=lecopens&days=30   (lecture-gap.html · 관리 열쇠를 정했으면 열쇠가 있어야 준다)
+   ⚠ **누가 눌렀는지는 받지도 적지도 않는다.** 요청에 학생 코드 · 이름 · 회차가 없다. 그래서 «강의를 본 학생의
+     재시 점수가 오르나» 는 이 탭으로 못 본다 — 그러려면 학생별로 남겨야 하고, 그것은 선생님이 정하실 일이다.
+   ⚠ 쓰기가 GET 인 까닭: 옛 판 서버는 모르는 POST 를 **응시 저장**으로 받는다(doPost_ 의 맨 끝 길). 화면이 서버보다
+     먼저 배포된 사이에 누른 한 번이 결과 탭에 빈 줄을 만들면 안 된다. 모르는 action 의 GET 은 아무 일도 안 한다.
+   ⚠ 주소만 알면 누구나 부를 수 있는 창구다. 그래서 꼴(과목 · 강의 번호 · 절 · 화면)이 맞는 것만, 개념은 60자까지 · 꺾쇠와 주소 없이,
+     하루에 LECOPEN_DAY_MAX 번 · 서로 다른 문 LECOPEN_DAY_KEYS 개까지만 센다. 넘거나 틀리면 조용히 버린다.
+     탭이 LECOPEN_ROWS_MAX 줄에 닿으면 새 줄은 더 만들지 않는다(평소 쓰임으로는 몇 해 걸린다 · 그때는 옛 줄을 지우면 된다).
+   공개 백업(dailyBackup)에는 싣지 않는다. 세다가 실패해도 화면에는 아무 일도 없다(통째로 감싼다). */
+var LECOPEN_TAB = '_강의열람';
+var LECOPEN_HEAD = ['날짜', '과목', '개념', '강의', '절', '화면', '횟수'];
+var LECOPEN_DAY_MAX = 2000, LECOPEN_DAY_KEYS = 500, LECOPEN_ROWS_MAX = 50000;
+function lecCell_(v) { return String(v == null ? '' : v).replace(/^'/, ''); }
+function lecNo_(v) { var s = String(v == null ? '' : v).trim(); return /^\d{1,3}$/.test(s) ? ('00' + s).slice(-3) : ''; }   // 시트가 «027» 을 27 로 바꿔 놓아도 읽는다
+function lecOpenClean_(p) {
+  p = p || {};
+  var c = String(p.c || ''), l = String(p.l || ''), s = String(p.s || ''), v = String(p.v || 'report');
+  var m = String(p.m == null ? '' : p.m).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^'+/, '');
+  if (!Object.prototype.hasOwnProperty.call(DT_COURSES, c)) return null;
+  if (!/^\d{3}$/.test(l) || l === '000') return null;
+  if (!/^(s\d\d|q)?$/.test(s) || !/^[a-z]{2,8}(-[a-z]{2,10})?$/.test(v)) return null;
+  /* 개념 이름은 길어야 스무 자 남짓이고 꺾쇠 · 주소가 없다. 선생님 표에 남의 글 · 링크가 실리지 않게 그런 것은 버린다. */
+  if (!m || m.length > 60 || /[<>]|:\/\/|www\./i.test(m)) return null;
+  return { c: c, m: m, l: l, s: s, v: v };
+}
+function lecOpen_(p) {
+  var x = lecOpenClean_(p), no = { ok: true, counted: false };
+  if (!x) return no;
+  var lock = null;
+  if (typeof LockService !== 'undefined') { lock = LockService.getScriptLock(); try { lock.waitLock(5000); } catch (eL) { return no; } }
+  try {
+    var ss = ss_(), sh = ss.getSheetByName(LECOPEN_TAB);
+    if (!sh) { sh = ss.insertSheet(LECOPEN_TAB); sh.appendRow(LECOPEN_HEAD); }
+    /* 오늘 줄은 맨 아래에 모여 있다(날짜 차례로 붙는다). 그래서 끝의 몇백 줄만 읽는다. */
+    var today = todayStr_(), last = sh.getLastRow(), n = Math.min(Math.max(last - 1, 0), LECOPEN_DAY_KEYS + 20), top = last - n + 1;
+    var tail = n ? sh.getRange(top, 1, n, LECOPEN_HEAD.length).getValues() : [], sum = 0, keys = 0, at = -1;
+    for (var i = tail.length - 1; i >= 0; i--) {
+      if (dayStr_(tail[i][0]) !== today) break;
+      keys++; sum += Number(tail[i][6]) || 0;
+      if (at < 0 && String(tail[i][1]) === x.c && lecCell_(tail[i][2]) === x.m && lecNo_(tail[i][3]) === x.l
+          && String(tail[i][4] || '') === x.s && String(tail[i][5] || '') === x.v) at = i;
+    }
+    if (sum >= LECOPEN_DAY_MAX) return no;
+    if (at >= 0) { sh.getRange(top + at, 7).setValue((Number(tail[at][6]) || 0) + 1); return { ok: true, counted: true }; }
+    if (keys >= LECOPEN_DAY_KEYS || last >= LECOPEN_ROWS_MAX) return no;
+    var row = last + 1; ensureRows_(sh, row);
+    sh.getRange(row, 1, 1, 6).setNumberFormat('@');                    // «027» · «2026-12-22» · «2:1» 이 숫자 · 날짜 · 시각으로 바뀌지 않게
+    sh.getRange(row, 1, 1, LECOPEN_HEAD.length).setValues([[today, x.c, /^[=+\-@']/.test(x.m) ? "'" + x.m : x.m, x.l, x.s, x.v, 1]]);
+    return { ok: true, counted: true };
+  } catch (e) { return no; }
+  finally { if (lock) { try { lock.releaseLock(); } catch (eR) {} } }
+}
+/* 최근 days 일(오늘 포함)에 열린 문을 (과목 · 개념 · 강의 · 절)로 모은다. opened 는 **여태** 한 번이라도 열린 강의 —
+   화면이 «이어 둔 강의 가운데 한 번도 안 열린 것» 을 셀 때 쓴다. from 은 세기 시작한 날. */
+function lecStats_(days) {
+  var d = intIn_(days, 1, 366) || 30;
+  var out = { ok: true, days: d, since: Utilities.formatDate(new Date(Date.now() - (d - 1) * 864e5), 'Asia/Seoul', 'yyyy-MM-dd'),
+              from: '', total: 0, all: 0, rows: [], opened: [] };
+  var sh = ss_().getSheetByName(LECOPEN_TAB);
+  if (!sh || sh.getLastRow() < 2) return out;
+  var by = {}, ever = {};
+  sh.getRange(2, 1, sh.getLastRow() - 1, LECOPEN_HEAD.length).getValues().forEach(function (r) {
+    var day = dayStr_(r[0]), n = Number(r[6]) || 0, lec = lecNo_(r[3]);
+    if (!day || n < 1 || !lec) return;
+    if (!out.from || day < out.from) out.from = day;
+    out.all += n; ever[lec] = (ever[lec] || 0) + n;
+    if (day < out.since) return;
+    out.total += n;
+    var c = String(r[1] || ''), m = lecCell_(r[2]), s = String(r[4] || ''), v = String(r[5] || ''), k = c + '|' + m + '|' + lec + '|' + s;
+    var o = by[k] || (by[k] = { course: c, mis: m, lec: lec, sec: s, n: 0, last: '', by: {} });
+    o.n += n; if (day > o.last) o.last = day; o.by[v] = (o.by[v] || 0) + n;
+  });
+  out.rows = Object.keys(by).map(function (k) { return by[k]; })
+    .sort(function (a, b) { return b.n - a.n || (a.lec < b.lec ? -1 : a.lec > b.lec ? 1 : 0); });
+  out.opened = Object.keys(ever).sort().map(function (l) { return { lec: l, n: ever[l] }; });
   return out;
 }
 
