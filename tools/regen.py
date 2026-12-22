@@ -99,7 +99,7 @@ def main(argv):
     print('✓ 파이썬 검사 모두 통과. 남은 것(오래 걸림):')
     print('   node tests/test_gs.js && node tests/test_gs_ops.js')
     print('   NODE_PATH=… CHROMIUM_PATH=… node tests/run.js')
-    print('   python3 courses/ch1s/print/check_print.py · courses/ch2n/print/check_print.py (인쇄본을 다시 뽑았을 때)')
+    print('   python3 courses/ch1s/print/check_print.py · courses/ch2n/print/check_print.py · courses/gc/truthbook/check.py --pdf (인쇄본을 다시 뽑았을 때)')
     print('   python3 tools/pdf_store.py push  (PDF 를 다시 찍었으면 — 그다음 pdf_manifest.json 을 커밋)')
     return 0
 

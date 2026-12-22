@@ -1,0 +1,169 @@
+{
+ "round": 4,
+ "title": "열과 일, 그리고 열역학",
+ "toc": "내부 에너지 · 일 · 엔탈피 · 헤스 법칙 · 엔트로피 · 깁스 자유 에너지",
+ "headline": [
+  "에너지는 그대로이고,",
+  "엔트로피는 늘어난다."
+ ],
+ "intro": [
+  "4회차는 **열역학**이다. 열과 일을 더해 내부 에너지를 세고, 압력이 일정할 때의 열을 엔탈피로 옮긴 다음, 엔트로피와 깁스 자유 에너지로 반응이 저절로 가는지 따진다.",
+  "줄기 하나만 잡아라. **제1법칙은 얼마나, 제2법칙은 어느 쪽으로를 말한다.** 부호는 언제나 계의 처지에서 센다. 받으면 (+), 내놓으면 (−)다. 그냥 끝까지 읽어라."
+ ],
+ "steps": [
+  {
+   "unit": "열역학",
+   "tag": "내부 에너지 · 제1법칙",
+   "title": "내부 에너지와 열역학 제1법칙",
+   "trap": {
+    "q": "열역학 제1법칙에 따르면 에너지는 새로 생기거나 사라질 수 있다.",
+    "a": "계가 잃은 만큼 주위가 얻는다. 모습과 자리만 바뀔 뿐 **총량은 그대로**다. 계의 내부 에너지가 300 J 늘었으면 주위는 300 J을 내준 것이다.",
+    "fix": "에너지는 새로 생기거나 사라지지 않고 보존된다."
+   },
+   "truths": [
+    "**내부 에너지**는 계를 이루는 입자의 **운동 에너지와 위치 에너지의 합**이다. 이상 기체의 내부 에너지는 **온도만의 함수**다.",
+    "**제1법칙 ΔU = q + w** — 열과 일은 경로에 따라 달라도, 둘을 더한 **ΔU는 처음과 끝만으로 정해진다**(상태 함수).",
+    "부호는 **계의 처지**에서 센다. 계가 열을 받거나 일을 받으면 (+), 열을 내놓거나 일을 하면 (−)다."
+   ],
+   "fig": {
+    "title": "열과 일의 부호",
+    "svg": "<svg viewBox='0 0 600 186' width='600' height='186'><rect x='220' y='40' width='160' height='92' rx='10' fill='#ededed' stroke='#222' stroke-width='2'/><text x='300' y='74' text-anchor='middle' font-size='16' fill='#222' font-weight='bold'>계</text><text x='300' y='100' text-anchor='middle' font-size='16' fill='#222' font-weight='bold'>ΔU = q + w</text><text x='300' y='24' text-anchor='middle' font-size='13' fill='#555'>주위</text><line x1='96' y1='66' x2='202.4' y2='66' stroke='#222' stroke-width='3'/><polygon points='212,66 200,71 200,61' fill='#222' stroke='none' stroke-width='0'/><text x='150' y='54' text-anchor='middle' font-size='13.5' fill='#222' font-weight='bold'>열을 받는다 q &gt; 0</text><line x1='96' y1='110' x2='202.4' y2='110' stroke='#222' stroke-width='3'/><polygon points='212,110 200,115 200,105' fill='#222' stroke='none' stroke-width='0'/><text x='150' y='132' text-anchor='middle' font-size='13.5' fill='#222' font-weight='bold'>일을 받는다 w &gt; 0</text><line x1='388' y1='66' x2='494.4' y2='66' stroke='#888' stroke-width='3'/><polygon points='504,66 492,71 492,61' fill='#888' stroke='none' stroke-width='0'/><text x='450' y='54' text-anchor='middle' font-size='13.5' fill='#222'>열을 내놓는다 q &lt; 0</text><line x1='388' y1='110' x2='494.4' y2='110' stroke='#888' stroke-width='3'/><polygon points='504,110 492,115 492,105' fill='#888' stroke='none' stroke-width='0'/><text x='450' y='132' text-anchor='middle' font-size='13.5' fill='#222'>일을 한다 w &lt; 0</text><text x='300' y='168' text-anchor='middle' font-size='14' fill='#222'>열 500 J을 받고 200 J의 일을 하면   ΔU = (+500) + (−200) = +300 J</text></svg>",
+    "cap": "들어오면 (+), 나가면 (−)"
+   },
+   "deep": "이상 기체가 **등온 팽창**하면 온도가 그대로라 ΔU = 0이다. 그러면 q = −w, 곧 받은 열이 **모두 바깥에 한 일**로 나간다. 진공으로 퍼지면 밀어낼 것이 없어 일도 0이다.",
+   "next": "일을 부피 변화로 직접 계산한다."
+  },
+  {
+   "unit": "열역학",
+   "tag": "일 · 정적과 정압",
+   "title": "부피가 변할 때의 일",
+   "trap": {
+    "q": "계가 외부에 일을 하면(기체 팽창) 일의 부호는 w > 0이다.",
+    "a": "바깥에 일을 해 주면 계는 그만큼 에너지를 **잃는다**. w = −PΔV에서 팽창은 ΔV > 0이므로 **w < 0**이다.",
+    "fix": "계가 외부에 일을 하면 w < 0이다."
+   },
+   "truths": [
+    "일정한 외부 압력에서 **w = −PΔV**다. 기체가 팽창하면 w < 0, 압축되면 w > 0이다.",
+    "**정적 과정**은 w = 0이라 **ΔU = qv**, **정압 과정**은 드나든 열이 **ΔH = qp**와 같다.",
+    "1 atm에서 부피가 2 L 늘면 w = −(1 atm)(2 L) = −2 L·atm이고, 1 L·atm ≈ 101 J이므로 약 **−203 J**이다."
+   ],
+   "fig": {
+    "title": "뚜껑을 고정하느냐, 풀어 두느냐",
+    "svg": "<svg viewBox='0 0 600 200' width='600' height='200'><path d='M52 28 L52 150 L168 150 L168 28' fill='none' stroke='#222' stroke-width='2.2'/><rect x='54' y='88' width='112' height='61' fill='#ededed' stroke='none' stroke-width='0'/><rect x='54' y='77' width='112' height='11' fill='#777' stroke='#222' stroke-width='1.2'/><rect x='54' y='66' width='12' height='10' fill='#222' stroke='#222' stroke-width='1'/><rect x='154' y='66' width='12' height='10' fill='#222' stroke='#222' stroke-width='1'/><text x='110' y='125' text-anchor='middle' font-size='13' fill='#444'>기체</text><text x='110' y='172' text-anchor='middle' font-size='14' fill='#222' font-weight='bold'>정적 과정(부피 일정)</text><text x='110' y='192' text-anchor='middle' font-size='13' fill='#333'>w = 0 → ΔU = q<tspan dy='3.4' font-size='9.6'>v</tspan></text><path d='M342 28 L342 150 L458 150 L458 28' fill='none' stroke='#222' stroke-width='2.2'/><rect x='344' y='66' width='112' height='83' fill='#ededed' stroke='none' stroke-width='0'/><rect x='344' y='55' width='112' height='11' fill='#777' stroke='#222' stroke-width='1.2'/><text x='400' y='114' text-anchor='middle' font-size='13' fill='#444'>기체</text><text x='400' y='172' text-anchor='middle' font-size='14' fill='#222' font-weight='bold'>정압 과정(압력 일정)</text><text x='400' y='192' text-anchor='middle' font-size='13' fill='#333'>w = −PΔV → ΔH = q<tspan dy='3.4' font-size='9.6'>p</tspan></text><line x1='342' y1='98' x2='458' y2='98' stroke='#888' stroke-width='1.1' stroke-dasharray='4 3'/><line x1='474' y1='98' x2='474' y2='66.4' stroke='#222' stroke-width='1.8'/><polygon points='474,60 477.4,68 470.6,68' fill='#222' stroke='none' stroke-width='0'/><text x='482' y='84' text-anchor='start' font-size='13' fill='#222' font-weight='bold'>ΔV &gt; 0</text><text x='182' y='84' text-anchor='start' font-size='12.5' fill='#444'>고정된 뚜껑</text><text x='482' y='104' text-anchor='start' font-size='12.5' fill='#444'>뚜껑을 밀어 올린다</text><line x1='290' y1='24' x2='290' y2='190' stroke='#bbb' stroke-width='1' stroke-dasharray='4 3'/></svg>",
+    "cap": "같은 열을 주어도 뚜껑이 움직이면 일부가 일로 나간다"
+   },
+   "deep": "정압에서 ΔH와 ΔU의 차이는 **PΔV = ΔnRT**다. N₂ + 3H₂ → 2NH₃는 기체가 4몰에서 2몰로 줄어, 25 °C에서 ΔH가 ΔU보다 약 5.0 kJ 작다.",
+   "next": "정압에서 드나든 열이 곧 엔탈피 변화다."
+  },
+  {
+   "unit": "열역학",
+   "tag": "엔탈피 · 비열",
+   "title": "엔탈피 변화와 열량계",
+   "trap": {
+    "q": "엔탈피는 H = U − PV로 정의된다.",
+    "a": "PV는 **더하는** 항이다. H = U + PV라야 일정한 압력에서 ΔH = ΔU + PΔV = q가 되어, **드나든 열이 곧 ΔH**가 된다.",
+    "fix": "엔탈피는 H = U + PV로 정의된다."
+   },
+   "truths": [
+    "엔탈피는 **H = U + PV**이고 상태 함수다. **발열은 ΔH < 0, 흡열은 ΔH > 0**이다.",
+    "온도를 올리는 데 드는 열은 **q = mcΔT**다. **비열이 클수록** 같은 열을 받아도 온도가 덜 오른다.",
+    "**열량계**는 물이 얻거나 잃은 열로 반응에서 드나든 열을 잰다. 물의 온도가 오르면 반응은 발열이다."
+   ],
+   "fig": {
+    "title": "발열과 흡열의 엔탈피",
+    "svg": "<svg viewBox='0 0 600 196' width='600' height='196'><line x1='36' y1='158' x2='36' y2='23.6' stroke='#666' stroke-width='1.4'/><polygon points='36,18 38.9,25 33.1,25' fill='#666' stroke='none' stroke-width='0'/><text x='46' y='26' text-anchor='start' font-size='14' fill='#222'>H</text><line x1='62' y1='52' x2='142' y2='52' stroke='#222' stroke-width='2.6'/><line x1='186' y1='118' x2='266' y2='118' stroke='#222' stroke-width='2.6'/><line x1='142' y1='52' x2='250' y2='52' stroke='#999' stroke-width='1' stroke-dasharray='4 3'/><text x='102' y='43' text-anchor='middle' font-size='14' fill='#222' font-weight='bold'>반응물</text><text x='226' y='138' text-anchor='middle' font-size='14' fill='#222' font-weight='bold'>생성물</text><line x1='160' y1='52' x2='160' y2='110' stroke='#222' stroke-width='2.4'/><polygon points='160,118 155.8,108 164.2,108' fill='#222' stroke='none' stroke-width='0'/><text x='168' y='90' text-anchor='start' font-size='14' fill='#222' font-weight='bold'>ΔH &lt; 0</text><text x='164' y='154' text-anchor='middle' font-size='14' fill='#222' font-weight='bold'>발열 반응</text><text x='164' y='176' text-anchor='middle' font-size='12.5' fill='#444'>열을 주위로 내놓는다 — 주위는 따뜻해진다</text><line x1='338' y1='158' x2='338' y2='23.6' stroke='#666' stroke-width='1.4'/><polygon points='338,18 340.9,25 335.1,25' fill='#666' stroke='none' stroke-width='0'/><text x='348' y='26' text-anchor='start' font-size='14' fill='#222'>H</text><line x1='364' y1='118' x2='444' y2='118' stroke='#222' stroke-width='2.6'/><line x1='488' y1='52' x2='568' y2='52' stroke='#222' stroke-width='2.6'/><line x1='444' y1='118' x2='552' y2='118' stroke='#999' stroke-width='1' stroke-dasharray='4 3'/><text x='404' y='138' text-anchor='middle' font-size='14' fill='#222' font-weight='bold'>반응물</text><text x='528' y='43' text-anchor='middle' font-size='14' fill='#222' font-weight='bold'>생성물</text><line x1='462' y1='118' x2='462' y2='60' stroke='#222' stroke-width='2.4'/><polygon points='462,52 466.2,62 457.8,62' fill='#222' stroke='none' stroke-width='0'/><text x='470' y='90' text-anchor='start' font-size='14' fill='#222' font-weight='bold'>ΔH &gt; 0</text><text x='466' y='154' text-anchor='middle' font-size='14' fill='#222' font-weight='bold'>흡열 반응</text><text x='466' y='176' text-anchor='middle' font-size='12.5' fill='#444'>열을 주위에서 받는다 — 주위는 차가워진다</text><line x1='312' y1='14' x2='312' y2='186' stroke='#bbb' stroke-width='1' stroke-dasharray='4 3'/></svg>",
+    "cap": "화살표가 내려가면 열을 내놓고, 올라가면 받는다"
+   },
+   "deep": "같은 열 1000 J을 100 g에 주면 비열이 4.18 J/(g·°C)인 물은 **약 2.4 °C**, 0.45 J/(g·°C)인 철은 **약 22 °C** 오른다. 물이 열을 많이 담아 두는 까닭이다.",
+   "next": "H는 상태 함수라 길을 나누어 더할 수 있다."
+  },
+  {
+   "unit": "열역학",
+   "tag": "생성 엔탈피 · 헤스",
+   "title": "생성 엔탈피와 헤스 법칙",
+   "trap": {
+    "q": "표준 반응 엔탈피는 (반응물 ΔHf° 합) − (생성물 ΔHf° 합)이다.",
+    "a": "변화량은 언제나 **나중 − 처음**이다. 생성물의 합에서 반응물의 합을 뺀다. 거꾸로 빼면 발열 반응이 흡열로 나온다.",
+    "fix": "(생성물 ΔHf° 합) − (반응물 ΔHf° 합)이다."
+   },
+   "truths": [
+    "**표준 생성 엔탈피**는 성분 홑원소 물질의 가장 안정한 형태에서 물질 1몰이 생길 때의 엔탈피 변화다. **홑원소 물질의 값은 0**이다.",
+    "**헤스 법칙** — 엔탈피 변화는 경로와 무관하다. 그래서 ΔH° = **생성물의 ΔHf° 합 − 반응물의 ΔHf° 합**이다(계수를 곱한다).",
+    "결합 엔탈피로 셀 때는 **끊은 결합의 합 − 만든 결합의 합**이다. 끊을 때 흡열, 만들 때 발열이기 때문이다."
+   ],
+   "fig": {
+    "title": "CH₄의 연소를 두 길로",
+    "svg": "<svg viewBox='0 0 600 200' width='600' height='200'><line x1='28' y1='186' x2='28' y2='21.6' stroke='#666' stroke-width='1.4'/><polygon points='28,16 30.9,23 25.1,23' fill='#666' stroke='none' stroke-width='0'/><text x='38' y='24' text-anchor='start' font-size='14' fill='#222'>H</text><line x1='60' y1='34' x2='470' y2='34' stroke='#222' stroke-width='2.6'/><line x1='60' y1='62' x2='250' y2='62' stroke='#222' stroke-width='2.6'/><line x1='60' y1='178' x2='470' y2='178' stroke='#222' stroke-width='2.6'/><text x='300' y='26' text-anchor='middle' font-size='13.5' fill='#222' font-weight='bold'>C(s) + 2H₂(g) + 2O₂(g) — 홑원소 물질, 기준 0</text><text x='158' y='80' text-anchor='middle' font-size='13.5' fill='#222' font-weight='bold'>CH₄(g) + 2O₂(g)</text><text x='265' y='172' text-anchor='middle' font-size='13.5' fill='#222' font-weight='bold'>CO₂(g) + 2H₂O(l)</text><line x1='96' y1='34' x2='96' y2='53.6' stroke='#222' stroke-width='2.2'/><polygon points='96,60 92.6,52 99.4,52' fill='#222' stroke='none' stroke-width='0'/><text x='104' y='52' text-anchor='start' font-size='13.5' fill='#222' font-weight='bold'>−74.8</text><line x1='96' y1='88' x2='96' y2='167.8' stroke='#222' stroke-width='2.2'/><polygon points='96,175 92.2,166 99.8,166' fill='#222' stroke='none' stroke-width='0'/><text x='104' y='134' text-anchor='start' font-size='14.5' fill='#222' font-weight='bold'>ΔH° = −890.3 kJ</text><line x1='420' y1='34' x2='420' y2='167.8' stroke='#777' stroke-width='2.2'/><polygon points='420,175 416.2,166 423.8,166' fill='#777' stroke='none' stroke-width='0'/><text x='428' y='104' text-anchor='start' font-size='13.5' fill='#222' font-weight='bold'>−965.1</text><text x='428' y='122' text-anchor='start' font-size='12' fill='#444'>(−393.5) + 2(−285.8)</text></svg>",
+    "cap": "단위 kJ/mol · −965.1 − (−74.8) = −890.3"
+   },
+   "deep": "결합 엔탈피는 뺄셈 순서가 생성 엔탈피와 **반대**다. H₂ + Cl₂ → 2HCl은 끊는 데 436 + 242 = 678, 만들며 2 × 431 = 862이니 **−184 kJ**이다. 평균값을 쓰므로 어림값이라는 점도 다르다.",
+   "next": "열만으로는 반응의 방향이 정해지지 않는다."
+  },
+  {
+   "unit": "열역학",
+   "tag": "엔트로피 · 제2법칙",
+   "title": "엔트로피와 자발적 변화",
+   "trap": {
+    "q": "열역학 제2법칙은 우주의 엔트로피가 감소한다는 것이다.",
+    "a": "저절로 일어나는 변화는 **우주 전체의 엔트로피가 늘어나는 쪽**이다. 계만 떼어 보면 줄 수 있지만 주위까지 합치면 **증가**한다.",
+    "fix": "자발적 과정에서 우주의 엔트로피는 증가한다."
+   },
+   "truths": [
+    "엔트로피는 **무질서도(흩어진 정도)**의 척도다. **고체 < 액체 < 기체** 순으로 크고, 기체의 몰수가 늘면 커진다.",
+    "**제2법칙** — 자발적 과정에서 **ΔS(우주) = ΔS(계) + ΔS(주위) > 0**이다.",
+    "**제3법칙** — 완전한 결정의 엔트로피는 **절대 영도(0 K)에서 0**이다. 상변화의 엔트로피는 **ΔS = ΔH/T**로 구한다."
+   ],
+   "fig": {
+    "title": "−10 °C에서 물 1몰이 얼 때",
+    "svg": "<svg viewBox='0 0 600 190' width='600' height='190'><text x='150' y='20' text-anchor='middle' font-size='14' fill='#222' font-weight='bold'>계 — 물이 언다</text><text x='450' y='20' text-anchor='middle' font-size='14' fill='#222' font-weight='bold'>주위 — 열을 받는다</text><rect x='40' y='30' width='220' height='74' rx='8' fill='#fff' stroke='#222' stroke-width='1.6'/><rect x='340' y='30' width='220' height='74' rx='8' fill='#fff' stroke='#222' stroke-width='1.6'/><text x='150' y='60' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>ΔS(계) = −20.6 J/K</text><text x='150' y='86' text-anchor='middle' font-size='12.5' fill='#444'>흩어짐이 줄어든다</text><text x='450' y='60' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>ΔS(주위) = +21.4 J/K</text><text x='450' y='86' text-anchor='middle' font-size='12.5' fill='#444'>5630 J ÷ 263 K</text><line x1='266' y1='67' x2='325.2' y2='67' stroke='#222' stroke-width='3'/><polygon points='334,67 323,71.6 323,62.4' fill='#222' stroke='none' stroke-width='0'/><text x='300' y='56' text-anchor='middle' font-size='13' fill='#222' font-weight='bold'>열</text><line x1='60' y1='134' x2='540' y2='134' stroke='#999' stroke-width='1.2'/><text x='300' y='164' text-anchor='middle' font-size='15.5' fill='#222' font-weight='bold'>ΔS(우주) = −20.6 + 21.4 = +0.8 J/K &gt; 0 → 저절로 언다</text></svg>",
+    "cap": "−10 °C에서의 응고열 약 5.63 kJ/mol로 계산한 값"
+   },
+   "deep": "주위의 엔트로피 변화는 **−ΔH(계)/T**다. 같은 열도 온도가 낮을수록 엔트로피를 크게 바꾼다. 물이 영하에서만 저절로 어는 까닭이 여기 있다.",
+   "next": "계의 값만으로 방향을 정하는 것이 깁스 에너지다."
+  },
+  {
+   "unit": "열역학",
+   "tag": "깁스 자유 에너지",
+   "title": "깁스 자유 에너지와 자발성",
+   "trap": {
+    "q": "ΔH > 0이고 ΔS > 0이면 저온에서 자발적이다.",
+    "a": "저온에서는 TΔS가 작아 ΔH를 못 이기므로 **ΔG > 0**이다. TΔS가 ΔH보다 커지는 **고온**에서야 ΔG < 0이 된다.",
+    "fix": "고온에서 자발적이다."
+   },
+   "truths": [
+    "**ΔG = ΔH − TΔS**다. **ΔG < 0이면 자발적**, ΔG = 0이면 평형, ΔG > 0이면 비자발적이다.",
+    "**ΔH < 0이고 ΔS > 0이면 온도와 상관없이 항상 자발적**이고, ΔH > 0이고 ΔS < 0이면 항상 비자발적이다.",
+    "부호가 엇갈리면 온도가 정한다. **ΔH > 0이고 ΔS > 0이면 고온에서** 자발적이다."
+   ],
+   "fig": {
+    "title": "ΔH와 ΔS의 부호로 가르기",
+    "svg": "<svg viewBox='0 0 600 200' width='600' height='200'><text x='215' y='22' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>ΔS &gt; 0</text><text x='450' y='22' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>ΔS &lt; 0</text><text x='58' y='68' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>ΔH &lt; 0</text><text x='58' y='86' text-anchor='middle' font-size='12.5' fill='#444'>발열</text><text x='58' y='144' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>ΔH &gt; 0</text><text x='58' y='162' text-anchor='middle' font-size='12.5' fill='#444'>흡열</text><rect x='100' y='34' width='230' height='70' fill='#222' stroke='#222' stroke-width='1.5'/><text x='215' y='62' text-anchor='middle' font-size='15' fill='#fff' font-weight='bold'>항상 자발적</text><text x='215' y='86' text-anchor='middle' font-size='12.5' fill='#eee'>두 항이 모두 ΔG를 낮춘다</text><rect x='335' y='34' width='230' height='70' fill='#fff' stroke='#222' stroke-width='1.5'/><text x='450' y='62' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>낮은 온도에서 자발적</text><text x='450' y='86' text-anchor='middle' font-size='12.5' fill='#444'>예 — 물의 응고</text><rect x='100' y='110' width='230' height='70' fill='#fff' stroke='#222' stroke-width='1.5'/><text x='215' y='138' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>높은 온도에서 자발적</text><text x='215' y='162' text-anchor='middle' font-size='12.5' fill='#444'>예 — 얼음의 융해</text><rect x='335' y='110' width='230' height='70' fill='#fff' stroke='#222' stroke-width='1.5'/><text x='450' y='138' text-anchor='middle' font-size='15' fill='#222' font-weight='bold'>항상 비자발적</text><text x='450' y='162' text-anchor='middle' font-size='12.5' fill='#444'>두 항이 모두 ΔG를 높인다</text></svg>",
+    "cap": "T는 언제나 양수라 TΔS의 크기만 온도에 따라 달라진다"
+   },
+   "deep": "갈리는 온도는 ΔG = 0에서 **T = ΔH/ΔS**다. 얼음의 융해는 6010 J/mol ÷ 22.0 J/(mol·K) ≈ **273 K**이니, 0 °C보다 높으면 저절로 녹는다.",
+   "next": "ΔG°는 평형의 위치까지 알려 준다."
+  },
+  {
+   "unit": "열역학",
+   "tag": "ΔG°와 K",
+   "title": "자유 에너지와 평형 상수",
+   "trap": {
+    "q": "평형 상수 K가 1보다 크면 ΔG°는 양수이다.",
+    "a": "ΔG° = −RT ln K에서 K > 1이면 ln K가 양수라 ΔG°는 **음수**다. 25 °C에서 K = 100이면 약 **−11.4 kJ/mol**이다.",
+    "fix": "K가 1보다 크면 ΔG°는 음수이다."
+   },
+   "truths": [
+    "**ΔG = ΔG° + RT ln Q**다. ΔG°는 표준 상태의 값이고, ΔG는 지금 농도와 압력에서의 값이다.",
+    "평형에서는 ΔG = 0이고 Q = K이므로 **ΔG° = −RT ln K**가 된다.",
+    "**K > 1이면 ΔG° < 0**, K < 1이면 ΔG° > 0, K = 1이면 ΔG° = 0이다."
+   ],
+   "fig": {
+    "title": "ΔG°와 K는 같은 말",
+    "svg": "<svg viewBox='0 0 600 190' width='600' height='190'><line x1='40' y1='92' x2='559.6' y2='92' stroke='#222' stroke-width='1.5'/><polygon points='566,92 558,95.4 558,88.6' fill='#222' stroke='none' stroke-width='0'/><line x1='76' y1='85' x2='76' y2='99' stroke='#222' stroke-width='1.6'/><text x='76' y='74' text-anchor='middle' font-size='13.5' fill='#222'>K = 10<tspan dy='-5.1' font-size='10.0'>−4</tspan></text><text x='76' y='118' text-anchor='middle' font-size='13.5' fill='#222'>+22.8</text><line x1='188' y1='85' x2='188' y2='99' stroke='#222' stroke-width='1.6'/><text x='188' y='74' text-anchor='middle' font-size='13.5' fill='#222'>K = 10<tspan dy='-5.1' font-size='10.0'>−2</tspan></text><text x='188' y='118' text-anchor='middle' font-size='13.5' fill='#222'>+11.4</text><line x1='300' y1='85' x2='300' y2='99' stroke='#222' stroke-width='1.6'/><text x='300' y='74' text-anchor='middle' font-size='13.5' fill='#222' font-weight='bold'>K = 1</text><text x='300' y='118' text-anchor='middle' font-size='13.5' fill='#222' font-weight='bold'>0</text><line x1='412' y1='85' x2='412' y2='99' stroke='#222' stroke-width='1.6'/><text x='412' y='74' text-anchor='middle' font-size='13.5' fill='#222'>K = 10<tspan dy='-5.1' font-size='10.0'>2</tspan></text><text x='412' y='118' text-anchor='middle' font-size='13.5' fill='#222'>−11.4</text><line x1='524' y1='85' x2='524' y2='99' stroke='#222' stroke-width='1.6'/><text x='524' y='74' text-anchor='middle' font-size='13.5' fill='#222'>K = 10<tspan dy='-5.1' font-size='10.0'>4</tspan></text><text x='524' y='118' text-anchor='middle' font-size='13.5' fill='#222'>−22.8</text><text x='300' y='138' text-anchor='middle' font-size='12.5' fill='#555'>ΔG°(kJ/mol)</text><text x='150' y='30' text-anchor='middle' font-size='14' fill='#222' font-weight='bold'>ΔG° &gt; 0 · 반응물이 많다</text><text x='450' y='30' text-anchor='middle' font-size='14' fill='#222' font-weight='bold'>ΔG° &lt; 0 · 생성물이 많다</text><line x1='270' y1='44' x2='82.4' y2='44' stroke='#777' stroke-width='1.8'/><polygon points='76,44 84,40.6 84,47.4' fill='#777' stroke='none' stroke-width='0'/><line x1='330' y1='44' x2='517.6' y2='44' stroke='#777' stroke-width='1.8'/><polygon points='524,44 516,47.4 516,40.6' fill='#777' stroke='none' stroke-width='0'/><text x='300' y='172' text-anchor='middle' font-size='13.5' fill='#222'>25 °C에서 K가 10배 커질 때마다 ΔG°는 약 5.7 kJ씩 작아진다</text></svg>",
+    "cap": "왼쪽일수록 반응물이, 오른쪽일수록 생성물이 우세하다"
+   },
+   "deep": "**ΔG° > 0이어도 정반응은 일어난다**. 생성물이 거의 없어 Q가 K보다 작으면 RT ln Q가 큰 음수가 되어 ΔG < 0이다. ΔG°는 평형의 위치를 말할 뿐이다.",
+   "next": "5회차, 그 평형 상수를 식으로 다룬다."
+  }
+ ]
+}

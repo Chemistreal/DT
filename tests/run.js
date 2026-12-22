@@ -4399,6 +4399,40 @@ print(json.dumps(r))
     assert(avg === wantAvg, '구간 재계산의 재시까지 반영 평균이 서버 규칙과 다르다: ' + avg + ' (기대 ' + wantAvg + ')');
   });
 
+  /* ── 일반화학 오답노트(2026-12-22) ─────────────────────────────────
+     다섯 과목 가운데 일반화학에만 회차별 오답노트가 없었다 — 성적표의 「이 구간 자료」는 «해설·문제지·오답노트입니다» 라고
+     적으면서 일반화학 학생에게는 해설과 문제지만 걸었다. 여기서는 목록(materials.json)을 흉내 내지 않고 저장소의 것 그대로 본다. */
+  await test('gc · 오답노트: 자료 목록 10회에 다 걸리고 성적표 «이 회차 · 이 구간 자료» 가 회차마다 그 권을 건다', async page => {
+    const MAT = JSON.parse(fs.readFileSync(path.join(ROOT, 'materials.json'), 'utf8'));
+    const mc = MAT.courses.filter(c => c.key === 'gc')[0];
+    const book = r => 'truthbooks/chemgc_round' + String(r).padStart(2, '0') + '_truthbook_bw.pdf';
+    assert(mc && mc.rounds.length === 10 && mc.rounds.every(r => r.files.munje && r.files.haeseol && r.files.omr && r.files.truthbook), '자료 목록에 gc 문제지·해설지·OMR·오답노트가 다 안 걸렸다');
+    mc.rounds.forEach(r => assert(r.files.truthbook.pdf === book(r.round) && fs.existsSync(path.join(ROOT, book(r.round))), r.round + '회 오답노트 파일이 없다: ' + r.files.truthbook.pdf));
+    const CE = require(path.join(ROOT, 'chemengine.js'));
+    const K = '가상중-테스트갑';
+    /* 1·2·4회만 본 학생 — 안 본 3회의 자료는 안 걸려야 한다 */
+    const rows = [1, 2, 4].map(round => {
+      const items = JSON.parse(fs.readFileSync(path.join(ROOT, 'appdata', 'round_gc_' + String(round).padStart(2, '0') + '.json'), 'utf8')).jeongsi.items;
+      const wrong = i => i % 10 === 3;
+      return { studentKey: K, name: '테스트갑', school: '가상중', year: '2026', course: 'gc', round, attempt: '첫 응시', score: 90, pass: true, date: '2026-09-0' + round,
+        answers: items.map((it, i) => (wrong(i) ? (it.a === 'O' ? 'X' : 'O') : it.a)).join(''), wrongMis: items.filter((it, i) => wrong(i)).map(it => it.mis), wrongAxes: {}, units: [], axes: [] };
+    });
+    await page.route('**/macros/s/**', route => route.fulfill({ status: 200, contentType: 'application/json',
+      body: JSON.stringify({ ok: true, student: 'x', rows, excluded: [], cumulative: CE.cumulative(rows)[K], rank: null, cohort: null }) }));
+    await page.goto(BASE + 'report.html?student=x&c=gc');
+    await page.waitForSelector('.matlink', { timeout: 20000 });
+    const one = await page.evaluate(() => [].map.call(document.querySelectorAll('.matlink'), e => [e.textContent, e.getAttribute('href')]));
+    assert(one.some(x => x[0] === '오답노트 (PDF)' && x[1] === book(4)), '「이 회차 자료」에 4회 오답노트가 없다: ' + JSON.stringify(one));
+    await page.goto(BASE + 'report.html?student=x&c=gc&seg=1-4');
+    await page.waitForSelector('.segmat', { timeout: 20000 });
+    const seg = await page.evaluate(() => [].map.call(document.querySelectorAll('.segmat'), e => [e.querySelector('b').textContent,
+      ([].slice.call(e.querySelectorAll('a')).filter(a => a.textContent === '오답노트')[0] || { getAttribute: () => null }).getAttribute('href')]));
+    assert(JSON.stringify(seg) === JSON.stringify([1, 2, 4].map(r => [r + '회', book(r)])), '「이 구간 자료」의 오답노트가 어긋난다: ' + JSON.stringify(seg));
+    const st = await page.evaluate(async u => { const r = await fetch(u); return [r.status, (await r.arrayBuffer()).byteLength]; }, book(4));
+    assert(st[0] === 200 && st[1] > 100000, '걸린 주소에서 PDF 가 안 열린다: ' + JSON.stringify(st));
+    await assertNoOverflow(page, 'gc-segmats');
+  });
+
   /* ── 선생님 결정 2026-09-28 · 성적표 첫 화면·이번 주 목표·근본 원인·오개념 뱃지·심화 카드 ──
      화학Ⅰ 1~3회 회차 파일로 기록을 지어 서버 응답을 흉내 낸다. 학생 이름은 가짜다. */
   {
