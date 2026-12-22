@@ -1,0 +1,31 @@
+# 인쇄 PDF 를 릴리스 «pdf-store» 에 붙이고 들어온 가지를 지운다 — 2026-12-22 · PDF 분리.
+#
+# tools/pdf_store.py push 가 바뀐 PDF 만 담은 커밋을 «pdf-inbox» 가지로 민다(이 세션 종류는 릴리스를 직접
+# 못 만든다). 여기서 붙이고 가지를 지우면 PDF 블롭은 어느 가지에도 안 남아 저장소 기록이 불지 않는다.
+# 끝나면 push 가 pdf_manifest.json 을 고치고, 그 목록이 main 에 올라가야 학생 화면이 새 PDF 를 받는다.
+name: pdf-store
+
+on:
+  push:
+    branches: [pdf-inbox]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pdf-store
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    name: 인쇄 PDF 를 저장소(릴리스)로
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: 릴리스에 붙이기
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 tools/pdf_store.py upload-inbox
+      - name: 들어온 가지 지우기
+        run: git push origin --delete pdf-inbox
