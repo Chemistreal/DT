@@ -655,6 +655,40 @@ const baseRows = () => [
   row('가상을', '가나중', 'ch1', 2, '첫 응시', 60, 3 * DAY), row('가상병', '다라중', 'ch1', 2, '첫 응시', 75, 3 * DAY)];   // 2회(가상갑의 최근 회차)에 석차가 선다
 const ROST = [{ label: '화학1 토6-9', course: 'ch1', students: ['가상갑', '가상을', '가상병'] }];
 
+console.log('[수업 문자] 고친 글을 회차별로 남기고 다시 쓴다 · 학생 정보는 안 담는다 · 열쇠를 정하면 잠긴다');
+{
+  const TX = '안녕하세요. 화학올림피아드 담당하는 조준모입니다.\n이번 주 수업에서는 이온 결합에 대해 다루었습니다.';
+  const save = x => post(Object.assign({ action: 'letter', course: 'ch1', round: 3, text: TX }, x));
+  const SH = () => SHEETS['_수업문자'];
+  fresh([row('가상갑 가나중', '가나중', 'ch1', 1, '첫 응시', 85, DAY), row('조준모', '가나중', 'ch1', 1, '첫 응시', 85, DAY), row('이온', '가나중', 'ch1', 1, '첫 응시', 85, DAY)],
+        [{ label: '화학1 토6-9', course: 'ch1', students: ['테스트갑', { n: '가상을', s: '가나중' }] }]);
+  T('탭이 없어도 읽기는 빈 목록(탭을 만들지 않는다)', get({ action: 'letters' }).letters.length === 0 && !SH());
+  const r = save();
+  T('저장하면 한 줄', r.ok === true && r.letter.text === TX && SH()._rows.length === 2, JSON.stringify(r));
+  T('같은 회차를 다시 저장하면 그 줄을 덮는다', save({ text: TX + '\n감사합니다.' }).ok && SH()._rows.length === 2);
+  save({ course: 'ch2', round: 9 });
+  const L = get({ action: 'letters' }).letters;
+  T('읽으면 과목·회차·글·시각', L.length === 2 && L[0].course === 'ch1' && L[0].round === 3 && L[0].text === TX + '\n감사합니다.' && /^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(L[0].at), JSON.stringify(L));
+  T('빈 글이면 그 줄을 지운다(초안으로)', save({ text: '  ' }).removed === 1 && get({ action: 'letters' }).letters.map(x => x.course).join() === 'ch2');
+  T('등호로 시작해도 수식이 되지 않고 그대로 읽힌다', save({ text: '=합계 이야기' }).ok && SH()._rows.some(x => x[2] === "'=합계 이야기") && get({ action: 'letters' }).letters.some(x => x.text === '=합계 이야기'));
+  T('명단 학생 이름이 있으면 저장하지 않는다', save({ text: TX + ' 가상을 학생이 잘했습니다.' }).error === 'private' && save({ text: TX + '\n테스트갑이 물었습니다.' }).error === 'private');
+  T('기록에만 있는 학생 이름도(이름 칸에 학교가 붙어 있어도)', save({ text: '가상갑은 만점입니다.' }).error === 'private');
+  T('전화번호도 저장하지 않는다', save({ text: '문의 010-1234-5678' }).error === 'private' && save({ text: '문의 01012345678' }).error === 'private');
+  T('화학 낱말과 같은 두 글자 이름은 «학생» 이 붙을 때만', save({ round: 4 }).ok === true && save({ round: 5, text: '이온 학생이 물었습니다.' }).error === 'private');
+  T('과목·회차가 이상하거나 너무 길면 거절', save({ course: 'zz' }).error === 'bad' && save({ round: 0 }).error === 'bad' && save({ round: '3.5' }).error === 'bad' && save({ text: '가'.repeat(4001) }).error === 'long');
+  T('거절된 글은 한 글자도 안 남는다', !/가상|테스트갑|010/.test(JSON.stringify(SH()._rows)));
+  T('「_」 로 시작하는 탭이라 저절로 숨는다', (() => { delete PROPS.HID_TABS; ctx.buildSendSheet(); return SH().isSheetHidden() === true; })());
+  PROPS.DT_ADMIN_KEY = 'k1';
+  T('열쇠를 정하면 저장도 읽기도 열쇠가 있어야', save({ round: 6 }).needToken === true && get({ action: 'letters' }).needToken === true
+    && save({ round: 6, token: 'k1' }).ok === true && get({ action: 'letters', token: 'k1' }).letters.some(x => x.round === 6) && !SH()._rows.some(x => x[1] === 6 && x[2] === ''));
+  delete PROPS.DT_ADMIN_KEY;
+  PROPS.GITHUB_TOKEN = 'x'; GH.length = 0; ctx.dailyBackup();
+  T('공개 백업에는 안 싣는다', GH.length > 0 && !GH.some(g => g.o && g.o.payload && Buffer.from(JSON.parse(g.o.payload).content, 'base64').toString('utf8').includes('올림피아드')));
+  T('비공개 주간 사본에는 싣는다', ctx.PRIV_TABS().includes('_수업문자'));
+  delete PROPS.GITHUB_TOKEN;
+  T('「_오류」 0건', errRows().length === 0, JSON.stringify(errRows()));
+}
+
 console.log('[성적표 담기] 같은 답을 다시 물으면 시트를 안 읽는다 · 열람은 그래도 센다');
 {
   fresh(baseRows(), ROST); PROPS.LINK_SALT = 'salt-x'; cacheOn();
@@ -827,7 +861,7 @@ console.log('[성적표 담기] 시트에 쓰는 함수는 모두 판을 바꾸�
   const WR = /\.(setValues?|appendRow|deleteRows?|clearContents?|clear|moveRows|setFormulas?)\(/;
   /* 성적표 답에 안 실리는 탭 · 머리줄만 쓰는 함수 */
   const FREE = ['sheet_', 'errSheet_', 'logErr_', 'mergeLogSheet_', 'mergeLogAdd_', 'challengeSheet_', 'emptySaltHit_', 'buildSendSheet', '_rememberCode_',
-    'viewSheet_', 'logView_', 'feeSheet_', 'monthlyIncomeSnapshot', 'sentSheet_', 'markSent_', 'snoozeSheet_', 'snooze_'];
+    'viewSheet_', 'logView_', 'feeSheet_', 'monthlyIncomeSnapshot', 'sentSheet_', 'markSent_', 'snoozeSheet_', 'snooze_', 'letterSave_'];
   /* 판은 부르는 쪽이 한 번에 바꾼다 */
   const HELP = ['deleteRowsDesc_', 'markDropped_', 'aliasAdd_', 'svFixLinks_', 'svMigrate_', 'setKeyLink_', 'onEditRow_'];
   const bumps = f => /repBump_\(\)/.test(FN[f] || '');

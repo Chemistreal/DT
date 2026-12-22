@@ -220,8 +220,9 @@ function trySend_(where) { try { buildSendSheet(); } catch (e) { logErr_('buildS
    학생 화면의 다시 보내기 단추가 받는다. */
 /* 잠금을 못 얻어도 «오류» 로 남기지 않는 가벼운 표시들. 보낸 표시·미루기는 선생님 화면(pending)이 busy 를 받으면
    몇 초 뒤 저절로 다시 보낸다 — 채점 저장이 몰린 순간 한 번 밀린 것을 «서버 오류» 로 적고 메일까지 보내면
-   진짜 고장이 묻힌다(2026-12-12 20:39 «marksent» 1건이 그랬다). 학생 답안 저장(doPost)은 그대로 남긴다. */
-var LOCK_QUIET = { marksent: 1, snooze: 1 };
+   진짜 고장이 묻힌다(2026-12-12 20:39 «marksent» 1건이 그랬다). 학생 답안 저장(doPost)은 그대로 남긴다.
+   여기 적힌 쓰기는 성적표 답에 안 실린다 — 도중에 죽어도 담아 둔 성적표를 버리지 않는다(withLock_). */
+var LOCK_QUIET = { marksent: 1, snooze: 1, letter: 1 };
 function withLock_(fn, where, d) {
   if (typeof LockService === 'undefined') return fn();
   var lock = LockService.getScriptLock();
@@ -999,7 +1000,7 @@ function adminKey_() { return runGet_('admkey', function () { try { return (Prop
 function lockOk_(t) { var need = adminKey_(); return !need || String(t || '').trim() === need; }
 function denied_() { return { ok: false, error: 'auth', needToken: true, msg: '관리 열쇠가 필요합니다. 선생님 화면에서 한 번 넣으면 그 기기는 기억합니다.' }; }
 
-var WRITE_ACTIONS = { exclude: 1, roster: 1, absentee_email: 1, marksent: 1, merge: 1, unmerge: 1, mergekeys: 1, dropdup: 1, snooze: 1, setround: 1 };
+var WRITE_ACTIONS = { exclude: 1, roster: 1, absentee_email: 1, marksent: 1, merge: 1, unmerge: 1, mergekeys: 1, dropdup: 1, snooze: 1, setround: 1, letter: 1 };
 /* 선생님 화면만 쓰는 쓰기 창구. 해당 없으면 null. */
 function writeAction_(d) {
   if (!WRITE_ACTIONS[d.action]) return null;
@@ -1033,6 +1034,8 @@ function writeAction_(d) {
   if (d.action === 'snooze') return withLock_(function () { return { ok: true, log: snooze_(d) }; }, 'snooze');
   /* 반 하나의 «이번 주 회차» 를 손으로 정한다(날짜를 같이 적어 6일 뒤 저절로 풀린다). round 가 비면 자동으로. */
   if (d.action === 'setround') return withLock_(function () { return setClassRound_(d.label, d.round); }, 'setround');
+  /* 수업 안내 문자(letters.html) — 선생님이 고친 글 한 편을 과목·회차로 남긴다. */
+  if (d.action === 'letter') return withLock_(function () { return letterSave_(d); }, 'letter');
   return null;
 }
 
@@ -1271,6 +1274,9 @@ function readOne_(action, e, token) {
   /* 명단 ↔ 기록 잇기 후보(roster.html). 이름이 실린다 — 노출 폭은 pending 과 같다. */
   if (action === 'rosterlink') { if (!adminOk_(token)) return deny;
     return { ok: true, classes: rosterLink_(Number(e.parameter.days || 60) || 60) }; }
+  /* 저장해 둔 수업 안내 문자. 학생 정보는 없지만 선생님 글이라, 열쇠를 정했으면 열쇠가 있어야 준다. */
+  if (action === 'letters') { if (!lockOk_(token)) return denied_();
+    return { ok: true, letters: letterRows_() }; }
   if (action === 'income') {
     var need = incomeToken_();
     if (!need) return { ok: false, error: 'no_token', msg: '스크립트 속성 INCOME_TOKEN 을 정하세요.' };
@@ -3274,7 +3280,7 @@ function setupAllTriggers() {
    드라이브 권한(DriveApp)은 쓰지 않는다 — 이미 있는 시트 권한(openById)만 쓴다. 새 권한이 생기면 선생님이 다시
    승인하기 전까지 학생 제출(doPost)까지 멈출 수 있어서다. 탭마다 «yyMMdd·탭이름» 으로 복사하고, 최근 PRIV_KEEP 주만 남긴다. */
 var PRIV_KEEP = 4;
-var PRIV_TABS = function () { return [TAB, CH_TAB, NOTE_TAB, SV_TAB, ROSTER_TAB, MLOG_TAB, ALIAS_TAB]; };
+var PRIV_TABS = function () { return [TAB, CH_TAB, NOTE_TAB, SV_TAB, ROSTER_TAB, MLOG_TAB, ALIAS_TAB, LETTER_TAB]; };
 function privateBackupId_() { try { return (PropertiesService.getScriptProperties().getProperty('PRIVATE_BACKUP_ID') || '').trim(); } catch (e) { return ''; } }
 var PRIV_NAME = 'DT 비공개 주간 사본 (공유하지 마세요)';
 /* ID 가 없으면 만든다 — SpreadsheetApp.create 는 이미 쓰는 시트 권한 안이다(새 승인 없음). 'off' 면 만들지 않는다. */
@@ -4141,4 +4147,55 @@ function misNamed_(days) {
   });
   out.sort(function (a, b) { return a.days - b.days || String(a.name).localeCompare(String(b.name), 'ko'); });
   return { rows: out, days: days, generatedAt: Utilities.formatDate(now, 'Asia/Seoul', 'yyyy-MM-dd HH:mm') };
+}
+
+/* ── 수업 안내 문자를 남긴다 「_수업문자」 (2026-12-22 · 점검 dt-teacher-10 ③) ─────────────────
+   letters.html 은 매주 반 전체에 보내는 수업 안내 문자를 회차별로 지어 준다. 여태 고친 글을 남기려면 그 파일의
+   MSGS 블록을 손으로 고쳐야 해서, 미리보기에서 고친 글은 창을 닫으면 사라졌다. 이제 «저장» 을 누르면 이 탭에 남고
+   다음 기수에 그대로 다시 쓴다.
+     적는 열   과목 · 회차 · 글 · 고친 시각      (과목·회차마다 한 줄 · 다시 저장하면 그 줄을 덮는다 · 빈 글이면 줄을 지운다)
+     쓰기      doPost {action:'letter', course, round, text} — 다른 선생님 창구와 같이 관리 열쇠로 막는다(WRITE_ACTIONS)
+     읽기      ?action=letters
+   ⚠ **학생 정보를 담지 않는다.** 반 전체에 보내는 글이라 이름이 들어갈 까닭이 없다 — 명단·기록에 있는 이름이나
+     전화번호가 들어 있으면 저장하지 않고 돌려준다. 공개 백업(dailyBackup)에는 싣지 않는다. */
+var LETTER_TAB = '_수업문자';
+var LETTER_HEAD = ['과목', '회차', '글', '고친 시각'];
+var LETTER_MAX = 4000;
+function letterRows_() {
+  var sh = ss_().getSheetByName(LETTER_TAB);
+  if (!sh || sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, LETTER_HEAD.length).getValues().map(function (r) {
+    return { course: String(r[0] || ''), round: Number(r[1]) || 0, text: String(r[2] == null ? '' : r[2]).replace(/^'/, ''),
+             at: r[3] ? Utilities.formatDate(new Date(r[3]), 'Asia/Seoul', 'yyyy-MM-dd HH:mm') : '' };
+  }).filter(function (x) { return x.course && x.round && x.text; });
+}
+/* 글 안에 학생 이름이나 전화번호가 있으면 그 까닭을, 없으면 '' 를 준다. 세 글자가 넘는 이름은 낱말 머리에 있으면,
+   두 글자 이름은 뒤에 «학생» 이 붙은 때만 본다(«이온» 같은 화학 낱말과 겹친다). */
+function letterPrivate_(text) {
+  if (/(^|\D)01[016789][-.\s]?\d{3,4}[-.\s]?\d{4}(?!\d)/.test(text)) return '전화번호가';
+  var names = {};
+  vals_().slice(1).forEach(function (r) { if (r[15] !== 'TEST') names[cleanName_(splitSchool_(String(r[0] || '')).name)] = 1; });
+  (getRoster_() || []).forEach(function (c) { (c.students || []).forEach(function (x) { names[cleanName_(stuName_(x))] = 1; }); });
+  for (var n in names) {
+    if (!/^[가-힣]{2,5}$/.test(n) || n === '조준모') continue;          // 선생님 이름은 글머리에 늘 있다
+    if (new RegExp('(^|[^가-힣])' + n + (n.length < 3 ? '\\s*학생' : '')).test(text)) return '학생 이름이';
+  }
+  return '';
+}
+function letterSave_(d) {
+  var c = String(d.course || ''), rd = intIn_(d.round, 1, 99), text = String(d.text == null ? '' : d.text).replace(/\r\n?/g, '\n').trim();
+  if (!SEND_COURSE_KO[c] || rd == null) return { ok: false, error: 'bad', msg: '과목과 회차가 필요합니다.' };
+  if (text.length > LETTER_MAX) return { ok: false, error: 'long', msg: '글이 너무 깁니다(' + LETTER_MAX + '자까지).' };
+  var why = text ? letterPrivate_(text) : '';
+  if (why) return { ok: false, error: 'private', msg: '글에 ' + why + ' 들어 있어 저장하지 않았습니다. 반 전체에 보내는 글이라 학생 정보 없이 적어 주세요(복사는 그대로 됩니다).' };
+  var ss = ss_(), sh = ss.getSheetByName(LETTER_TAB);
+  if (!sh) { if (!text) return { ok: true, removed: 0 }; sh = ss.insertSheet(LETTER_TAB); sh.appendRow(LETTER_HEAD); }
+  var last = sh.getLastRow(), keys = last > 1 ? sh.getRange(2, 1, last - 1, 2).getValues() : [], at = 0;
+  for (var i = keys.length - 1; i >= 0 && !at; i--) if (String(keys[i][0]) === c && Number(keys[i][1]) === rd) at = i + 2;
+  if (!text) { if (at) sh.deleteRows(at, 1); return { ok: true, removed: at ? 1 : 0 }; }
+  if (!at) { at = last + 1; ensureRows_(sh, at); }
+  var now = new Date();
+  sh.getRange(at, 3).setNumberFormat('@');                              // 숫자·수식으로 읽히지 않게 글자 칸으로
+  sh.getRange(at, 1, 1, LETTER_HEAD.length).setValues([[c, rd, /^[=+\-@']/.test(text) ? "'" + text : text, now]]);
+  return { ok: true, letter: { course: c, round: rd, text: text, at: Utilities.formatDate(now, 'Asia/Seoul', 'yyyy-MM-dd HH:mm') } };
 }

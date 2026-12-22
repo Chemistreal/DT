@@ -966,6 +966,67 @@ async function assertNoOverflow(page, label) {
     await assertNoOverflow(page, 'letters');
   }, { clipboard: true });
 
+  /* 고친 글을 시트에 남기고 다음에 다시 쓴다(점검 dt-teacher-10 ③ · 2026-12-22). 서버는 흉내 — 실제 창구의 규칙은 test_gs_ops.js 가 본다. */
+  await test('letters · 고친 글을 저장하면 다음에 그 글이 나온다 · 열쇠 · 되돌리기', async page => {
+    const DB = {}, posts = []; let key = '', dead = false;
+    await page.route('**/macros/s/**', route => {
+      const q = route.request(), u = new URL(q.url()), send = o => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(o) });
+      if (dead) return route.abort();
+      if (q.method() === 'POST') {
+        const d = JSON.parse(q.postData()); posts.push(d);
+        if (key && d.token !== key) return send({ ok: false, error: 'auth', needToken: true });
+        if (/테스트갑/.test(d.text)) return send({ ok: false, error: 'private', msg: '글에 학생 이름이 들어 있어 저장하지 않았습니다.' });
+        const k = d.course + '#' + d.round;
+        if (!d.text) { delete DB[k]; return send({ ok: true, removed: 1 }); }
+        DB[k] = { course: d.course, round: d.round, text: d.text, at: '2026-12-22 14:00' }; return send({ ok: true, letter: DB[k] });
+      }
+      if (u.searchParams.get('action') === 'letters') {
+        if (key && u.searchParams.get('token') !== key) return send({ ok: false, error: 'auth', needToken: true });
+        return send({ ok: true, letters: Object.values(DB) });
+      }
+      return send({ ok: true });
+    });
+    const open = async n => { await page.click('#rgrid .rchip:nth-child(' + n + ')'); await page.waitForTimeout(350); };
+    const srv = () => page.$eval('#srvLine', e => e.textContent);
+    await page.goto(BASE + 'letters.html'); await page.waitForTimeout(900);
+    assert(/아직 저장해 둔 글이 없습니다/.test(await srv()), '저장된 글이 없다는 말이 없다: ' + await srv());
+    await open(3);
+    const draft = await page.$eval('#pvText', t => t.value);
+    assert(!(await page.$eval('#pvWarn', w => w.hidden)) && await page.$eval('#resetBtn', b => b.hidden), '초안 안내가 없거나 되돌리기가 먼저 보인다');
+    assert(/〔 〕 자리가 \d+곳/.test(await page.$eval('#editNote', e => e.textContent)), '남은 빈칸 수를 안 알린다');
+    const mine = '안녕하세요. 화학올림피아드 담당하는 조준모입니다.\n이번 주에는 몰을 다루었습니다.';
+    await page.fill('#pvText', mine);
+    assert(/아직 저장되지 않았습니다/.test(await page.$eval('#editNote', e => e.textContent)), '저장 전이라는 말이 없다');
+    await open(4); await open(3);
+    assert(await page.$eval('#pvText', t => t.value) === mine, '다른 회차를 보고 오면 고친 글이 사라진다');
+    await page.click('#saveBtn'); await page.waitForTimeout(400);
+    assert(posts.length === 1 && posts[0].action === 'letter' && posts[0].course === 'ch1' && posts[0].round === 3 && posts[0].text === mine, '보낸 것이 다르다: ' + JSON.stringify(posts));
+    assert(/저장했습니다/.test(await page.$eval('#editNote', e => e.textContent)) && await page.$eval('#pvWarn', w => w.hidden), '저장했다는 말이 없다');
+    assert(!(await page.$eval('#rgrid .rchip:nth-child(3)', c => c.classList.contains('empty'))), '저장한 회차에 «미입력» 점이 남았다');
+    /* 다시 열면 저장한 글이 나온다 */
+    await page.reload(); await page.waitForTimeout(900); await open(3);
+    assert(await page.$eval('#pvText', t => t.value) === mine, '다시 열었는데 저장한 글이 아니다');
+    assert(/저장한 글/.test(await page.$eval('#pvTitle', e => e.textContent)), '저장한 글이라는 표시가 없다');
+    /* 거절되면 까닭을 보여 주고 고친 글은 그대로 둔다 */
+    await page.fill('#pvText', mine + ' 테스트갑'); await page.click('#saveBtn'); await page.waitForTimeout(300);
+    assert(/학생 이름이 들어 있어/.test(await page.$eval('#editNote', e => e.textContent)) && /테스트갑/.test(await page.$eval('#pvText', t => t.value)), '거절 까닭이 안 보이거나 글이 사라졌다');
+    /* 초안으로 되돌리기 */
+    await page.click('#resetBtn'); await page.waitForTimeout(500);
+    assert(await page.$eval('#pvText', t => t.value) === draft && !DB['ch1#3'], '되돌렸는데 초안이 아니다');
+    /* 열쇠를 정한 서버: 열쇠를 넣으면 읽고 저장한다 */
+    key = 'k1'; DB['ch1#5'] = { course: 'ch1', round: 5, text: '다섯째 글', at: '2026-12-01 10:00' };
+    page.removeAllListeners('dialog'); page.on('dialog', d => d.accept('k1'));
+    await page.reload(); await page.waitForTimeout(900);
+    assert(/관리 열쇠가 필요합니다/.test(await srv()), '열쇠가 필요하다는 말이 없다: ' + await srv());
+    await page.click('#srvLine button'); await page.waitForTimeout(500); await open(5);
+    assert(await page.$eval('#pvText', t => t.value) === '다섯째 글', '열쇠를 넣었는데 저장한 글이 안 나온다');
+    /* 서버가 죽어도 초안과 복사는 된다 · 저장 단추는 꺼진다 */
+    dead = true; await page.reload(); await page.waitForTimeout(900); await open(3);
+    assert(/불러오지 못했습니다/.test(await srv()) && await page.$eval('#saveBtn', b => b.disabled), '서버가 죽었는데 저장 단추가 켜져 있다');
+    assert(await page.$eval('#pvText', t => t.value) === draft, '서버가 죽으면 초안도 안 나온다');
+    await assertNoOverflow(page, 'letters-save');
+  });
+
   /* 새 절의 ⑤ 「다음 주 예습」 을 예전 모양 성적표(화학Ⅰ·Ⅱ·일반화학·화학Ⅱ 2022)에도 — 2026-12-21 점검. */
   await test('report · 예전 모양 성적표에도 「다음 주 N회 예습」 이 선다', async page => {
     await page.goto(BASE + 'report.html'); await page.waitForTimeout(1500);

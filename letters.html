@@ -39,13 +39,20 @@ h1{font-size:19px;margin:0 0 2px;letter-spacing:-.01em}
 .rchip.empty .n{color:var(--faint)}
 .rchip.empty:before{content:"";position:absolute;top:6px;right:6px;width:6px;height:6px;border-radius:50%;background:var(--brass)}
 .legend{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--sub);margin-top:10px}
-.legend i{width:6px;height:6px;border-radius:50%;background:var(--brass);display:inline-block}
+.legend i{flex:none;width:6px;height:6px;border-radius:50%;background:var(--brass);display:inline-block}
 .phead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
 .ptitle{font-size:15px;font-weight:800}
 .ptitle small{font-weight:600;color:var(--sub);font-size:12px;margin-left:6px}
 .copybtn{font-size:13px;font-weight:700;padding:9px 18px;border:1px solid var(--teal);background:var(--teal);color:#fff;border-radius:9px;cursor:pointer;transition:.12s}
 .copybtn:hover{background:var(--teal-d)}
 .copybtn.copied{background:var(--o);border-color:var(--o)}
+.pbtns{display:flex;gap:7px;flex-wrap:wrap}
+.copybtn.ghost{background:#fff;color:var(--teal);border-color:var(--teal-line)}
+.copybtn.ghost:hover{background:var(--teal-soft)}
+.copybtn.ghost.copied{background:var(--o);border-color:var(--o);color:#fff}
+.copybtn:disabled{opacity:.5;cursor:default}
+.srvline{font-size:12px;color:var(--sub);margin:10px 0 0;line-height:1.5}
+.srvline button{font:inherit;font-weight:700;color:var(--teal);background:none;border:0;padding:0 2px;cursor:pointer;text-decoration:underline}
 .warnbox{background:var(--brass-soft);border:1px solid #E8DCC0;border-radius:10px;padding:9px 13px;font-size:12px;color:#6B5524;margin:0 0 10px;line-height:1.5}
 .warnbox b{color:#8a6a25}
 textarea.msg{width:100%;min-height:200px;font-family:inherit;font-size:13.5px;line-height:1.7;color:var(--ink);
@@ -77,25 +84,31 @@ html{color-scheme:light;-webkit-text-size-adjust:100%}
   <p class="lede">과목과 회차를 고르면 그 주 수업 안내 문자 전문이 나옵니다. 필요하면 아래 미리보기에서 바로 고친 뒤 복사하세요.</p>
   <div class="tabs" id="tabs"></div>
   <div class="rgrid" id="rgrid"></div>
-  <div class="legend"><i></i> 점이 있는 회차는 내용이 아직 입력되지 않은 회차입니다 — 그 회차 시험지에 새로 나온 개념으로 <b>초안</b>을 채워 보여 줍니다(학습 의미·명언은 비워 둡니다).</div>
-  <p class="note">회차 수는 앱 회차 목록(appdata/app_manifest.json)에서 읽습니다. 확정한 내용을 남기려면 이 파일(<b>letters.html</b>) 상단 <b>MSGS</b> 블록에 그 회차의 topic · items · story · next · 명언을 채우면 됩니다.</p>
+  <div class="legend"><i></i><span>점이 있는 회차는 내용이 아직 입력되지 않은 회차입니다 — 그 회차 시험지에 새로 나온 개념으로 <b>초안</b>을 채워 보여 줍니다(학습 의미·명언은 비워 둡니다).</span></div>
+  <p class="note">고친 글은 <b>저장</b>을 누르면 시트에 남아, 다음에 그 회차를 열 때 그대로 나옵니다. 반 전체에 보내는 글이라 학생 이름이나 전화번호가 들어 있으면 저장되지 않습니다.</p>
+  <p class="srvline" id="srvLine" role="status"></p>
   <p style="margin:12px 0 0"><a class="ghostlink" href="admin.html">← 반 통계 · 문항 분석으로</a> <a class="ghostlink" href="pending.html">재시 미응시 현황</a></p>
 </div>
 
 <div class="card" id="pv" hidden>
   <div class="phead">
     <div class="ptitle" id="pvTitle"></div>
-    <button class="copybtn" id="copyBtn" data-orig="문자 복사" onclick="copyMsg(this)">문자 복사</button>
+    <div class="pbtns">
+      <button class="copybtn ghost" id="resetBtn" onclick="resetMsg()" hidden>초안으로 되돌리기</button>
+      <button class="copybtn ghost" id="saveBtn" data-orig="저장" onclick="saveMsg(this)" disabled>저장</button>
+      <button class="copybtn" id="copyBtn" data-orig="문자 복사" onclick="copyMsg(this)">문자 복사</button>
+    </div>
   </div>
-  <div class="warnbox" id="pvWarn" hidden><b>내용 미입력 회차</b>입니다. 주제·내용·다음 주는 그 회차 시험지에 새로 나온 개념으로 채운 <b>초안</b>이니 확인해 고쳐 쓰고, 〔 〕 표시 부분을 채워 주세요. 확정한 글은 letters.html 의 MSGS 블록에 넣으면 남습니다.</div>
+  <div class="warnbox" id="pvWarn" hidden><b>내용 미입력 회차</b>입니다. 주제·내용·다음 주는 그 회차 시험지에 새로 나온 개념으로 채운 <b>초안</b>이니 확인해 고쳐 쓰고, 〔 〕 표시 부분을 채워 주세요. 다 고친 뒤 <b>저장</b>을 누르면 다음부터 그 글이 나옵니다.</div>
   <textarea aria-label="문자 본문 미리보기" class="msg" id="pvText" spellcheck="false"></textarea>
-  <div class="editnote">미리보기를 직접 고쳐도 복사에 그대로 반영됩니다 (파일에는 저장되지 않음).</div>
+  <div class="editnote" id="editNote" role="status"></div>
 </div>
 
 </main>
 <script>
 /* ============================================================
-   회차별 문자 내용 (여기만 수정하면 됩니다)
+   회차별 문자 내용 — 처음부터 들어 있는 글.
+   선생님이 화면에서 고쳐 «저장» 한 글(시트 「_수업문자」 탭)이 있으면 그것이 먼저다. 여기는 손대지 않아도 된다.
    - topic  : 이번 주 수업 주제 (예: '화학전지')
    - hw     : 숙제 표기. 비우면 '조준모의고사 N회' 자동
    - items  : 구체 내용 목록 (번호는 자동으로 붙습니다)
@@ -203,6 +216,70 @@ gc:[
 
 const COURSE={ch1:'화학Ⅰ',ch1s:'화학Ⅰ 심화',ch2:'화학Ⅱ',ch2n:'화학Ⅱ(2022)',gc:'일반화학'};
 let curCourse='ch1', curIdx=null;
+/* ── 고친 글을 시트에 남긴다 (2026-12-22 · 점검 dt-teacher-10 ③) ────────────────────
+   과목·회차마다 한 편. 저장은 다른 선생님 화면과 같은 관리 열쇠(dt_admtok)로 막힌다 — 서버 letterSave_ · letterRows_.
+   서버를 못 읽어도 이 화면은 예전처럼 초안을 지어 복사까지 된다. 저장 단추는 서버가 이 창구를 안다고 답한 뒤에만
+   켠다 — 창구를 모르는 옛 서버에 보내면 «채점 결과 저장» 으로 읽힌다. */
+var STATUS_URL='https://script.google.com/macros/s/AKfycbzvFaPXgEgCBQ8HowtP8tPTtdiIVFtmZSUf0KFXUOVOh3ektrFMkz4KSR4I52LDBzB8rw/exec';
+var SAVED={};       // 'ch1#3' → {text, at} — 시트에 남긴 글
+var EDIT={};        // 'ch1#3' → 고치고 아직 저장하지 않은 글(이 창에서만)
+var SRV='wait';     // wait · ok · key(열쇠 필요) · fail
+function admTok(){ var t=''; try{ t=localStorage.getItem('dt_admtok')||''; }catch(e){} return (t||'').trim(); }
+function admAsk(){
+  var v=prompt('관리 열쇠를 넣어 주세요.\n(Apps Script › 프로젝트 설정 › 스크립트 속성 DT_ADMIN_KEY 의 값 · 이 기기에 기억합니다)');
+  if(v==null) return false; v=String(v).trim(); if(!v) return false;
+  try{ localStorage.setItem('dt_admtok', v); }catch(e){}
+  return true;
+}
+async function loadSaved(){
+  SRV='wait'; renderSrv();
+  var j=null;
+  try{ j=await (await fetch(STATUS_URL+'?action=letters&token='+encodeURIComponent(admTok())+'&t='+Date.now(),{cache:'no-store'})).json(); }catch(e){}
+  if(j&&j.ok&&Array.isArray(j.letters)){ SRV='ok'; SAVED={}; j.letters.forEach(function(x){ SAVED[x.course+'#'+x.round]={text:String(x.text||''), at:String(x.at||'').replace(/[<>&]/g,'')}; }); }
+  else SRV=(j&&j.needToken)?'key':'fail';
+  renderSrv(); renderGrid(); if(curIdx!=null) renderPreview(true);
+}
+function renderSrv(){
+  var el=document.getElementById('srvLine'), n=Object.keys(SAVED).length;
+  el.innerHTML=SRV==='wait'?'저장해 둔 글을 불러오는 중…'
+    :SRV==='key'?'저장해 둔 글을 보려면 관리 열쇠가 필요합니다. <button type="button" onclick="if(admAsk())loadSaved()">열쇠 넣기</button>'
+    :SRV==='fail'?'저장해 둔 글을 불러오지 못했습니다. 지금은 초안으로 보이고 복사는 됩니다. <button type="button" onclick="loadSaved()">다시 불러오기</button>'
+    :(n?'저장해 둔 글 '+n+'편을 불러왔습니다.':'아직 저장해 둔 글이 없습니다.');
+  document.getElementById('saveBtn').disabled=(SRV==='wait'||SRV==='fail');
+}
+async function postLetter(body, again){
+  var j=null; body.action='letter'; body.token=admTok();
+  try{ j=JSON.parse(await (await fetch(STATUS_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)})).text()); }catch(e){ j=null; }
+  if(j&&j.needToken&&!again&&admAsk()) return postLetter(body, true);
+  return j;
+}
+function curKey(){ return curCourse+'#'+(curIdx+1); }
+function baseText(c, i){ var s=SAVED[c+'#'+(i+1)]; return s?s.text:buildMsg(c, i); }
+function has(c, i){ return !!SAVED[c+'#'+(i+1)]||filled(MSGS[c][i]); }
+function editNote(msg){
+  var v=document.getElementById('pvText').value, blank=(v.match(/〔[^〕]*〕/g)||[]).length;
+  document.getElementById('editNote').textContent=(msg?msg+' ':'')
+    +(EDIT[curKey()]!=null?'고친 글이 아직 저장되지 않았습니다. 복사에는 그대로 반영됩니다.':(msg?'':'미리보기를 직접 고치면 복사에 그대로 반영됩니다.'))
+    +(blank?' 〔 〕 자리가 '+blank+'곳 남아 있습니다.':'');
+}
+async function saveMsg(btn){
+  var c=curCourse, i=curIdx, k=curKey(), text=document.getElementById('pvText').value.trim(); if(!text) return;
+  btn.disabled=true; btn.textContent='저장 중…';
+  var j=await postLetter({ course:c, round:i+1, text:text });
+  btn.disabled=false; btn.textContent='저장';
+  if(j&&j.ok&&j.letter){ SAVED[k]={text:j.letter.text, at:String(j.letter.at||'').replace(/[<>&]/g,'')}; delete EDIT[k];
+    if(SRV!=='ok') await loadSaved();                          // 열쇠를 방금 넣었다 — 다른 회차에 남긴 글도 불러온다
+    renderSrv(); renderGrid();
+    if(k===curKey()){ await renderPreview(true); editNote('저장했습니다.'); } }
+  else if(k===curKey()) editNote((j&&j.msg)||'저장하지 못했습니다. 잠시 뒤 다시 눌러 주세요.');
+}
+async function resetMsg(){
+  var c=curCourse, i=curIdx, k=curKey();
+  if(!confirm(COURSE[c]+' '+(i+1)+'회에 저장해 둔 글을 지우고 처음 글로 되돌릴까요?')) return;
+  var j=await postLetter({ course:c, round:i+1, text:'' });
+  if(!(j&&j.ok)){ editNote((j&&j.msg)||'되돌리지 못했습니다. 잠시 뒤 다시 눌러 주세요.'); return; }
+  delete SAVED[k]; delete EDIT[k]; renderSrv(); renderGrid(); if(k===curKey()) renderPreview(true);
+}
 /* ── 회차 수는 앱 회차 목록에서 (점검 dt-teacher-10) ──────────────────────
    예전에는 탭이 «화학Ⅰ 16 · 화학Ⅱ 16 · 일반화학 6» 으로 박혀 있어서 17·18회와 일반화학 7~10회는 칸이 없었다.
    app_manifest.json 의 회차 수만큼 칸을 늘린다(MSGS 에 적어 둔 내용은 그대로). */
@@ -278,22 +355,26 @@ function renderGrid(){
   var g=document.getElementById('rgrid'); g.innerHTML='';
   MSGS[curCourse].forEach(function(d,i){
     var c=document.createElement('div');
-    c.className='rchip'+(filled(d)?'':' empty')+(i===curIdx?' sel':'');
+    c.className='rchip'+(has(curCourse,i)?'':' empty')+(i===curIdx?' sel':'');
     c.innerHTML='<div class="n">'+(i+1)+'</div><span class="u">회차</span>';
     c.onclick=function(){ curIdx=i; renderGrid(); renderPreview(); };
     g.appendChild(c);
   });
 }
-async function renderPreview(){
-  var d=MSGS[curCourse][curIdx];
-  if(!filled(d)) await makeDraft(curCourse, curIdx);
+async function renderPreview(stay){
+  var c=curCourse, i=curIdx, d=MSGS[c][i], sv=SAVED[curKey()];
+  if(!has(c,i)) await makeDraft(c, i);
+  if(c!==curCourse||i!==curIdx) return;                       // 초안을 짓는 사이 다른 회차를 골랐다
   document.getElementById('pv').hidden=false;
-  document.getElementById('pvTitle').innerHTML=COURSE[curCourse]+' '+(curIdx+1)+'회<small>'+(filled(d)?(d.topic||''):'내용 미입력')+'</small>';
-  document.getElementById('pvWarn').hidden=filled(d);
-  var ta=document.getElementById('pvText');
-  ta.value=buildMsg(curCourse,curIdx);
+  document.getElementById('pvTitle').innerHTML=COURSE[c]+' '+(i+1)+'회<small>'+(sv?'저장한 글'+(sv.at?' · '+sv.at:''):(filled(d)?(d.topic||''):'내용 미입력'))+'</small>';
+  document.getElementById('pvWarn').hidden=has(c,i);
+  document.getElementById('resetBtn').hidden=!sv;
+  var ta=document.getElementById('pvText'), ed=EDIT[curKey()];
+  ta.value=ed!=null?ed:baseText(c,i);
+  ta.oninput=function(){ var k=curKey(); if(ta.value===baseText(curCourse,curIdx)) delete EDIT[k]; else EDIT[k]=ta.value; editNote(); };
+  editNote();
   ta.style.height='auto'; ta.style.height=Math.min(Math.max(ta.scrollHeight+6,200),720)+'px';
-  document.getElementById('pv').scrollIntoView({behavior:'smooth',block:'start'});
+  if(!stay) document.getElementById('pv').scrollIntoView({behavior:'smooth',block:'start'});
 }
 
 function copyMsg(btn){
@@ -309,6 +390,6 @@ function copyMsg(btn){
 }
 
 renderTabs(); renderGrid();
-loadManifestL().then(function(){ renderTabs(); renderGrid(); });
+loadManifestL().then(function(){ renderTabs(); renderGrid(); loadSaved(); });
 </script>
 </body></html>
