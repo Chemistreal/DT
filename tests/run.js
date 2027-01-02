@@ -2462,14 +2462,14 @@ print(json.dumps(r))
     await page.waitForTimeout(400);
     return { hits, door, popUrl: pop.url(), pop };
   };
-  await test('성적표 강의 문 세기 · 누르면 한 번 보낸다 — 과목 · 개념 · 강의 번호 · 절 · 자리뿐(코드 · 이름 · 회차 없음)', async page => {
+  await test('성적표 강의 문 세기 · 누르면 한 번 보낸다 — 과목 · 개념 · 강의 번호 · 절 · 자리 · 학생 코드 · 회차(이름 없음)', async page => {
     const r = await lecOpenScene(page);
     assert(r.door.blank && /\/exam\/lec-\d{3}-/.test(r.door.href) && r.door.c === 'ch2' && r.door.m, '강의 문에 과목 · 개념 표가 없다: ' + JSON.stringify(r.door));
     assert(r.hits.length === 1 && r.hits[0].method === 'GET', '한 번 눌렀는데 ' + r.hits.length + '번 보냈다: ' + JSON.stringify(r.hits));
     const u = new URL(r.hits[0].url), q = u.searchParams, lec = /lec-(\d{3})-/.exec(r.door.href)[1], sec = (/#(s\d\d|q)$/.exec(r.door.href) || [])[1] || '';
     assert(q.get('c') === 'ch2' && q.get('m') === r.door.m && q.get('l') === lec && q.get('s') === sec && q.get('v') === 'report-unit', '보낸 값이 문과 다르다: ' + u.search);
-    assert(JSON.stringify(Array.from(q.keys()).sort()) === '["action","c","l","m","s","v"]', '정한 여섯 칸 말고 다른 것을 보냈다: ' + u.search);
-    assert(!/ab12cd|가나중|가상중|student|token/.test(decodeURIComponent(u.search)), '학생을 알 수 있는 값이 실렸다: ' + u.search);
+    assert(JSON.stringify(Array.from(q.keys()).sort()) === '["action","c","l","m","r","s","u","v"]' && q.get('u') === 'ab12cd' && q.get('r') === '3', '정한 여덟 칸 말고 다른 것을 보냈다: ' + u.search);
+    assert(!/가나중|가상중|student|token/.test(decodeURIComponent(u.search)), '학생을 알 수 있는 값이 실렸다: ' + u.search);
     assert(r.popUrl === r.door.href, '새 창이 강의 주소가 아니다: ' + r.popUrl);
     /* 다른 자리의 문은 자리 이름이 다르다 · 두 번 누르면 두 번 */
     const where = await page.evaluate(() => [].slice.call(document.querySelectorAll('a.leclink')).map(a => lecWhere(a)));
@@ -2577,7 +2577,7 @@ print(json.dumps(r))
       }
     }
   });
-  await test('기초 10문항 · 성적표 단추(10개가 될 때만) → 풀기 → 결과 · 서버로 아무것도 안 보낸다 · 심화 도전과 안 섞인다', async page => {
+  await test('기초 10문항 · 성적표 단추(10개가 될 때만) → 풀기 → 결과 · 맞은 수 한 줄만 남긴다 · 심화 도전과 안 섞인다', async page => {
     const CE = require(path.join(ROOT, 'chemengine.js'));
     const RF = n => JSON.parse(fs.readFileSync(path.join(ROOT, 'appdata', 'round_ch2_' + String(n).padStart(2, '0') + '.json'), 'utf8')).jeongsi.items;
     const flip = a => a === 'O' ? 'X' : 'O', rows = []; let holds = [];
@@ -2588,8 +2588,10 @@ print(json.dumps(r))
         date: new Date(Date.UTC(2026, 8, r * 7, 1)).toISOString(), answers: items.map((it, i) => w.indexOf(i) >= 0 ? flip(it.a) : it.a).join(''),
         wrongMis: w.map(i => items[i].mis), wrongAxes: {}, units: Object.keys(units).map(k => units[k]), axes: [], isTest: false };
       rows.push(row); if (!row.pass && r !== 4) rows.push(Object.assign({}, row, { attempt: '재시', score: 95, pass: true, wrongMis: [], answers: 'O'.repeat(20) })); }
-    let posts = 0;
-    await page.route('**/macros/s/**', route => { if (route.request().method() === 'POST') posts++; const cum = CE.cumulative(rows, '');
+    let posts = 0; const acts = [];
+    await page.route('**/macros/s/**', route => { if (route.request().method() === 'POST') posts++; const cum = CE.cumulative(rows, ''), au = new URL(route.request().url()).searchParams;
+      if (au.get('action') === 'act') { acts.push(Object.fromEntries(au)); return route.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"saved":true}' }); }
+      if (au.get('action') === 'acts') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, base: [{ course: 'ch2', round: 4, unit: '분자간힘', ok: 7, n: 10, tries: 2, at: '1/2' }, { course: 'ch2', round: 1, unit: '옛 단원', ok: 1, n: 10, tries: 1, at: '9/1' }], essay: [] }) });
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, student: 'x', rows, excluded: [], cumulative: cum[Object.keys(cum)[0]], rank: null, ranks: [], cohort: null, challenges: [] }) }); });
     for (const q of ['', '&v=me']) {
       await page.goto(BASE + 'report.html?student=x' + q); await page.waitForSelector('.pqlead .basebtn', { timeout: 30000 });
@@ -2599,24 +2601,27 @@ print(json.dumps(r))
       assert(sp.get('miss') === '3', '안 본 회차를 안 넘긴다: ' + sp.get('miss'));
       assert(JSON.stringify((sp.get('hold') || '').split(',').sort()) === JSON.stringify(holds.slice().sort()), '통과 전 회차에서 틀린 개념을 안 넘긴다: ' + sp.get('hold'));
       assert(b.lec && b.h >= 44 && /석차에는 들어가지 않/.test(b.t), '강의 문·손가락 높이·«점수·석차에 안 들어간다» 가 없다: ' + JSON.stringify(b));
+      await page.waitForSelector('#acts', { timeout: 10000 }); const ac = await page.$eval('#acts', e => e.innerText);
+      assert(/분자간힘 기초 10문항/.test(ac) && /7 \/ 10/.test(ac) && /2번째/.test(ac) && !/옛 단원/.test(ac) && /석차에는 들어가지 않/.test(ac), '«스스로 한 공부» 글: ' + ac);
       await assertNoOverflow(page, 'report-base' + (q ? '-me' : ''));
     }
     await page.click('.basebtn'); await page.waitForSelector('.btn', { timeout: 10000 });
     const intro = await page.evaluate(() => document.body.innerText);
-    assert(/분자간힘 · 기초부터 다지기/.test(intro) && /4회까지 배운 범위/.test(intro) && /기록되지 않아요/.test(intro) && !/A밴드/.test(intro) && !/교재/.test(intro), '기초 첫 화면 글: ' + intro.slice(0, 200));
+    assert(/분자간힘 · 기초부터 다지기/.test(intro) && /4회까지 배운 범위/.test(intro) && /성적표에 한 줄로 남/.test(intro) && /석차에는 들어가지 않아요/.test(intro) && !/A밴드/.test(intro) && !/교재/.test(intro), '기초 첫 화면 글: ' + intro.slice(0, 200));
     await page.click('.btn'); await page.waitForSelector('.q');
     const quiz = await page.evaluate(() => ({ n: S.qs.length, ok: S.qs.every(q => DTBasic.pool(BASE.data, '분자간힘', baseOpt()).some(p => p.s === q.s && p.a === q.a)), key: _keepKey(), dis: document.querySelector('.card .btn').disabled }));
     assert(quiz.n === 10 && quiz.ok && quiz.dis && /^base:분자간힘:/.test(quiz.key), '10문항이 아니거나 규칙 밖 문장·심화와 같은 보관 열쇠다: ' + JSON.stringify(quiz));
     await page.evaluate(() => S.qs.forEach((q, i) => answer(i, i < 3 ? (q.a === 'O' ? 'X' : 'O') : q.a)));
     await page.click('.card .btn'); await page.waitForSelector('.score');
     const res = await page.evaluate(() => ({ t: document.body.innerText, copy: resultText(), save: S.save, pay: S.payload, fix: S.qs.filter((q, i) => q.a === 'X').every(q => document.body.innerText.indexOf('옳은 문장: ' + q.f.replace(/\*\*/g, '')) >= 0), back: (document.querySelector('.backrep') || {}).href || '' }));
-    assert(/7 \/ 10/.test(res.t) && /어디에도 기록되지 않습니다/.test(res.t) && res.fix, '결과·옳은 문장이 없다: ' + res.t.slice(0, 200));
+    assert(/7 \/ 10/.test(res.t) && /«스스로 한 공부» 에 남습니다/.test(res.t) && res.fix, '결과·옳은 문장이 없다: ' + res.t.slice(0, 200));
     assert(/^기초 10문항 · 화학Ⅱ 분자간힘 · 10문항 중 7 맞음/.test(res.copy) && !/심화/.test(res.copy), '결과 복사 글: ' + res.copy);
-    assert(res.save === null && res.pay === null && /report\.html\?student=x&c=ch2/.test(res.back), '저장 상태가 생겼거나 돌아갈 길이 없다: ' + JSON.stringify([res.save, res.pay, res.back]));
+    assert(/^(saving|ok)$/.test(res.save) && res.pay === null && /report\.html\?student=x&c=ch2/.test(res.back), '저장 상태가 생겼거나 돌아갈 길이 없다: ' + JSON.stringify([res.save, res.pay, res.back]));
     await assertNoOverflow(page, 'challenge-base');
     await page.click('.btn'); await page.waitForTimeout(100);
     assert(await page.evaluate(() => S.qs.length === 3 && S.view === 'quiz'), '틀린 문항만 다시 풀기가 안 된다');
     await page.waitForTimeout(500);
+    assert(acts.length === 1 && acts[0].k === 'base' && acts[0].u === 'x' && acts[0].c === 'ch2' && acts[0].r === '4' && acts[0].i === '분자간힘' && acts[0].p === '7' && acts[0].n === '10', '남긴 한 줄이 다르다(틀린 문항만 다시 풀기는 안 남긴다): ' + JSON.stringify(acts));
     assert(posts === 0, '기초 10문항이 서버로 ' + posts + '건을 보냈다 — 결과 탭·심화 집계에 섞인다');
     /* 심화 도전은 그대로다 — 같은 탭에서 열어도 기초 판이 이어지지 않는다 */
     await page.goto(BASE + 'challenge.html?course=ch2&round=4&stu=x'); await page.waitForTimeout(300);
@@ -5699,6 +5704,8 @@ print(json.dumps(r))
         await page.goto(BASE + 'report.html?student=x');
         await page.waitForSelector('.card.sols', { timeout: 30000 });
         await page.waitForLoadState('networkidle'); await page.waitForTimeout(800);
+        /* «다시 묻기»(선생님 결정 C1 · 2027-01)도 기준 글 뒤에 생긴 구역이라 떼고 맞댄다 — 따로 재는 시험이 있다 */
+        await page.evaluate(() => { const k = document.getElementById('ask'); if (k) k.remove(); });
         const rep = await page.evaluate(() => document.getElementById('app').innerText);
         /* SNAP_UPDATE=1 — 문항 원문을 고친 뒤(교정) 기준 글을 새로 받는다. 받은 뒤 tools 쪽에서 «띄어쓰기·부호만
            달라졌는지» 따로 대조한다(2026-10-11 화학Ⅰ·Ⅱ·일반화학 전수 교정). */
@@ -6411,6 +6418,38 @@ print(json.dumps(r))
     });
 
     /* ── 화학Ⅰ · 틀린 개념 7개(되풀이 오개념 하나 포함) — 화면 전체 흐름 ── */
+    await test('서술형 추가점수(순수 함수) — 모범 답안 1점 · 낱말 2/3 0.5점 · 짧은 글 · 낱말 나열 · 질문 베낌 0점', async () => {
+      const it = { q: '가짜 물질의 끓는점이 높은 까닭을 입자 사이의 힘으로 설명하시오.', a: '', key: ['수소 결합', '분자 사이', '에너지'], len: [40, 90] };
+      const b = t => ESX.bonus(t, it), long = '가짜 물질은 분자 사이에 수소 결합을 이루어 서로 세게 끌어당기므로 떼어 내는 데 에너지가 많이 든다.';
+      assert(b(long).p === 1 && b(long).why === 'full', '다 넣은 문장: ' + JSON.stringify(b(long)));
+      assert(b(long.replace('에너지가', '힘이')).p === 0.5, '셋 중 둘이면 0.5점');
+      assert(b('가짜 물질은 분자 사이를 떼어 내기가 어려워서 온도를 많이 올려야 비로소 끓게 되는 것이다.').p === 0, '셋 중 하나');
+      assert(b('수소 결합, 분자 사이, 에너지').why === 'short', '짧은 글');
+      assert(b('수소 결합, 분자 사이, 에너지, 수소 결합, 분자 사이, 에너지, 수소 결합').why === 'list', '나열');
+      assert(b(it.q).why === 'copy' && b('').p === 0, '질문 베낌 · 빈 글');
+      for (const c of ['ch1', 'ch1s', 'ch2', 'ch2n', 'gc']) { const B = JSON.parse(fs.readFileSync(path.join(ROOT, 'appdata', 'essay_' + c + '.json'), 'utf8'));
+        Object.keys(B.concepts).forEach(k => (B.concepts[k].items || B.concepts[k]).forEach((x, i) => assert(ESX.bonus(x.a, x).p === 1, c + ' ' + k + '#' + i + ' 모범 답안이 1점이 아니다'))); }
+    });
+    await test('report · 다시 묻기 — 1 → 3 → 7회차 뒤인 개념의 틀린 문장을 다시 묻고 누르면 확인 · 종이에는 정답 줄', async page => {
+      const CE = require(path.join(ROOT, 'chemengine.js')), RF = r => JSON.parse(fs.readFileSync(path.join(ROOT, 'appdata', 'round_ch1_0' + r + '.json'), 'utf8')).jeongsi.items;
+      const mk = (r, W) => { const its = RF(r); return { studentKey: '가상중-가나중', name: '가나중', school: '가상중', year: '1', course: 'ch1', round: r, attempt: '첫 응시', score: 90, pass: true, date: new Date(Date.UTC(2026, 8, r * 7)).toISOString(),
+        answers: its.map((x, i) => W.includes(i) ? (x.a === 'O' ? 'X' : 'O') : x.a).join(''), wrongMis: W.map(i => its[i].mis), wrongAxes: {}, units: [], axes: [], isTest: false }; };
+      const rows = [mk(1, [4]), mk(2, [])], it = RF(1)[4], cum = CE.cumulative(rows, '');
+      await page.route('**/macros/s/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, student: 'x', rows, excluded: [], cumulative: cum[Object.keys(cum)[0]], rank: null, ranks: [], cohort: null, challenges: [] }) }));
+      for (const q of ['', '&v=me']) {
+        await page.goto(BASE + 'report.html?student=x' + q); await page.waitForSelector('#ask .askq', { timeout: 30000 });
+        assert(await page.$$eval('#ask .asks', e => e.length === 1 && e[0].textContent) === '1. ' + it.s, '다시 묻는 문장이 그때 틀린 문장이 아니다');
+        assert(!(await page.$eval('#ask-a-0', e => e.textContent)) && (await page.$eval('.askprt', e => getComputedStyle(e).display)) === 'none', '고르기 전에 정답이 보인다');
+        await page.click('.askb[data-v="' + it.a + '"]');
+        assert((await page.$eval('#ask-a-0', e => e.textContent)).startsWith('맞았어요. 정답 ' + it.a), '맞힌 답 확인');
+        await page.click('.askb[data-v="' + (it.a === 'O' ? 'X' : 'O') + '"]');
+        assert(/^다시 볼 문장이에요/.test(await page.$eval('#ask-a-0', e => e.textContent)), '틀린 답 확인');
+        await assertNoOverflow(page, 'ask' + q);
+      }
+      await page.emulateMedia({ media: 'print' });
+      assert(await page.$eval('.askprt', e => getComputedStyle(e).display !== 'none') && await page.$eval('.aska', e => getComputedStyle(e).display === 'none'), '종이에 정답 줄이 없다');
+      await page.emulateMedia({ media: 'screen' });
+    });
     await test('report · 서술형 연습 — 틀린 개념 7개: 5문항 · 되풀이 오개념 먼저 · 답 확인 전 모범 답안 DOM 에 없음 · 대조 · 새로고침 · 360px · 종이', async page => {
       const B = FIX('ch1'), I1 = RFE('ch1', 1), I2 = RFE('ch1', 2), I3 = RFE('ch1', 3);
       /* 세 회차에 다 나오고 은행에 있는 개념 하나를 고른다 — 1회 · 3회에 틀리면(3번 중 2번) 되풀이 오개념이다 */
@@ -6464,7 +6503,12 @@ print(json.dumps(r))
       assert(rev.self === '핵심 낱말 ' + key.length + '개 중 2개를 썼어요. 빠진 것: ' + key.slice(2).map(k => String(k).split('|')[0]).join(', '), '자기 점검: ' + rev.self);
       assert(rev.rub === 3, '채점 기준 3/2/1 이 없다');
       assert(!rev.other, '누르지 않은 문항의 모범 답안까지 열렸다');
-      assert(!/틀렸습니다|오답입니다|\d+점/.test(await page.$eval('#essay', e => e.innerText)), '서술형에 점수·판정 말이 섰다');
+      assert(!/틀렸습니다|오답입니다/.test(await page.$eval('#essay', e => e.innerText)), '서술형에 판정 말이 섰다');
+      const bo = await page.evaluate(() => ({ a: document.getElementById('es-b-0').textContent, h: document.getElementById('es-b-1').hidden, want: DTEssay.bonus(document.getElementById('es-a-0').value, ESSAY.items[0].item).p, s: document.querySelector('.bonus-slot').textContent, rec: esBonusOf(0).p }));
+      assert(!bo.h === false && /^추가점수/.test(bo.a) && bo.rec === bo.want && /서술형 추가점수/.test(bo.s) && /통과와 석차는 시험 점수로만/.test(bo.s), '추가점수 줄이 없거나 다르다: ' + JSON.stringify(bo));
+      await page.fill('#es-a-0', await page.evaluate(() => ESSAY.items[0].item.a));
+      assert(await page.evaluate(() => esBonusOf(0).p) === bo.want, '모범 답안을 보고 고친 글로 추가점수가 바뀌었다');
+      await page.fill('#es-a-0', typed);
       await page.fill('#es-a-1', '둘째 문항에 써 둔 답');
       await assertNoOverflow(page, 'essay-360');
       /* 새로고침해도 쓴 답이 남고, 확인했던 문항은 다시 열려 있다 · 같은 입력이면 같은 문항 */

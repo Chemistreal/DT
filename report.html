@@ -751,6 +751,12 @@ details.misfold[open]>summary .misgrp-h:after{content:'접기 ▴'}
 .esrub{display:grid;grid-template-columns:28px 1fr;gap:6px 10px;margin:0;font-size:13px;line-height:1.55;color:var(--ink2)}
 .esrub dt{font-weight:800;color:var(--g9);text-align:center;border:1px solid var(--g2);border-radius:7px;background:var(--g0);height:24px;line-height:22px}
 .esrub dd{margin:0}
+.esbonus{font-size:13px;font-weight:700;color:var(--mut);margin:10px 0 0}.esbonus.on{color:var(--teal-d)}
+.bonusline{margin:12px 0 0;font-size:15px;line-height:1.6}.bonusline b{color:var(--teal-d)}
+.askq{border-top:1px solid var(--line);padding:12px 0}.askq:first-of-type{border-top:0}.askq .asks{font-weight:600;line-height:1.6;margin:4px 0 8px}
+.askb{min-width:64px;min-height:44px;font:inherit;font-weight:700;border:1px solid var(--line);border-radius:10px;background:#fff;color:inherit;margin-right:8px;cursor:pointer}
+.askb.pick{background:var(--teal-soft);border-color:var(--teal-d)}.askprt{display:none}
+@media print{.askb{min-height:0;min-width:36px;padding:2px 10px}.askprt{display:block}.aska{display:none}}
 .esnote{font-size:12px;color:var(--mut);margin:10px 0 0;line-height:1.55}
 .espaper,.esprt{display:none}
 .esbook{display:none}
@@ -3704,15 +3710,15 @@ function renderMeHTML(){
   h+='<p class="v2lede">'+lede+'</p>';
   if(!L.passed) h+='<div class="v2cta">'+retakeCTA()+'</div>';
   h+='<div class="card"><h2>이번 회차 · '+L.round+'회</h2><div class="ladder">'+latestRows.map(function(r){ var q=qLab(r.score, r);
-      return '<div class="lnode '+(r.pass?'p':'f')+'"><div class="sc mono">'+pt(r.score)+'</div><div class="at">'+LBL(r.attempt)+(q?' · '+q:'')+'</div><div class="chip">'+(r.pass?'통과':'통과 전')+'</div></div>'; }).join('')+'</div></div>';
+      return '<div class="lnode '+(r.pass?'p':'f')+'"><div class="sc mono">'+pt(r.score)+'</div><div class="at">'+LBL(r.attempt)+(q?' · '+q:'')+'</div><div class="chip">'+(r.pass?'통과':'통과 전')+'</div></div>'; }).join('')+'</div><div class="bonus-slot"></div></div>';
   if(mis){ var core=coreOf(mis, C)||oneOf(mis, C);
     h+='<div class="card todo" id="todo-card"><div class="todohead"><span class="todotag">이번 주에 먼저 볼 개념</span><span class="todomis">'+_esc(misLabel(mis, C))+'</span>'+lecLinkHTML(mis, C, '', L.round)+'</div>'
       +(core?'<div class="todocore"><span class="tlab">핵심 정리</span>'+md(core)+'</div>':'')
       +'<div class="todoguide">강의를 본 뒤, 아래 문항별 정오에서 이 개념으로 틀린 문장이 왜 틀렸는지 스스로 말해 보세요.</div></div>'; }
-  h+='<div id="main-sols"></div>';
+  h+='<div id="act-slot"></div><div id="main-sols"></div>';
   var ch=(A.chronicMis||[]).slice(0,4);
   if(ch.length) h+='<div class="card"><h2>되풀이해서 막히는 개념</h2>'+ch.map(function(m){ return '<div class="rx"><div class="top"><span class="nm">'+_esc(misLabel(m.mis, C))+'</span><span class="freq">'+_esc(chronicFreqText(m))+'</span></div>'+lecLinkHTML(m.mis, C, '', L.round)+'</div>'; }).join('')+'</div>';
-  h+='<div id="again-slot" data-me="1"></div>';
+  h+='<div id="again-slot" data-me="1"></div><div id="ask-slot"></div>';
   var _pq=prereqCalc(); if(_pq) h+='<div class="card"><h2>먼저 다질 단원</h2>'+prereqLeadHTML(_pq)+'</div>';   /* 기초 10문항은 학생이 누르는 단추다 */
   h+=essayOn()?essayCardHTML():'<div id="essay-slot"></div>';
   h+='<p class="vback"><a href="'+_esc(meHref(false)).replace(/"/g,'&quot;')+'">학부모용 전체 성적표 보기 →</a></p>';
@@ -3866,7 +3872,7 @@ function render(commit){
   var _lw=latest.passed?latestFixedList():latestWrong;
   h+=`<div class="card"><h2>이번 회차 · ${latest.round}회</h2>
     <div class="ladder">${latestRows.map(r=>`<div class="lnode ${r.pass?'p':'f'}"><div class="sc mono">${pt(r.score)}</div><div class="at">${LBL(r.attempt)}${qLab(r.score,r)?' · '+qLab(r.score,r):''}</div><div class="chip">${r.pass?'통과':'통과 전'}</div></div>`).join('')}</div>
-    ${_lw.length?`<div style="margin-top:14px"><div class="muted" style="margin-bottom:6px">${latest.passed?'이번 회차에서 바로잡은 개념':'이번 회차에서 틀린 개념'}</div>${_lw.map(m=>`<span style="display:inline-block;font-size:12px;background:var(--teal-soft);color:var(--teal-d);border-radius:20px;padding:3px 11px;margin:2px 4px 2px 0;font-weight:600">${m}</span>`).join('')}</div>`:''}</div>`;
+    ${_lw.length?`<div style="margin-top:14px"><div class="muted" style="margin-bottom:6px">${latest.passed?'이번 회차에서 바로잡은 개념':'이번 회차에서 틀린 개념'}</div>${_lw.map(m=>`<span style="display:inline-block;font-size:12px;background:var(--teal-soft);color:var(--teal-d);border-radius:20px;padding:3px 11px;margin:2px 4px 2px 0;font-weight:600">${m}</span>`).join('')}</div>`:''}<div class="bonus-slot"></div></div><div id="act-slot"></div>`;
 
   // 잘하고 있는 부분 · 적응형 (부진 학생도 진짜 긍정 앵커 보장, 가짜 칭찬 금지)
   var uacc=agg.units.filter(function(u){return u.t>=UNIT_MIN_Q;}).slice().sort(function(a,b){return (b.t-b.w)/b.t-(a.t-a.w)/a.t;});
@@ -4013,7 +4019,7 @@ function render(commit){
     ${review.length?`<div class="subhead" style="margin-top:16px">한 번씩 놓친 곳, 복습 시점</div>
     <p class="note" style="margin:2px 0 10px">이전 회차에 놓쳤던 개념 중 <b>지금이 다시 볼 때</b>인 것만 골랐습니다(1 → 3 → 7회차 간격). 지금 가볍게 점검하면 오래 갑니다.</p>
     ${(_rvHasB&&!_chHasB)?misLegendHTML():''}
-    ${review.map(function(x,i){return '<div class="rvrow"><span><span class="rvm">'+misLabel(x.mis, latest&&latest.course)+'</span>'+(_rvB[i]?' '+_rvB[i]:'')+'</span><span class="rvg">'+x.last+'회에서 · '+(x.stage===0?'첫 점검':x.stage===1?'두 번째 점검':'마지막 점검')+reviewSeen(x.mis)+'</span></div>';}).join('')}`:''}</div>`;
+    ${review.map(function(x,i){return '<div class="rvrow"><span><span class="rvm">'+misLabel(x.mis, latest&&latest.course)+'</span>'+(_rvB[i]?' '+_rvB[i]:'')+'</span><span class="rvg">'+x.last+'회에서 · '+(x.stage===0?'첫 점검':x.stage===1?'두 번째 점검':'마지막 점검')+reviewSeen(x.mis)+'</span></div>';}).join('')}`:''}</div><div id="ask-slot"></div>`;
 
   // 지금까지의 여정 (바로잡은 개념 누적 + 끝까지 해낸 기록 통합) — 새 절에서는 ①·③ 이 대신한다
   if(!V2) h+=`<div class="card"><h2>지금까지의 여정</h2>
@@ -4655,13 +4661,14 @@ function lecLinkHTML(mis, course, unit, round){
 }
 /* ── 강의 문이 실제로 열리나 센다 (2026-12-22 · 개선 분석 8) ─────────────────────────
    개념은 모두 강의에 이어 두었는데, 그 문을 누르는지는 아무도 몰랐다. 문을 누르면 서버(lecOpen_ · 「_강의열람」)에
-   **과목 · 개념 · 강의 번호 · 절 · 어느 자리의 문인지**만 보낸다. 학생 코드 · 이름 · 회차는 보내지 않는다 —
-   그래서 서버는 «어느 문이 몇 번» 만 알고 «누가» 는 모른다.
+   **과목 · 개념 · 강의 번호 · 절 · 어느 자리의 문인지**만 보낸다. 그리고 이 주소의 불투명 학생 코드(u) · 회차(r) —
+   선생님 결정 2027-01-02 «학생별». 이름은 보내지 않는다. 학생별 기록은 숨긴 탭 「_학생활동」 에만 남는다.
    · 기다리지 않는다. 보내기가 실패하거나 느려도 강의는 그대로 열린다(preventDefault 를 하지 않는다 · 통째로 감싼다).
    · 세지 않는 화면(LEC_COUNT=false · boot 가 정한다): 미리보기(주소에 학생이 없다) · 선생님 화면이 여는 «학교-이름-토큰»
      주소 · 선생님 기기(채점 앱 문을 통과했거나 관리 열쇠를 넣어 둔 브라우저) · 시험용(isTest) 기록만 있는 학생.
    · 쓰기인데 GET 인 까닭은 서버 쪽 lecOpen_ 머리말에 있다(옛 판 서버가 모르는 POST 를 응시로 받는다). */
 var LEC_COUNT=false;
+function stuCode(){ return (new URLSearchParams(location.search).get('student')||'').trim(); }
 function lecCountOk(student, isDemo, rows){
   if(isDemo || !/^[0-9a-z]+$/i.test(student||'')) return false;
   try{ if(localStorage.getItem('dt_admgate')==='ok' || localStorage.getItem('dt_admtok')) return false; }catch(e){}
@@ -4678,7 +4685,8 @@ function lecPing(a){
     var href=a.getAttribute('href')||'', m=/\/lec-(\d{3})-[^\/?#]*\.html/.exec(href), t=/#(s\d\d|q)$/.exec(href);
     var c=a.getAttribute('data-lc')||'', mis=(a.getAttribute('data-lm')||'').replace(/\s+/g,' ').trim().slice(0,60);
     if(!m || !c || !mis) return;
-    var u=REPORT_URL+'?action=lecopen&c='+encodeURIComponent(c)+'&m='+encodeURIComponent(mis)+'&l='+m[1]+'&s='+(t?t[1]:'')+'&v='+lecWhere(a);
+    var u=REPORT_URL+'?action=lecopen&c='+encodeURIComponent(c)+'&m='+encodeURIComponent(mis)+'&l='+m[1]+'&s='+(t?t[1]:'')+'&v='+lecWhere(a)
+      +'&u='+encodeURIComponent(stuCode())+'&r='+(Number(latest&&latest.round)||'');
     if(typeof fetch==='function'){ var p=fetch(u, {mode:'no-cors', keepalive:true, credentials:'omit', cache:'no-store'}); if(p && p.catch) p.catch(function(){}); }
     else { (new Image()).src=u; }
   }catch(e){}
@@ -5128,9 +5136,80 @@ async function boot(){
   try{ await fillChronicDenom(); }catch(e){}
   try{ await fillSameWrong(); }catch(e){}
   try{ await fillBase(); }catch(e){}
+  try{ await fillAsk(); }catch(e){}
   try{ await loadEssay(); }catch(e){ ESSAY=null; }
   essayFill();
+  try{ if(!isDemo) await loadActs(); }catch(e){}
+  actsFill();
 }
+/* ══ 스스로 한 공부 · 서술형 추가점수 (선생님 결정 2027-01-02) ═══════════════════════════════════════
+   기초 10문항 결과와 서술형 추가점수를 서버 「_학생활동」 에서 받아 **그린 뒤에** 채운다 — 성적표가 이것을 기다리지 않는다.
+   시험 점수 · 통과 · 석차에는 섞지 않는다. 강의를 연 기록은 선생님이 여는 주소에서만 온다(서버 actsRead_). */
+var ACTS=null;
+async function loadActs(){
+  ACTS=null; var s=stuCode(); if(!s||!REPORT_URL||_EMBED) return;
+  var ac=typeof AbortController==='function'?new AbortController():null, tm=ac?setTimeout(function(){ ac.abort(); },15000):null;
+  try{ var r=await fetch(REPORT_URL+'?action=acts&u='+encodeURIComponent(s), {cache:'no-store', signal:ac?ac.signal:undefined}), j=await r.json();
+    if(j&&j.ok===true&&Array.isArray(j.base)&&Array.isArray(j.essay)) ACTS=j; }catch(e){}
+  if(tm) clearTimeout(tm);
+}
+/* 이 회차 추가점수 — 서버에 남은 것 + 이 기기에서 방금 낸 것(같은 문항은 한 번만) */
+function bonusSum(){
+  var C=latest.course, R=Number(latest.round), by={};
+  ((ACTS&&ACTS.essay)||[]).forEach(function(e){ if(e.course===C&&e.round===R) by[e.id]=Number(e.p)||0; });
+  if(essayOn()) ESSAY.items.forEach(function(x,i){ var id=esId(x); if(id in by) return; var b=esBonusOf(i); if(b) by[id]=b.p; });
+  var k=Object.keys(by); return {n:k.length, p:k.reduce(function(a,z){ return a+by[z]; },0)};
+}
+function bonusFill(){
+  var b=latest?bonusSum():{n:0};
+  document.querySelectorAll('.bonus-slot').forEach(function(el){
+    el.innerHTML=b.n?'<p class="bonusline">서술형 추가점수 <b>+'+pt(b.p)+'점</b> ('+b.n+'문항) · 시험 '+pt(latest.finalScore)+'점에 더하면 <b>'+pt(latest.finalScore+b.p)+'점</b> <span class="muted">통과와 석차는 시험 점수로만 정합니다.</span></p>':''; });
+}
+function actsFill(){
+  if(!latest) return;
+  if(essayOn()) ESSAY.items.forEach(function(x,i){
+    var s=esServed(i), ta=document.getElementById('es-a-'+i); if(!ta) return;
+    if(s&&s.text&&!ta.value.trim()){ ta.value=s.text; esSync(i); esReveal(i); }        /* 다른 기기에서 낸 답 */
+    if(!s) esSend(i);                                                                  /* 지난번에 못 보낸 답 */
+    esBonusShow(i);
+  });
+  bonusFill();
+  var slot=document.getElementById('act-slot'); if(!slot||!ACTS) return;
+  /* 직전 두 회차부터 — 지난 성적표를 받은 뒤 한 공부가 이번 성적표에 보인다 */
+  var C=latest.course, from=Number(latest.round)-2, L=[];
+  ACTS.base.filter(function(b){ return b.course===C&&b.round>=from; }).slice(-6).reverse().forEach(function(b){
+    L.push('<div class="kv"><span>'+_esc(b.unit)+' 기초 10문항 <span class="muted">'+_esc(b.at)+(b.tries>1?' · '+b.tries+'번째':'')+'</span></span><b>'+b.ok+' / '+b.n+'</b></div>'); });
+  var er={}; ACTS.essay.forEach(function(e){ if(e.course===C&&e.round>=from){ var o=er[e.round]||(er[e.round]={n:0,p:0}); o.n++; o.p+=Number(e.p)||0; } });
+  Object.keys(er).sort(function(a,b){ return b-a; }).forEach(function(r){ L.push('<div class="kv"><span>'+r+'회 서술형 <span class="muted">'+er[r].n+'문항</span></span><b>+'+pt(er[r].p)+'점</b></div>'); });
+  (ACTS.lec||[]).filter(function(l){ return l.course===C&&l.round>=from; }).slice(-8).reverse().forEach(function(l){
+    L.push('<div class="kv"><span>강의 «'+_esc(l.m)+'» <span class="muted">'+_esc(l.at)+'</span></span><b>'+l.n+'번 엶</b></div>'); });
+  slot.innerHTML=L.length?'<div class="card" id="acts"><h2>스스로 한 공부</h2>'+L.join('')+'<p class="note" style="margin:10px 0 0">시험 점수와 석차에는 들어가지 않습니다.'+(ACTS.lec?' 강의를 연 기록은 선생님 화면에서만 보입니다.':'')+'</p></div>':'';
+}
+/* ── 다시 묻기 (선생님 결정 C1 · 1 → 3 → 7회차 뒤) — 지금이 다시 볼 때인 개념을 이름만 적지 않고 **다시 묻는다**.
+   문장은 그 학생이 그 회차 첫 응시에서 틀린 바로 그 문장이다. 종이 시험 · OMR 정답 키는 건드리지 않는다. 점수도 기록도 없다. */
+var ASK=[];
+async function fillAsk(){
+  ASK=[]; var slot=document.getElementById('ask-slot'); if(!slot||!latest||_EMBED) return;
+  var C=latest.course, sig=C+'#'+latest.round, due=ChemEngine.spacedReview(allRows, latest.round, C), out=[];
+  for(var i=0;i<due.length&&out.length<4;i++){
+    var d=due[i], f=roundAtts(C,d.last)[0], it=await loadRoundItems(C,d.last).catch(function(){ return null; }), an=String((f&&f.answers)||'');
+    if(!it||an.length!==it.length) continue;
+    for(var k=0;k<it.length;k++) if(it[k].s&&an.charAt(k)!==it[k].a&&misSame(it[k].mis,d.mis)){ out.push({r:d.last,stage:d.stage,q:it[k]}); break; }
+  }
+  slot=document.getElementById('ask-slot'); if(!slot||sig!==latest.course+'#'+latest.round||!out.length) return;
+  ASK=out;
+  slot.innerHTML='<div class="card" id="ask"><h2>다시 묻기 · '+out.length+'문항</h2><p class="note" style="margin:-4px 0 6px">전에 틀린 문장을 1 → 3 → 7회차 뒤에 다시 묻습니다. 답을 고르면 바로 확인할 수 있고, 점수는 매기지 않습니다.</p>'
+    +out.map(function(x,i){ return '<div class="askq"><span class="muted">'+x.r+'회에서 틀림 · '+['첫','두 번째','마지막'][x.stage]+' 확인 · '+_esc(misLabel(x.q.mis,C))+'</span><p class="asks">'+(i+1)+'. '+_esc(x.q.s)+'</p>'
+      +'<button type="button" class="askb" data-ask="'+i+'" data-v="O" aria-label="'+(i+1)+'번 맞다">O</button><button type="button" class="askb" data-ask="'+i+'" data-v="X" aria-label="'+(i+1)+'번 틀리다">X</button><div class="aska" id="ask-a-'+i+'" aria-live="polite"></div></div>'; }).join('')
+    +'<p class="note askprt">정답 '+out.map(function(x,i){ return (i+1)+' '+x.q.a; }).join(' · ')+'</p></div>';
+}
+document.addEventListener('click', function(e){
+  var b=e.target&&e.target.closest?e.target.closest('.askb'):null; if(!b) return;
+  var i=Number(b.getAttribute('data-ask')), x=ASK[i], el=document.getElementById('ask-a-'+i); if(!x||!el) return;
+  b.parentNode.querySelectorAll('.askb').forEach(function(z){ z.classList.toggle('pick', z===b); });
+  var ok=b.getAttribute('data-v')===x.q.a;
+  el.innerHTML='<p style="margin:8px 0 0"><b>'+(ok?'맞았어요.':'다시 볼 문장이에요.')+'</b> 정답 '+x.q.a+(x.q.a==='X'&&x.q.f&&x.q.f!==x.q.s?' · 바르게 고치면 '+_esc(x.q.f):'')+'</p>'+(x.q.w?'<p class="note" style="margin:4px 0 0">'+md(x.q.w)+'</p>':'');
+});
 function essayFill(){
   var slot=document.getElementById('essay-slot'); if(!slot) return;
   if(!essayOn()){ slot.remove(); return; }
@@ -5544,9 +5623,11 @@ function renderV2(M, opt){
      · 은행 파일이 없으면(아직 집필 중인 과목) 구역을 **조용히 뺀다** — 빈 상자나 오류 문구를 세우지 않는다.
      · 모범 답안은 «답 확인» 을 누른 뒤에야 그린다(DOM 에도 없다). 인쇄할 때만 문서 맨 끝에 모아 붙이고
        인쇄가 끝나면 걷는다 — 종이는 «먼저 쓰고, 뒤쪽에서 맞대 보기» 다.
-     · 쓴 답은 이 브라우저에만 남긴다(ESSAY_STORE 한 칸 · 서버로 안 보낸다). 칸 안의 이름은 학생 이름이
+     · 쓰는 중인 답은 이 브라우저에만 남긴다(ESSAY_STORE 한 칸). «답 확인» 을 누른 **처음 답**만 추가점수와 함께 서버
+       「_학생활동」 에 남긴다(선생님 결정 2027-01-02 · esSend). 칸 안의 이름은 학생 이름이
        아니라 학생키 해시다 — 같은 기기를 형제가 같이 써도 서로의 답이 섞이지 않고, 이름은 남지 않는다.
-     · 점수를 매기거나 «틀렸다» 고 하지 않는다. 핵심 낱말이 글자로 들어갔는지만 대조한다(서술형 채점은 선생님 몫).
+     · 모범 답안에 가까운 답에는 추가점수(문항마다 1 · 0.5점)를 준다 — essay.js bonus. 시험 점수 · 통과 · 석차와는 따로다.
+       «틀렸다» 고 하지 않는다. 핵심 낱말이 글자로 들어갔는지만 대조하므로 선생님이 시트에서 점수를 고칠 수 있다.
    회차 시점 상세(_EMBED)·회차 시점 화면(_VR)·구간 보고서에는 세우지 않는다 — 대상은 이 성적표의 최신 회차 하나다. */
 var ESSAY=null;
 var ESSAY_STORE='dt_essay_v1';
@@ -5591,8 +5672,8 @@ function essayWhyLine(E){
 function essayIntro(){
   /* 종이에는 누를 단추가 없다 — 인쇄용 문장을 따로 둔다(.esprt · 화면에서는 숨는다). */
   return '필요한 학생이 더 해 보는 <b>추가 학습</b>입니다. '+essayWhyLine(ESSAY)+' <span class="esscr">먼저 자기 말로 써 보고 <b>«답 확인»</b>을 누르세요 — 모범 답안과 채점 기준은 그다음에 열립니다. '
-    +'점수는 매기지 않고, 쓴 답은 이 기기에만 남습니다.</span>'
-    +'<span class="esprt">먼저 칸에 자기 말로 써 보고, 맨 끝 «서술형 모범 답안» 쪽에서 맞대 보세요. 점수는 매기지 않습니다.</span>';
+    +'모범 답안에 가까우면 문항마다 <b>추가점수</b>(1점 · 0.5점)가 붙습니다. 처음 확인한 답으로 매기고, 시험 점수·통과·석차와는 따로 적습니다.</span>'
+    +'<span class="esprt">먼저 칸에 자기 말로 써 보고, 맨 끝 «서술형 모범 답안» 쪽에서 맞대 보세요. 추가점수는 화면에서 «답 확인» 을 누른 답에만 붙습니다.</span>';
 }
 function esLen(it){ var L=it&&it.len; return (Array.isArray(L)&&L.length===2&&isFinite(L[0])&&isFinite(L[1]))?[Number(L[0]),Number(L[1])]:null; }
 function essayQHTML(x, i){
@@ -5606,6 +5687,7 @@ function essayQHTML(x, i){
     +'<div class="espaper" aria-hidden="true">'+esPaperHTML('', it)+'</div>'
     +'<div class="esbar"><span class="escnt" id="es-c-'+i+'">'+esCount('', it)+'</span>'
     +'<button type="button" class="esbtn" data-es="'+i+'" disabled>답 확인</button></div>'
+    +'<p class="esbonus" id="es-b-'+i+'" aria-live="polite" hidden></p>'
     +'<div class="esrev" id="es-r-'+i+'" aria-live="polite" hidden></div></div>';
 }
 /* 종이용 사본 — 쓴 글은 그대로, 비었으면 손으로 쓸 줄(권장 길이만큼 · 3~6줄) */
@@ -5657,12 +5739,33 @@ function esSync(i){
   var p=q&&q.querySelector('.espaper'); if(p) p.innerHTML=esPaperHTML(t, x.item);
   var r=document.getElementById('es-r-'+i); if(r&&!r.hidden) r.innerHTML=essayRevealHTML(x, t);
 }
-function esReveal(i){
+/* 추가점수 — «답 확인» 을 처음 누를 때의 글로 한 번만 매긴다(모범 답안을 본 뒤 고친 글은 다시 매기지 않는다).
+   서버에 이미 남은 것이 있으면(다른 기기에서 냈거나 선생님이 고친 점수) 그것이 이긴다. */
+function esServed(i){ var x=ESSAY&&ESSAY.items[i]; if(!x||!ACTS) return null;
+  var id=esId(x); return (ACTS.essay||[]).filter(function(e){ return e.course===ESSAY.course&&e.round===ESSAY.round&&e.id===id; })[0]||null; }
+function esId(x){ return x.c+'#'+x.idx+'#'+DTEssay.hashHex(x.item.q); }
+function esBonusOf(i){
+  var s=esServed(i); if(s) return {p:s.p, line:(s.p?'추가점수 +'+pt(s.p)+'점':'추가점수 없음')+' · 처음 낸 답으로 매긴 점수입니다.'};
+  var r=esLoad().s[esKey(i)]; return (r&&r.b&&typeof r.b.p==='number')?{p:r.b.p, line:DTEssay.bonusLine(r.b)}:null;
+}
+function esBonusShow(i){ var el=document.getElementById('es-b-'+i), b=esBonusOf(i); if(el){ el.hidden=!b; el.textContent=b?b.line:''; el.className='esbonus'+(b&&b.p?' on':''); } }
+function esSend(i){
+  try{
+    var x=ESSAY.items[i], r=esLoad().s[esKey(i)]; if(!LEC_COUNT||!REPORT_URL||!r||!r.b||r.sent||typeof fetch!=='function') return;
+    var u=REPORT_URL+'?action=act&k=essay&u='+encodeURIComponent(stuCode())+'&c='+ESSAY.course+'&r='+ESSAY.round+'&i='+encodeURIComponent(esId(x))
+      +'&m='+encodeURIComponent(String(x.m||x.c).slice(0,60))+'&p='+r.b.p+'&t='+encodeURIComponent(String(r.b.t||'').slice(0,500));
+    fetch(u, {cache:'no-store', credentials:'omit'}).then(function(z){ return z.json(); }).then(function(j){ if(j&&j.ok) esSave(i, {sent:1}); }).catch(function(){});   /* 못 보냈으면 다음에 열 때 다시 보낸다(actsFill) */
+  }catch(e){}
+}
+function esReveal(i, fresh){
   var ta=document.getElementById('es-a-'+i), r=document.getElementById('es-r-'+i), x=ESSAY&&ESSAY.items[i];
   if(!ta||!r||!x||!ta.value.trim()) return;
   r.innerHTML=essayRevealHTML(x, ta.value); r.hidden=false;
   var b=ta.closest('.esq').querySelector('.esbtn'); if(b) b.hidden=true;    /* 연 뒤에는 쓰는 대로 대조가 따라온다 */
-  esSave(i, {t:ta.value, r:1});
+  var had=esLoad().s[esKey(i)]||{};
+  esSave(i, (fresh&&!had.r&&!esServed(i)) ? {t:ta.value, r:1, b:Object.assign(DTEssay.bonus(ta.value, x.item),{t:ta.value})} : {t:ta.value, r:1});
+  esBonusShow(i); bonusFill();
+  if(fresh) esSend(i);
 }
 /* render 뒤 — 이 기기에 남은 답을 칸에 되돌리고, 확인했던 문항은 다시 연다 */
 function essayHydrate(){
@@ -5688,7 +5791,7 @@ document.addEventListener('input', function(e){
 });
 document.addEventListener('click', function(e){
   var b=e.target&&e.target.closest?e.target.closest('.esbtn'):null; if(!b||b.disabled) return;
-  esReveal(Number(b.getAttribute('data-es')));
+  esReveal(Number(b.getAttribute('data-es')), true);
 });
 /* 종이 — 모범 답안 모음은 문서 맨 끝 «서술형 모범 답안» 절로. 인쇄 직전에 붙이고 끝나면 걷는다(화면 DOM 에는 안 남는다). */
 function essayBookHTML(){

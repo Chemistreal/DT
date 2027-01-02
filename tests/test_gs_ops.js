@@ -1000,6 +1000,41 @@ console.log('[성적표 담기] 차례 · 고장 · 크기 · 시간');
   cacheOff();
 }
 
+console.log('[학생활동] 강의 · 기초 10문항 · 서술형 추가점수 — 학생별로 남기고 결과 탭은 안 건드린다');
+{
+  fresh([row('가상갑', '가나중', 'ch1', 6, '첫 응시', 75, DAY), row('가상을', '가나중', 'ch1', 6, '첫 응시', 90, DAY)], [{ label: '화학1 토6-9', course: 'ch1', students: ['가상갑'] }]);
+  const KA = SHEETS['결과']._rows[1][5], u = ctx.pubId_(KA);
+  T('시험용 학생 코드를 찾았다', /^[0-9a-z]+$/i.test(u || ''), String(u));
+  const SA = () => SHEETS['_학생활동'], res0 = JSON.stringify(SHEETS['결과']._rows.slice(1));
+  const act = x => get(Object.assign({ action: 'act', u, c: 'ch1', r: '6' }, x));
+  const base = x => act(Object.assign({ k: 'base', i: '원자 구조', p: '7', n: '10' }, x));
+  const es = x => act(Object.assign({ k: 'essay', i: 'CH1-029#0#0a1b2c3d', m: '가짜개념', p: '0.5', t: '가짜 답 하나' }, x));
+  T('읽기만으로 탭을 만들지 않는다', get({ action: 'acts', u }).ok === true && !SA());
+  T('틀린 꼴 · 모르는 학생은 적지 않는다', [{ c: 'zz' }, { r: '0' }, { p: '11' }, { n: 'x' }, { i: '' }, { i: '<b>' }, { u: 'zzzz9999zzzz' }, { u: '' }].every(x => base(x).ok === false)
+    && [{ i: 'x' }, { p: '5' }, { p: '-1' }, { t: '' }, { m: '<i>' }].every(x => es(x).ok === false) && act({ k: 'zz' }).ok === false && !SA());
+  T('기초 결과 한 줄', base().saved === true && SA()._rows.length === 2);
+  T('같은 단원 · 같은 회차를 다시 풀면 그 줄을 고친다(횟수 2)', base({ p: '9' }).saved === true && SA()._rows.length === 2 && SA()._rows[1][6] === 9 && SA()._rows[1][8] === 2);
+  T('서술형은 처음 낸 답만 남는다', es().saved === true && es({ p: '1', t: '모범 답안을 보고 고친 답' }).dup === true && SA()._rows.length === 3 && SA()._rows[2][6] === 0.5 && /가짜 답 하나/.test(SA()._rows[2][9]));
+  T('수식 꼴 글은 글자로 남고 그대로 읽힌다', es({ i: 'CH1-030#1#0a1b2c3d', p: '0', t: '=1+1' }).saved === true && SA()._rows[3][9] === "'=1+1");
+  const lo = x => get(Object.assign({ action: 'lecopen', c: 'ch1', m: '가짜개념하나', l: '027', s: '', v: 'report', u, r: '6' }, x));
+  lo(); lo(); lo({ u: 'zzzz9999zzzz' });
+  T('강의는 학생별로 한 줄 · 다시 열면 횟수만', SA()._rows.length === 5 && SA()._rows[4][5] === '027 가짜개념하나' && SA()._rows[4][8] === 2);
+  T('문별 횟수 탭에는 학생이 없다', !JSON.stringify(SHEETS['_강의열람']._rows).includes(u) && !JSON.stringify(SHEETS['_강의열람']._rows).includes('가상갑'));
+  const A = get({ action: 'acts', u });
+  T('학생 · 학부모 주소: 기초와 서술형만 읽힌다(강의 목록 없음)', A.base.length === 1 && A.base[0].ok === 9 && A.base[0].n === 10 && A.base[0].tries === 2 && A.essay.length === 2 && A.essay[0].p === 0.5 && A.essay[1].text === '=1+1' && !('lec' in A), JSON.stringify(A));
+  SA()._rows[2][10] = 1;
+  T('선생님점수가 이긴다', get({ action: 'acts', u }).essay[0].p === 1);
+  SA()._rows[2][10] = 7;
+  T('0~1 밖의 선생님점수는 무시한다', get({ action: 'acts', u }).essay[0].p === 0.5);
+  const pd = get({ action: 'pending' }).pending, q = pd.active.concat(pd.stale).filter(x => x.name === '가상갑')[0];
+  T('재시 대상 줄에 한 공부가 붙는다', q.acts.length === 3 && /^기초 원자 구조 9\/10/.test(q.acts[0]) && /^서술형 \+0\.5점 \(2문항\)/.test(q.acts[1]) && q.acts[2] === '강의 1편 열어 봄', JSON.stringify(q.acts));
+  T('모르는 학생 코드로는 안 읽힌다', get({ action: 'acts', u: 'zzzz9999zzzz' }).ok === false);
+  T('결과 탭의 학생 줄은 한 글자도 안 바뀐다', JSON.stringify(SHEETS['결과']._rows.slice(1)) === res0);
+  const keep = ctx.ACT_DAY_MAX; ctx.ACT_DAY_MAX = 4;
+  T('한 학생이 하루에 만드는 줄에 상한이 있다(있던 줄은 계속 고친다)', base({ i: '새 단원' }).saved === false && base({ p: '8' }).saved === true); ctx.ACT_DAY_MAX = keep;
+  T('비공개 주간 사본에는 싣고 공개 백업에는 안 싣는다', ctx.PRIV_TABS().includes('_학생활동') && !/ACT_TAB|_학생활동/.test(src.slice(src.indexOf('function dailyBackup_('), src.indexOf('function dailyBackup_(') + 6000)));
+}
+
 console.log('[성적표 담기] 시트에 쓰는 함수는 모두 판을 바꾸거나, 까닭이 적혀 있다');
 {
   const FN = {}; src.split(/^(?=function [A-Za-z_])/m).forEach(p => { const m = /^function ([A-Za-z_0-9]+)/.exec(p); if (m) FN[m[1]] = p.split('\n/*')[0]; });
@@ -1007,7 +1042,7 @@ console.log('[성적표 담기] 시트에 쓰는 함수는 모두 판을 바꾸�
   /* 성적표 답에 안 실리는 탭 · 머리줄만 쓰는 함수 */
   const FREE = ['sheet_', 'errSheet_', 'logErr_', 'mergeLogSheet_', 'mergeLogAdd_', 'challengeSheet_', 'emptySaltHit_', 'buildSendSheet', '_rememberCode_',
     'viewSheet_', 'logView_', 'feeSheet_', 'monthlyIncomeSnapshot', 'sentSheet_', 'markSent_', 'snoozeSheet_', 'snooze_', 'letterSave_',
-    'lecOpen_'];
+    'lecOpen_', 'actPut_'];
   /* 판은 부르는 쪽이 한 번에 바꾼다 */
   const HELP = ['deleteRowsDesc_', 'markDropped_', 'aliasAdd_', 'svFixLinks_', 'svMigrate_', 'setKeyLink_', 'onEditRow_'];
   const bumps = f => /repBump_\(\)/.test(FN[f] || '');

@@ -1346,7 +1346,10 @@ function doGet_(e) {
      (?student=)는 action 이 없으므로 여기 안 걸린다. */
   /* 강의 문 세기(이름 · 코드 없음 · lecOpen_). 학생 화면이 부르므로 트리거 점검보다 앞에서 받고 끝낸다.
      묶음 창구(bundle)에는 넣지 않는다 — 읽기만 묶는 자리다. */
-  if (action === 'lecopen') return json_(lecOpen_(e.parameter));
+  if (action === 'lecopen') { var _lo = lecOpen_(e.parameter); if (e.parameter.u) actLec_(e.parameter); return json_(_lo); }
+  /* 학생이 스스로 한 공부(기초 10문항 · 서술형)를 적고 읽는다(act_ · 아래 「_학생활동」). 학생 화면이 부른다. */
+  if (action === 'act') return json_(act_(e.parameter));
+  if (action === 'acts') return json_(actsRead_(e.parameter));
   if (action) ensureTriggers_();
   /* 읽기 창구는 한자리(readOne_)에 모아 두고, 묶음 창구가 그것을 여러 번 부른다.
      여기서 갈라 적으면 언젠가 한쪽만 고쳐진다. */
@@ -2020,7 +2023,7 @@ function computePending_(activeDays) {
     (passedByName[nk] || (passedByName[nk] = [])).push(r);
   });
 
-  var now = new Date(), pend = [], roster = [];
+  var now = new Date(), pend = [], roster = [], acts = actTags_();
   try { roster = getRoster_() || []; } catch (eR) { roster = []; }
   Object.keys(groups).forEach(function (k) {
     var rows = groups[k];
@@ -2052,6 +2055,8 @@ function computePending_(activeDays) {
       /* 사람이 손을 내밀어야 할 신호(점검 pedagogy-5 · 선생님 결정 2026-12-10: 횟수 제한 대신 기록해 보여 준다).
          무한 재시는 그대로다 — 딱지만 붙인다. */
       flags: retakeFlags_(rows),
+      /* 이 회차부터 스스로 한 공부(기초 10문항 · 서술형 · 강의) — 「_학생활동」. 없으면 []. */
+      acts: actTagsOf_(acts, lastRow.studentKey, lastRow.course, lastRow.round),
       /* 이 회차에서 재시를 몇 번 봤나(0 = 아직 시작 전). 화면이 «재시 N번 · 아직 통과 전» 딱지와 줄 세우기에 쓴다. */
       retakes: retakeCount_(rows),
       tookMin: lastRow.ms ? Math.round(lastRow.ms / 6000) / 10 : null,
@@ -3219,7 +3224,7 @@ function sendNeeded_() {
      닿으면 비운 뒤 쓰기가 예외로 죽어 **빈 탭**이 남았을 것이다(2026-10-26 사고와 같은 종류). 이제
      ① 쓰기 전에 행을 늘리고(ensureRows_) ② 새 내용을 먼저 쓴 뒤 ③ 남는 아랫줄만 지운다 — 중간에 죽어도 옛 문자가 남는다. */
 /* ── 기록용 탭은 숨긴다 (2026-12-12 선생님: «알아서 숨겨») ─────────────────────
-   이름이 «_» 로 시작하는 탭(_오류 · _병합기록 · _링크별칭 · _옛링크 · _정리기록 · _roster · _이름코드 · _열람 · _강의열람 ·
+   이름이 «_» 로 시작하는 탭(_오류 · _병합기록 · _링크별칭 · _옛링크 · _정리기록 · _roster · _이름코드 · _열람 · _강의열람 · _학생활동 ·
    _안내기록 · _미룸 · _수입 · _meta …)은 서버가 쓰는 기록이다. 선생님이 보실 탭은 결과 · 문자발송 · 심화기록이다.
    탭마다 **한 번만** 숨긴다 — 선생님이 일부러 다시 펼친 탭을 10분마다 도로 숨기면 안 된다(HID_TABS 에 이름을 적어 둔다).
    새로 생긴 기록 탭은 다음 문자발송 갱신(저장 직후 또는 10분 트리거) 때 숨겨진다. 실패해도 본래 일은 막지 않는다. */
@@ -3371,7 +3376,7 @@ function setupAllTriggers() {
    드라이브 권한(DriveApp)은 쓰지 않는다 — 이미 있는 시트 권한(openById)만 쓴다. 새 권한이 생기면 선생님이 다시
    승인하기 전까지 학생 제출(doPost)까지 멈출 수 있어서다. 탭마다 «yyMMdd·탭이름» 으로 복사하고, 최근 PRIV_KEEP 주만 남긴다. */
 var PRIV_KEEP = 4;
-var PRIV_TABS = function () { return [TAB, CH_TAB, NOTE_TAB, SV_TAB, ROSTER_TAB, MLOG_TAB, ALIAS_TAB, LETTER_TAB]; };
+var PRIV_TABS = function () { return [TAB, CH_TAB, NOTE_TAB, SV_TAB, ROSTER_TAB, MLOG_TAB, ALIAS_TAB, LETTER_TAB, ACT_TAB]; };
 function privateBackupId_() { try { return (PropertiesService.getScriptProperties().getProperty('PRIVATE_BACKUP_ID') || '').trim(); } catch (e) { return ''; } }
 var PRIV_NAME = 'DT 비공개 주간 사본 (공유하지 마세요)';
 /* ID 가 없으면 만든다 — SpreadsheetApp.create 는 이미 쓰는 시트 권한 안이다(새 승인 없음). 'off' 면 만들지 않는다. */
@@ -3723,8 +3728,8 @@ function viewsList_() {
      적는 열   날짜 · 과목 · 개념 · 강의 · 절 · 화면 · 횟수   (하루 · 같은 문마다 한 줄 — 다시 누르면 횟수만 오른다)
      쓰기      ?action=lecopen&c=과목&m=개념&l=강의 번호&s=절&v=화면   (report.html 이 문을 누를 때 기다리지 않고 부른다)
      읽기      ?action=lecopens&days=30   (lecture-gap.html · 관리 열쇠를 정했으면 열쇠가 있어야 준다)
-   ⚠ **누가 눌렀는지는 받지도 적지도 않는다.** 요청에 학생 코드 · 이름 · 회차가 없다. 그래서 «강의를 본 학생의
-     재시 점수가 오르나» 는 이 탭으로 못 본다 — 그러려면 학생별로 남겨야 하고, 그것은 선생님이 정하실 일이다.
+   ⚠ **이 탭에는 누가 눌렀는지를 적지 않는다.** 학생별 기록은 선생님 결정(2027-01-02 «학생별»)으로 「_학생활동」 에
+     따로 남긴다(actLec_ · 성적표의 불투명 코드 u 가 있을 때만).
    ⚠ 쓰기가 GET 인 까닭: 옛 판 서버는 모르는 POST 를 **응시 저장**으로 받는다(doPost_ 의 맨 끝 길). 화면이 서버보다
      먼저 배포된 사이에 누른 한 번이 결과 탭에 빈 줄을 만들면 안 된다. 모르는 action 의 GET 은 아무 일도 안 한다.
    ⚠ 주소만 알면 누구나 부를 수 있는 창구다. 그래서 꼴(과목 · 강의 번호 · 절 · 화면)이 맞는 것만, 개념은 60자까지 · 꺾쇠와 주소 없이,
@@ -3773,6 +3778,113 @@ function lecOpen_(p) {
     return { ok: true, counted: true };
   } catch (e) { return no; }
   finally { if (lock) { try { lock.releaseLock(); } catch (eR) {} } }
+}
+/* ── 학생이 스스로 한 공부 「_학생활동」 (선생님 결정 2027-01-02) ──────────────────────────
+   강의 문을 열었나(M-7 «학생별») · 기초 10문항 결과(M-2 «남기고 다음 성적표에서 보이게») · 서술형 추가점수.
+   세 가지를 탭 하나에 모은다 — 이름이 «_» 로 시작해 저절로 숨는다. 공개 백업(dailyBackup)에는 싣지 않는다.
+     · 학생은 성적표 주소의 불투명 코드(u)로만 찾는다(studentOfCode_). 이름은 주소에도, 이 탭에도 없다(학생키만).
+     · 결과 탭은 안 건드린다. 시험 점수 · 통과 · 석차 · 집계는 그대로다.
+     · 강의 · 기초는 같은 항목이면 그 줄을 고쳐 쓴다(횟수 +1). 서술형은 **처음 낸 답만** 남는다 —
+       모범 답안을 본 뒤 고쳐 써도 점수가 바뀌지 않는다. 선생님이 «선생님점수» 칸(0~1)을 채우면 그 점수가 이긴다.
+     · 쓰기인데 GET 인 까닭은 위 lecOpen_ 과 같다. 이상한 값은 조용히 버리고, 실패해도 화면에는 아무 일이 없다. */
+var ACT_TAB = '_학생활동';
+var ACT_HEAD = ['시각', '학생키', '종류', '과목', '회차', '항목', '결과', '만점', '횟수', '글', '선생님점수'];
+var ACT_DAY_MAX = 60, ACT_ROWS_MAX = 50000;      // 한 학생이 하루에 새로 만드는 줄 · 탭 전체 줄
+function actText_(v, n) { return String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n); }
+function actCell_(v) { v = String(v); return /^[=+\-@']/.test(v) ? "'" + v : v; }
+function actPut_(key, x) {
+  var no = { ok: true, saved: false }, lock = null;
+  if (typeof LockService !== 'undefined') { lock = LockService.getScriptLock(); try { lock.waitLock(5000); } catch (eL) { return { ok: false, error: 'busy' }; } }
+  try {
+    var ss = ss_(), sh = ss.getSheetByName(ACT_TAB), now = new Date(), today = todayStr_();
+    if (!sh) { sh = ss.insertSheet(ACT_TAB); sh.appendRow(ACT_HEAD); }
+    var last = sh.getLastRow(), rows = last > 1 ? sh.getRange(2, 1, last - 1, ACT_HEAD.length).getValues() : [], mine = 0;
+    for (var i = rows.length - 1; i >= 0; i--) {
+      var r = rows[i];
+      if (String(r[1]) !== key) continue;
+      if (dayStr_(r[0]) === today) mine++;
+      if (String(r[2]) !== x.kind || String(r[3]) !== x.course || lecCell_(r[5]) !== x.item) continue;
+      if (x.kind !== '강의' && Number(r[4]) !== x.round) continue;
+      if (x.kind === '서술') return { ok: true, saved: false, dup: true, p: actPts_(r) };
+      sh.getRange(i + 2, 1).setValue(now);
+      sh.getRange(i + 2, 5).setValue(x.round);
+      sh.getRange(i + 2, 7, 1, 3).setValues([[x.p, x.max, (Number(r[8]) || 0) + 1]]);
+      return { ok: true, saved: true };
+    }
+    if (mine >= ACT_DAY_MAX || last >= ACT_ROWS_MAX) return no;
+    ensureRows_(sh, last + 1);
+    [6, 10].forEach(function (c) { sh.getRange(last + 1, c).setNumberFormat('@'); });      // «1/2» 가 날짜로 바뀌지 않게
+    sh.getRange(last + 1, 1, 1, ACT_HEAD.length).setValues([[now, key, x.kind, x.course, x.round, actCell_(x.item), x.p, x.max, 1, actCell_(x.text || ''), '']]);
+    return { ok: true, saved: true, p: x.p };
+  } catch (e) { return { ok: false, error: 'save' }; }
+  finally { if (lock) { try { lock.releaseLock(); } catch (eR) {} } }
+}
+function actPts_(r) { var t = r[10]; return (t !== '' && t != null && isFinite(Number(t)) && Number(t) >= 0 && Number(t) <= 1) ? Number(t) : (Number(r[6]) || 0); }
+function actKey_(u) { u = String(u || '').trim(); return /^[0-9a-z]{4,40}$/i.test(u) ? studentOfCode_(u) : null; }
+function actLec_(p) {
+  try { var x = lecOpenClean_(p), key = x ? actKey_(p.u) : null;
+    if (key) actPut_(key, { kind: '강의', course: x.c, round: intIn_(p.r, 1, 99) || '', item: x.l + ' ' + x.m, p: '', max: '' });
+  } catch (e) {}
+}
+function act_(p) {
+  p = p || {};
+  var bad = { ok: false, error: 'bad' }, c = String(p.c || ''), round = intIn_(p.r, 1, 99), key;
+  if (!Object.prototype.hasOwnProperty.call(DT_COURSES, c) || round == null) return bad;
+  if (p.k === 'base') {
+    var unit = actText_(p.i, 40), n = intIn_(p.n, 1, 50), ok = n == null ? null : intIn_(p.p, 0, n);
+    if (!unit || /[<>]|:\/\//.test(unit) || ok == null) return bad;
+    key = actKey_(p.u); if (!key) return { ok: false, error: 'student' };
+    return actPut_(key, { kind: '기초', course: c, round: round, item: unit, p: ok, max: n });
+  }
+  if (p.k === 'essay') {
+    var id = String(p.i || ''), pts = String(p.p), text = actText_(p.t, 500), m = actText_(p.m, 60);
+    if (!/^[A-Z0-9]{2,5}-\d{3}#\d{1,2}#[0-9a-f]{1,16}$/.test(id) || !/^(0|0\.5|1)$/.test(pts) || !text || !m || /[<>]/.test(m)) return bad;
+    key = actKey_(p.u); if (!key) return { ok: false, error: 'student' };
+    return actPut_(key, { kind: '서술', course: c, round: round, item: id + ' ' + m, p: Number(pts), max: 1, text: text });
+  }
+  return bad;
+}
+function actRows_() {
+  var sh = ss_().getSheetByName(ACT_TAB);
+  return (!sh || sh.getLastRow() < 2) ? [] : sh.getRange(2, 1, sh.getLastRow() - 1, ACT_HEAD.length).getValues();
+}
+function actDay_(v) { var d = dayStr_(v); return d ? Number(d.slice(5, 7)) + '/' + Number(d.slice(8, 10)) : ''; }
+/* 성적표가 읽는 꼴. 강의 목록(lec)은 **선생님 화면이 여는 주소**(학교-이름-토큰)에만 준다 — 학생 · 학부모가 보는
+   코드 주소에는 싣지 않는다(강의를 안 열었다고 성적표에서 따지지 않는다). */
+function actsRead_(p) {
+  var raw = String((p || {}).u || '').trim(), key = studentOfCode_(raw);
+  if (!key) return { ok: false, error: 'student' };
+  var out = { ok: true, base: [], essay: [] }, lec = [];
+  try {
+    actRows_().forEach(function (r) {
+      if (String(r[1]) !== key) return;
+      var k = String(r[2]), it = lecCell_(r[5]), o = { course: String(r[3]), round: Number(r[4]) || 0, at: actDay_(r[0]) };
+      if (k === '기초') { o.unit = it; o.ok = Number(r[6]) || 0; o.n = Number(r[7]) || 0; o.tries = Number(r[8]) || 1; out.base.push(o); }
+      else if (k === '서술') { var s = it.indexOf(' '); o.id = s < 0 ? it : it.slice(0, s); o.m = s < 0 ? '' : it.slice(s + 1); o.p = actPts_(r); o.max = 1; o.text = lecCell_(r[9]); out.essay.push(o); }
+      else if (k === '강의') { o.lec = it.slice(0, 3); o.m = it.slice(4); o.n = Number(r[8]) || 1; lec.push(o); }
+    });
+  } catch (e) { return { ok: false, error: 'read' }; }
+  if (!/^[0-9a-z]+$/i.test(raw)) out.lec = lec;
+  return out;
+}
+/* 재시 대상 줄에 붙일 한 줄씩 — 그 과목 · 그 회차부터 한 것만. {'학생키#과목': [{k,round,t}]} */
+function actTags_() {
+  var by = {};
+  try {
+    actRows_().forEach(function (r) {
+      var id = String(r[1]) + '#' + String(r[3]);
+      (by[id] || (by[id] = [])).push({ k: String(r[2]), round: Number(r[4]) || 0, it: lecCell_(r[5]), p: String(r[2]) === '서술' ? actPts_(r) : Number(r[6]) || 0, max: Number(r[7]) || 0, at: actDay_(r[0]) });
+    });
+  } catch (e) { return {}; }
+  return by;
+}
+function actTagsOf_(by, key, course, round) {
+  var L = (by[key + '#' + course] || []).filter(function (x) { return x.round >= Number(round); }), out = [];
+  L.filter(function (x) { return x.k === '기초'; }).forEach(function (x) { out.push('기초 ' + x.it + ' ' + x.p + '/' + x.max + ' (' + x.at + ')'); });
+  var es = L.filter(function (x) { return x.k === '서술' && x.round === Number(round); }), lc = L.filter(function (x) { return x.k === '강의'; });
+  if (es.length) out.push('서술형 +' + es.reduce(function (a, x) { return a + x.p; }, 0) + '점 (' + es.length + '문항)');
+  if (lc.length) out.push('강의 ' + lc.length + '편 열어 봄');
+  return out;
 }
 /* 최근 days 일(오늘 포함)에 열린 문을 (과목 · 개념 · 강의 · 절)로 모은다. opened 는 **여태** 한 번이라도 열린 강의 —
    화면이 «이어 둔 강의 가운데 한 번도 안 열린 것» 을 셀 때 쓴다. from 은 세기 시작한 날. */

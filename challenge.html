@@ -372,7 +372,7 @@ function savePayload(){
 function saveLine(){
   if(!S.save) return '';
   var t={saving:'저장 중…', ok:'기록 저장됨 ✓', fail:'저장 안 됨', retry:'틀린 문항 다시 풀기는 따로 기록하지 않습니다.'}[S.save]||'';
-  return t + (S.save==='fail' ? ' <button class="savebtn" onclick="saveChallenge()">다시 시도</button>' : '');
+  return t + (S.save==='fail' ? ' <button class="savebtn" onclick="'+(isBase()?'saveBase()':'saveChallenge()')+'">다시 시도</button>' : '');
 }
 function showSave(){ var el=document.getElementById('savest'); if(el){ el.className='savest '+(S.save||''); el.innerHTML=saveLine(); } }
 function saveChallenge(){
@@ -390,9 +390,24 @@ function saveChallenge(){
    성적표 「선행 개념 점검」 의 «먼저 다질 단원» 에서 온다. 그 단원의 lvl 1 문장 10개를 풀고 정답 · 옳은 문장 · 까닭을 본다.
      · 고르기는 basic.js(DTBasic.pick) — 아직 안 배운 개념, 안 본 회차(&miss=)의 시험 문장, 통과 전 회차에서 틀린
        개념(&hold=)의 새 문장은 내지 않는다. 자료는 appdata/basic_<과목>.json(tools/base_drill.py).
-     · ⚠ **서버로 아무것도 보내지 않는다.** 서버는 모르는 kind 를 정시·재시 결과 탭에 적고, kind:'challenge' 로 보내면
-       심화 도전 집계에 섞인다. 그래서 결과는 이 화면에만 보이고, 그렇다고 화면에 적는다. */
+     · 결과 한 줄(단원 · 맞은 수)만 서버 「_학생활동」 에 남긴다(선생님 결정 2027-01-02 · action=act). 다음 성적표의 «스스로 한
+       공부» 와 선생님 재시 화면에 보인다. 시험 점수 · 석차 · 심화 도전 집계와는 섞이지 않는다. 학생 코드가 없거나 선생님
+       기기면 보내지 않는다. 쓰기인데 GET 인 까닭은 서버 lecOpen_ 머리말에 있다. */
 var BASE={data:null, st:'wait'};
+function baseSaves(){
+  if(!/^[0-9a-z]+$/i.test(curStu()) || qp('test')==='1') return false;
+  try{ if(localStorage.getItem('dt_admgate')==='ok' || localStorage.getItem('dt_admtok')) return false; }catch(e){}
+  return true;
+}
+function saveBase(){
+  var mine=S.qs, u=SAVE_URL+'?action=act&k=base&u='+encodeURIComponent(curStu())+'&c='+curCourse()+'&r='+curRound()+'&i='+encodeURIComponent(curUnit())+'&p='+S.baseOk+'&n='+S.qs.length;
+  if(typeof fetch!=='function') return;
+  S.save='saving'; showSave();
+  var ac=(typeof AbortController==='function') ? new AbortController() : null, timer=ac ? setTimeout(function(){ ac.abort(); }, 20000) : null;
+  var done=function(v){ if(timer) clearTimeout(timer); if(S.qs!==mine) return; S.save=v; showSave(); };
+  fetch(u, {cache:'no-store', signal:ac?ac.signal:undefined}).then(function(r){ return r.json(); })
+    .then(function(j){ done(j && j.ok===true && j.saved===true ? 'ok' : 'fail'); }).catch(function(){ done('fail'); });
+}
 function qp(k){ return (new URLSearchParams(location.search).get(k)||'').trim(); }
 function isBase(){ return qp('mode')==='base'; }
 function curUnit(){ return qp('unit').slice(0,40); }
@@ -418,7 +433,7 @@ function renderBase(){
        :BASE.st==='fail' ? '<h1>문항을 불러오지 못했어요</h1><p class="lede">인터넷 연결을 확인하고 다시 눌러 주세요.</p><div style="margin-top:16px"><button class="btn" onclick="loadBase();render()">다시 불러오기</button></div>'
        :'<h1>'+u+' · 기초부터 다지기</h1>'
         +'<p class="lede">이 단원에서 꼭 알아야 하는 기본 문장 10개입니다. 급하게 넘기지 말고, 왜 그 답인지 한 번씩 말해 보고 누르세요.</p>'
-        +'<p class="scope"><b>'+curRound()+'회까지 배운 범위</b>에서만 냅니다. 이 연습은 <b>기록되지 않아요</b> — 시험 점수나 석차, 심화 도전 기록에 들어가지 않습니다.</p>'
+        +'<p class="scope"><b>'+curRound()+'회까지 배운 범위</b>에서만 냅니다. '+(baseSaves()?'결과는 성적표에 한 줄로 남지만':'이 화면에서는 결과가 기록되지 않고')+', <b>시험 점수나 석차에는 들어가지 않아요</b>.</p>'
         +(BASE.st==='wait' ? '<p class="scope">문항을 준비하고 있어요…</p>'
           :ready ? '<div style="margin-top:16px"><button class="btn" onclick="start()">10문항 풀기</button></div>'
           :'<p class="scope thin">이 단원은 지금 낼 수 있는 기본 문장이 10개가 안 됩니다. 성적표에 있는 개념 강의를 먼저 보세요.</p>'))
@@ -432,7 +447,8 @@ function renderBase(){
       +'<div class="smsg">'+(pct>=90?'이 단원의 기본은 서 있어요. 이제 이번 회차에서 틀린 개념으로 돌아가면 됩니다.'
         :pct>=70?'거의 다 왔어요. 틀린 문장만 한 번 더 보면 됩니다.'
         :'이 단원부터 다시 보는 게 빠릅니다. 아래 개념을 보고 나서 한 번 더 풀어 보세요.')+'</div>'
-      +'<div class="snote">이 결과는 어디에도 기록되지 않습니다.</div>'
+      +'<div class="snote">'+(baseSaves()?'맞은 수가 성적표의 «스스로 한 공부» 에 남습니다. 시험 점수에는 들어가지 않아요.':'이 결과는 기록되지 않습니다.')+'</div>'
+      +(S.save?'<div id="savest" class="savest '+S.save+'">'+saveLine()+'</div>':'')
       +'<button class="copybtn" data-orig="결과 복사" onclick="copyResult(this)">결과 복사</button></div>';
     if(wrongMis.length) h+='<div class="card reviewbox base"><h2>다시 볼 개념</h2><p class="lede" style="margin:-2px 0 10px">틀린 문장이 나온 개념입니다.'
       +(wrongMis.some(function(m){return !!lecFor(m);}) ? ' 「▶ 강의」 가 붙은 개념은 누르면 개념 강의가 새 창으로 열립니다.' : '')+'</p>'
@@ -492,11 +508,13 @@ function allAnswered(){ return S.ans.every(function(a){return a!=null;}); }
 function submit(){
   var first=!S.graded;
   S.graded=true; S.view='result';
-  if(first && curStu() && !isBase()){       // 기초 10문항은 보내지 않는다(위 «기초 10문항»)
+  if(first && curStu() && !isBase()){       // 기초 10문항은 saveBase 가 따로 남긴다
     if(S.full){ S.payload=savePayload(); S.save='saving'; } else S.save='retry';
   }
+  if(first && isBase() && baseSaves()){ S.save=S.full?'saving':'retry'; S.baseOk=S.qs.filter(function(q,i){ return S.ans[i]===q.a; }).length; }
   render(); window.scrollTo(0,0);
   if(first && S.full && S.payload) saveChallenge();
+  if(first && S.full && isBase() && baseSaves()) saveBase();
 }
 
 /* 결과를 두 갈래로 따로 센다 — 「약한 개념 다시 · 6문항 중 k」 「두 개념 엮기 · 6문항 중 j」.

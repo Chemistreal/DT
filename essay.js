@@ -267,7 +267,28 @@
     return '핵심 낱말 ' + chk.n + '개 중 ' + chk.got + '개를 썼어요. 빠진 것: ' + chk.missing.join(', ');
   }
 
-  var api = { MAX: MAX, pick: pick, scanRound: scanRound, keyCheck: keyCheck, selfLine: selfLine, norm: norm, hash: hash, hashHex: hashHex, validItem: validItem };
+  /* ── 추가점수 (선생님 결정 2027-01-02) ─────────────────────────────────────
+     «모범 답안에 가까운 답이면 추가점수». 문항마다 1점 · 0.5점 · 0점, 한 회차에 많아야 5점이다.
+       1점    핵심 낱말을 모두 넣었다
+       0.5점  핵심 낱말의 3분의 2 이상
+       0점    그보다 적다 · 너무 짧다(권장 길이 아래 끝의 60% 미만) · 낱말만 늘어놓았다 · 질문을 그대로 베꼈다
+     글자로만 맞대므로 까닭이 거꾸로인 글은 못 가린다 — 시트 「_학생활동」 의 «선생님점수» 가 이 점수를 이긴다. */
+  function bonus(text, item) {
+    var chk = keyCheck(text, item && item.key), T = norm(text), L = item && item.len, lo = (Array.isArray(L) && Number(L[0])) || 40;
+    var out = function (p, why) { return { p: p, why: why, got: chk.got, n: chk.n }; };
+    if (!chk.n || !T) return out(0, 'few');
+    if (norm(item.q).indexOf(T) >= 0) return out(0, 'copy');
+    if (String(text).replace(/\s+/g, ' ').trim().length < lo * 0.6) return out(0, 'short');
+    var rest = T;                                            /* 핵심 낱말을 뺀 나머지 — 문장이면 조사 · 어미 · 까닭이 남는다 */
+    chk.rows.forEach(function (r) { r.alts.map(norm).sort(function (a, b) { return b.length - a.length; }).forEach(function (a) { if (a) rest = rest.split(a).join(''); }); });
+    if (rest.replace(/[^가-힣a-z0-9]/g, '').length < 10) return out(0, 'list');
+    return chk.got === chk.n ? out(1, 'full') : chk.got / chk.n >= 2 / 3 - 1e-9 ? out(0.5, 'most') : out(0, 'few');
+  }
+  var BONUS_LINE = { full: '핵심 낱말을 모두 넣어 썼어요.', most: '핵심 낱말을 거의 다 넣었어요.', few: '핵심 낱말이 더 들어가야 해요.',
+    short: '답이 너무 짧아요. 까닭까지 문장으로 써 보세요.', list: '낱말만 늘어놓지 말고 문장으로 이어 써 보세요.', copy: '질문을 옮겨 적은 글에는 추가점수가 없어요.' };
+  function bonusLine(b) { return (b.p ? '추가점수 +' + b.p + '점 · ' : '추가점수 없음 · ') + BONUS_LINE[b.why]; }
+
+  var api = { bonus: bonus, bonusLine: bonusLine, MAX: MAX, pick: pick, scanRound: scanRound, keyCheck: keyCheck, selfLine: selfLine, norm: norm, hash: hash, hashHex: hashHex, validItem: validItem };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.DTEssay = api;
 })(typeof window !== 'undefined' ? window : this);

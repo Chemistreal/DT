@@ -1003,6 +1003,8 @@ function flagsHTML(p){
   if(rn>=2 && !fl.some(function(x){ return /^재시 \d+번/.test(x); })) fl.unshift('재시 '+rn+'번 · 아직 통과 전');
   var f=owedTagHTML(p, [Number(p.round)])+fl.map(function(x){ return '<span class="flag">'+esc(x)+'</span>'; }).join('');
   if(p.tookMin!=null) f+='<span class="flag" style="color:#41595A;background:#fff;border-color:var(--line)">걸린 시간 '+esc(p.tookMin)+'분</span>';
+  /* 이 회차부터 스스로 한 공부(기초 10문항 · 서술형 · 강의 · 2027-01-02). 다음 재시나 성적표를 전할 때 한마디 하시라고 세운다. */
+  f+=(p.acts||[]).map(function(x){ return '<span class="flag" style="color:#1F5C4D;background:#EAF4F0;border-color:#BFDCD2">'+esc(x)+'</span>'; }).join('');
   return f?'<div>'+f+'</div>':'';
 }
 

@@ -415,7 +415,7 @@
     if (ES) {
       try { esTexts = typeof window.essayTexts === 'function' ? (window.essayTexts() || []) : []; } catch (e) { esTexts = []; }
       body.push(H('서술형 연습 · 나에게 맞춘 ' + ES.items.length + '문항'),
-        sub('필요한 학생이 더 해 보는 추가 학습입니다. ' + (typeof window.essayWhyLine === 'function' ? window.essayWhyLine(ES) + ' ' : '') + '먼저 자기 말로 써 보고, 모범 답안은 맨 끝 «서술형 모범 답안» 쪽에서 맞대 보세요. 점수는 매기지 않습니다.'));
+        sub('필요한 학생이 더 해 보는 추가 학습입니다. ' + (typeof window.essayWhyLine === 'function' ? window.essayWhyLine(ES) + ' ' : '') + '먼저 자기 말로 써 보고, 모범 답안은 맨 끝 «서술형 모범 답안» 쪽에서 맞대 보세요. 추가점수는 성적표 화면에서 «답 확인» 을 누른 답에만 붙습니다.'));
       ES.items.forEach(function (x, i) {
         var it = x.item || {}, L = (Array.isArray(it.len) && it.len.length === 2) ? it.len : null;
         var mine = String(esTexts[i] || '').replace(/\r/g, '');
